@@ -1,0 +1,21 @@
+node_modules/
+target/
+dist/
+dist-candidate/
+__pycache__/
+*.pyc
+*.pdb
+*.obj
+*.db
+*.sqlite
+*.sqlite3
+*.dpapi
+*.log
+*.bak
+.env
+.env.*
+未读 Bot 数据/
+workspace/
+backups/
+*.zip
+*.7z

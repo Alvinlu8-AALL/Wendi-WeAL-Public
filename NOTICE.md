@@ -1,0 +1,13 @@
+# 项目来源
+
+WeAL不是WeRC的官方版本，也不代表其作者背书。
+
+WeAL的本机微信服务、HTTP API/MCP以及相关原生实现基于并修改了RulerCor的WeRC：
+https://github.com/RulerCor/WeRC
+
+基线：v1.2.6，commit a271dcc31eae7086045c421fa57f475e92b0e6a9。
+主要修改：独立Electron控制界面、隐藏的服务宿主、公开版身份与首次连接核验、账号提及来源、版本适配、引用/收图映射、后台连接恢复，以及与温迪权限和回复链路的整合。
+
+原许可和版权声明保留于weal-core/LICENSE及各组件目录；helper派生代码保留其非商业许可。没有用本项目许可证覆盖第三方许可。
+
+原神素材仍属于相应权利人，授权待办见docs/RIGHTS-TODO.md。

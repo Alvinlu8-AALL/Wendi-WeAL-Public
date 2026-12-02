@@ -1,0 +1,12 @@
+PRAGMA foreign_keys=ON;
+CREATE TABLE conversations(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('private','group')),revision INTEGER NOT NULL DEFAULT 0,recent_after INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);
+CREATE TABLE messages(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL REFERENCES conversations(id),external_id TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('user','assistant')),sender TEXT NOT NULL,content TEXT NOT NULL,image_description TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('received','draft','sent','failed','unknown')),UNIQUE(conversation_id,external_id,role),UNIQUE(conversation_id,id));
+CREATE INDEX message_recent ON messages(conversation_id,at,id);
+CREATE TABLE memories(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL REFERENCES conversations(id),content TEXT NOT NULL,category TEXT NOT NULL,confidence REAL NOT NULL CHECK(confidence BETWEEN 0 AND 1),created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('candidate','active','outdated','deleted')),UNIQUE(conversation_id,id));
+CREATE TABLE memory_sources(conversation_id TEXT NOT NULL,memory_id TEXT NOT NULL,message_id TEXT NOT NULL,PRIMARY KEY(memory_id,message_id),FOREIGN KEY(conversation_id,memory_id) REFERENCES memories(conversation_id,id) ON DELETE CASCADE,FOREIGN KEY(conversation_id,message_id) REFERENCES messages(conversation_id,id));
+CREATE TABLE summaries(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL REFERENCES conversations(id),content TEXT NOT NULL,revision INTEGER NOT NULL,created_at INTEGER NOT NULL);
+CREATE TABLE imports(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL REFERENCES conversations(id),digest TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(conversation_id,digest));
+CREATE TABLE jobs(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL REFERENCES conversations(id),revision INTEGER NOT NULL,status TEXT NOT NULL,created_at INTEGER NOT NULL);
+CREATE TABLE suppressed_sources(conversation_id TEXT NOT NULL,message_id TEXT NOT NULL,PRIMARY KEY(conversation_id,message_id),FOREIGN KEY(conversation_id,message_id) REFERENCES messages(conversation_id,id));
+CREATE VIRTUAL TABLE message_index USING fts5(conversation_id UNINDEXED,message_id UNINDEXED,terms);
+PRAGMA user_version=1;

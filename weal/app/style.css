@@ -1,0 +1,92 @@
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#eff4f6;--panel:#fcfefa;--ink:#293f50;--muted:#6d8190;--line:#d7e3e7;--tint:#eaf1f3;--accent:#317667;--active:#e2efeb;--onactive:#326b98;--blue:#326b98;--blue-wash:#e2eff7;--sage-surface:#f0f7ef;--sage-line:#cfdfd4;--gold:#a08347;--shadow:0 8px 30px #173f3210;font:16px/1.5 Calibri,"Noto Sans SC","Microsoft YaHei UI",sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101e2b;--panel:#192d3d;--ink:#e2edf2;--muted:#a7bbc9;--line:#334b5c;--tint:#1e3546;--accent:#99d7bd;--active:#24473f;--onactive:#95c5e9;--blue:#95c5e9;--blue-wash:#24445c;--sage-surface:#1b3430;--sage-line:#37564e;--gold:#d2b879;--shadow:0 10px 32px #0003}
+body{margin:0;background:var(--bg);color:var(--ink)}a{color:inherit;text-decoration:none}button,input,textarea,select{font:inherit;color:inherit}button,select{cursor:pointer}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #55a897;outline-offset:3px}svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+#app{height:100dvh;display:grid;grid-template:"mast mast" 68px "nav content" minmax(0,1fr)/clamp(168px,16vw,220px) minmax(0,1fr)}
+.mast{grid-area:mast;background:#132c37;color:#eef6f4;-webkit-app-region:drag}.mast-inner{width:env(titlebar-area-width,calc(100% - 144px));display:flex;height:100%;align-items:center;padding-inline:clamp(18px,3.3vw,48px);gap:14px}.brand{display:flex;align-items:center;gap:12px;-webkit-app-region:no-drag}.brand img{width:45px;height:45px;border-radius:8px}.brand b{font-size:28px;letter-spacing:-1px}.build-version{font:13px Consolas,monospace;color:#b8cdcf;padding-left:14px;border-left:1px solid #46616a}
+.side-nav{grid-area:nav;display:flex;flex-direction:column;gap:5px;padding:28px 12px 16px;background:var(--panel);border-right:1px solid var(--line);overflow:auto}.side-nav a{position:relative;display:flex;align-items:center;gap:12px;min-height:45px;padding:9px 13px;color:var(--muted);font-size:15px;font-weight:550;border-radius:7px}.side-nav a:hover{background:var(--tint);color:var(--ink)}.side-nav a[aria-current]{background:var(--active);color:var(--onactive)}.side-nav a[aria-current]:before,.tab-travel{content:"";position:absolute;inset:12px auto 12px 0;width:3px;border-radius:2px;background:var(--accent)}.side-nav a:last-child{margin-top:auto}
+main{grid-area:content;min-width:0;overflow:auto}article{max-width:1280px;margin:auto;padding:clamp(22px,3vw,44px) clamp(20px,3.3vw,50px) 36px}.page-head{margin-bottom:22px}h1,h2,p{margin:0}h1{font-size:clamp(28px,2.7vw,39px);line-height:1.15;letter-spacing:-.03em;font-weight:650}h2{font-size:18px;line-height:1.45}p{line-height:1.55}.service-banner{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px clamp(20px,3vw,44px);min-height:170px;border-radius:12px;color:#f5faf6;background:#193f48;margin-bottom:15px}.service-banner:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(95deg,#153a43 10%,#16434bdc 49%,#20504c92),url("assets/wind-window.svg") right center/75% auto no-repeat}.service-banner h2{font-size:16px;font-weight:500;color:#d2e8e0}.service-copy{display:grid;gap:6px}.service-state{display:flex;align-items:center;gap:12px;font-size:clamp(27px,3vw,42px);line-height:1.18}.service-state i{width:11px;height:11px;border:2px solid #ccdad6;border-radius:50%}.service-state[data-online=true] i{background:#8ee3bd;border-color:#8ee3bd}.service-copy code{font:14px/1.6 Consolas,monospace;color:#d1e5e2}.service-action button{background:#e2eff7;color:#193c54;border-color:transparent}
+:root[data-skin=city] .service-banner:before{background:linear-gradient(95deg,#153744 7%,#214350cb 49%,#1c464b60),url("assets/mondstadt-panorama.png") center 60%/cover}:root[data-skin=plain] .service-banner:before,:root[data-decor=false] .service-banner:before{background:linear-gradient(115deg,#163841,#2e5952)}
+.metrics,.panel{border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:var(--shadow)}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:22px}.metric{display:grid;position:relative;grid-template-columns:20px 1fr;align-content:start;align-items:center;gap:6px 9px;margin-block:15px;padding:2px 18px}.metric+.metric{border-left:1px solid var(--line)}.metric svg{color:var(--accent);width:18px}.metric span{font-size:14px}.metric strong{grid-column:1/-1;font-size:23px;line-height:1.3}.metric i{position:absolute;right:14px;bottom:4px;font-style:normal;color:var(--muted)}.metric:hover strong{color:var(--accent)}
+.panel{padding:20px 22px;margin-bottom:16px;min-width:0}.panel h2{margin-bottom:16px}.panel p{margin:8px 0;color:var(--muted)}.panel .blank-state{padding:11px 0 4px;border-top:1px solid var(--line)}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.records{margin:10px 0 0;padding:0;list-style:none}.records:empty{display:none}.records li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.records li div{min-width:0}.records p{white-space:pre-wrap;overflow-wrap:anywhere}.records time,.records li>button{margin-left:auto}.records time{font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted)}
+input,select,button{max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:7px 12px}button{font-weight:600}.primary{background:var(--blue);color:var(--panel);border-color:transparent}button:hover:enabled{filter:brightness(.96)}label:not(.check){display:grid;gap:5px;max-width:32rem}.actions,.choices,.check{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.skins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.skins button{text-align:left;padding:7px}.swatch{display:block;height:82px;margin-bottom:6px;border-radius:3px}.wind{background:url("assets/wind-window.svg") center/cover}.city{background:url("assets/mondstadt-panorama.png") center/cover}.plain{background:linear-gradient(125deg,#8eb8c5,#c1d9c8)}[aria-pressed=true]{background:var(--active);color:var(--onactive);border-color:var(--accent)}.check input{accent-color:var(--accent)}#notice:not(:empty){margin-top:12px;color:var(--accent)}
+@media(max-width:900px){#app{grid-template-columns:162px minmax(0,1fr)}.side-nav{padding-inline:8px}.metric{padding-inline:12px}.metric i{right:8px}.cols{grid-template-columns:1fr}.service-banner{min-height:150px}}
+@media(prefers-reduced-motion:no-preference){:root[data-motion=true] .page-enter{animation:page-arrival 240ms ease-out}:root[data-motion=true] .event-enter{animation:new-event 450ms ease-out}:root[data-motion=true] .side-nav a,:root[data-motion=true] button{transition:background-color .17s,color .17s,transform .12s}:root[data-motion=true] button:enabled:active{transform:scale(.97)}}
+@keyframes page-arrival{from{opacity:.35;transform:translateY(7px)}to{opacity:1;transform:none}}@keyframes new-event{from{background:var(--active)}to{background:transparent}}
+
+/* Two-line navigation and a directional fill shared by actionable controls. */
+:root{--wipe:#b4edcc;--wipe-press:#93deb5;--primary-wipe:#176050}
+:root[data-theme=dark]{--wipe:#305d53;--wipe-press:#376b5c;--primary-wipe:#b7efd3}
+.side-nav{gap:6px;padding-top:22px}
+.side-nav a{min-height:62px;gap:11px;padding:9px 12px;border-radius:5px}
+.nav-caption{display:grid;gap:3px;min-width:0}
+.nav-caption b{font-size:15px;line-height:1.28;font-weight:630}
+.nav-caption small{font:500 12px/1.2 Calibri,"Microsoft YaHei UI",sans-serif;letter-spacing:.02em;color:inherit}
+.side-nav a[aria-current]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 24%,transparent)}
+.side-nav a[aria-current]::before,.tab-travel{inset-block:9px;border-radius:1px}
+
+:is(button,.side-nav a,.metric){position:relative;isolation:isolate;--fill:var(--wipe)}
+button.primary{--fill:var(--primary-wipe)}
+.service-action button{--fill:#80e7ad;border-radius:5px}
+:is(button,.side-nav a,.metric)::after{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+ background:var(--fill);transform:scaleX(0);transform-origin:left center
+}
+.side-nav a:hover{background-color:transparent}
+.side-nav a[aria-current]:hover{background-color:var(--active)}
+button:hover:enabled{filter:none}
+@media(any-hover:hover){
+ :is(button:enabled,.side-nav a,.metric):hover::after{transform:scaleX(1)}
+}
+:is(button:enabled,.side-nav a,.metric):active::after{transform:scaleX(1)}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion=true] :is(button,.side-nav a,.metric)::after{transition:transform 320ms cubic-bezier(.4,0,.25,1)}
+}
+@media(max-width:900px){.side-nav a{gap:8px;padding-inline:9px}.nav-caption small{font-size:11.5px}}
+@media(forced-colors:active){.side-nav a[aria-current]{outline:1px solid Highlight;outline-offset:-2px}button:enabled:hover,.side-nav a:hover,.metric:hover{outline:1px solid Highlight}}
+.brand-type{display:grid;justify-items:start;align-content:center;gap:2px}
+.brand .brand-type b{font:600 30px/1 "Palatino Linotype","Book Antiqua",Georgia,serif;letter-spacing:.035em;color:#fcf6e7}
+.brand-type small{font:600 14px/1 Constantia,Georgia,serif;letter-spacing:.10em;color:#deeee6}
+
+/* The scene and its clear window share viewport coordinates across scroll and resize. */
+:root[data-skin=city][data-decor=true] {
+  --rail-width:clamp(168px,16vw,220px);
+  --scene-width:max(calc(100vw - var(--rail-width)),calc((100dvh - 68px) * 2.46));
+  --scene-left:calc((100vw + var(--rail-width) - var(--scene-width)) / 2);
+  --city-wash:linear-gradient(180deg,#f4f9f6ac,#e8f2ed40 60%);
+}
+@media(max-width:900px){:root[data-skin=city][data-decor=true]{--rail-width:162px}}
+:root[data-theme=dark][data-skin=city][data-decor=true]{--city-wash:linear-gradient(180deg,#10282ed4,#122e3860 58%)}
+:root[data-skin=city][data-decor=true] main{
+  background-image:var(--city-wash),url("assets/mondstadt-panorama-soft.png");
+  background-repeat:no-repeat;
+  background-size:cover,var(--scene-width) auto;
+  background-position:center,left var(--scene-left) bottom 0;
+  background-attachment:scroll,fixed;
+}
+:root[data-skin=city][data-decor=true] .service-banner{
+  background:#153541;
+  border:1px solid #eefaf672;
+  box-shadow:inset 0 1px 0 #ffffff36,0 4px 14px #122c3014;
+}
+:root[data-skin=city][data-decor=true] .service-banner::before{
+  background-image:linear-gradient(95deg,#10313bdc,#12363e68 48%,#19363d15),url("assets/mondstadt-panorama.png");
+  background-repeat:no-repeat;
+  background-size:cover,var(--scene-width) auto;
+  background-position:center,left var(--scene-left) bottom 0;
+  background-attachment:scroll,fixed;
+}
+:root[data-skin=city][data-decor=true] .page-enter{animation-name:city-appear}
+@keyframes city-appear{from{opacity:.35}to{opacity:1}}
+.side-nav a[aria-current]{background:linear-gradient(100deg,var(--blue-wash),var(--active));color:var(--blue)}
+.side-nav a[aria-current]::before,.tab-travel{background:var(--gold)}
+.metric:nth-child(even),.cols>.panel:nth-child(even){background-color:var(--sage-surface);border-color:var(--sage-line)}
+.metric:nth-child(even) strong,.cols>.panel:nth-child(even) h2{color:var(--accent)}
+
+.asr-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.diagnostic{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 Consolas,monospace;max-height:65vh;overflow:auto}
+.records code,.records p{overflow-wrap:anywhere}
+.records li>div{min-width:0}
+.native-state{font-weight:650;color:var(--accent)}
+.error-code{color:#ce7764;overflow-wrap:anywhere}
+.side-nav{overflow-y:auto;scrollbar-width:thin}

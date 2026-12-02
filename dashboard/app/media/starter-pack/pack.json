@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "name": "开放授权基础表情",
+  "rows": [
+    {
+      "file": "1F44B.png",
+      "sha256": "97dc6aad888aced2ccae9f353bc9c57b0b011483a1efc0c771cc9f9c12bd0a69",
+      "label": "打招呼",
+      "tags": "你好、招手、再见",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F44B.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F604.png",
+      "sha256": "ea4c82d0cd852c9de77486dd2ff8463dd83e6142ba01b092f1da1be594954057",
+      "label": "开心",
+      "tags": "开心、笑、好消息",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F604.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F602.png",
+      "sha256": "bd6ec82f57463f53926fc9ea3e85a9015362c98eaebaa67d2335e101f803be37",
+      "label": "笑哭",
+      "tags": "好笑、玩笑、笑哭",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F602.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F914.png",
+      "sha256": "b1c6dc001b1a7898d4f8d6b98e31393469ff6b20fbd974802c2512bdb8584491",
+      "label": "思考",
+      "tags": "思考、疑惑、想想",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F914.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F928.png",
+      "sha256": "b9efb2c18ac389c30f05f98a8639425b8fa9741a63be2bd2918343b3953cda9a",
+      "label": "挑眉",
+      "tags": "怀疑、疑问",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F928.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F62E.png",
+      "sha256": "609f3c66d202fe605b040fd22ee6b8178233cc96707618306b44399baffe6b72",
+      "label": "惊讶",
+      "tags": "惊讶、意外",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F62E.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F44D.png",
+      "sha256": "ba9bb893723af354fbb738b20569bbd73ed98df6640a17f4330f4e32884f4957",
+      "label": "赞同",
+      "tags": "赞同、认可、可以",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F44D.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F44C.png",
+      "sha256": "1f51150a4daad42dab9f1d84e1d43a1e3f5059d70eb2f69d59881d4d492ed502",
+      "label": "收到",
+      "tags": "收到、明白、好",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F44C.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F64F.png",
+      "sha256": "df99d339f94f24c48851943d590ee75f8500f0d49c1f441795f8bb2fbeee6d5a",
+      "label": "感谢",
+      "tags": "感谢、拜托",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F64F.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F389.png",
+      "sha256": "fb6acda8be547106ad5bd5ee68ee29866dc952703c387590915f8babf80dca6f",
+      "label": "庆祝",
+      "tags": "庆祝、祝贺、成功",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F389.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F634.png",
+      "sha256": "c6743584d5ae363586bed4350dd6726c7ad36b183a7c2de09496365b45b314bf",
+      "label": "困了",
+      "tags": "困倦、晚安、睡觉",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F634.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F605.png",
+      "sha256": "d9b568ccf1ea72409b243ba91e7d467428415719347756411c04e45e1b345835",
+      "label": "尴尬",
+      "tags": "尴尬、不好意思",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F605.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F610.png",
+      "sha256": "8eb2c0048914b0cc37d195aff0086d27a152748806f49ab847ad1dc1daa84683",
+      "label": "无语",
+      "tags": "无语、沉默",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F610.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F622.png",
+      "sha256": "5517ddb83be0e8e5c8db3b01011466a08cf7df08fbe86d3c61b246944ebdbf7e",
+      "label": "难过",
+      "tags": "难过、伤心",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F622.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F60C.png",
+      "sha256": "bbe4ff28dfaee5a052eaed9ab4edceab3bf5ccd22c86982a465feeffbc815d43",
+      "label": "安心",
+      "tags": "安心、松口气",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F60C.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    },
+    {
+      "file": "1F4AA.png",
+      "sha256": "613b76658195cab3b9ff6442378368c712a7fb9e683e9f8d80d09e55a221497e",
+      "label": "加油",
+      "tags": "加油、鼓励",
+      "source": {
+        "name": "OpenMoji",
+        "url": "https://github.com/hfg-gmuend/openmoji/blob/3e01de523ddefe9c5e46a7765b15efef04bf9002/color/618x618/1F4AA.png",
+        "license": "CC BY-SA 4.0",
+        "author": "OpenMoji contributors",
+        "modified": false
+      }
+    }
+  ]
+}

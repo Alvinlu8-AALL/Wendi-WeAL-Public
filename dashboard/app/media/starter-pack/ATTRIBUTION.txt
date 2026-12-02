@@ -1,0 +1,5 @@
+OpenMoji — https://openmoji.org/
+By OpenMoji contributors. Graphics licensed CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+Original PNG files are unmodified. Chinese labels and tags added by Wendy.
+Pinned source commit: 3e01de523ddefe9c5e46a7765b15efef04bf9002

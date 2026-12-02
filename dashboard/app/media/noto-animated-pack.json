@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "file": "noto-1f44b.gif",
+      "label": "挥手",
+      "tags": "你好 打招呼 再见 挥手",
+      "sha256": "1025c22c790ada1e071c0ace357817a7745c356b2ace3cb0e508329f67ff9fe0",
+      "source": {
+        "name": "Noto Animated Emoji",
+        "author": "Google",
+        "license": "CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/",
+        "url": "https://googlefonts.github.io/noto-emoji-files/?emoji=emoji_u1f44b",
+        "modified": false
+      }
+    },
+    {
+      "file": "noto-1f44f.gif",
+      "label": "鼓掌",
+      "tags": "鼓掌 真棒 庆祝",
+      "sha256": "36a2cd7143f1028f746c470889a1ba6d8b71f073b97f5dbdd1130ee2b000b867",
+      "source": {
+        "name": "Noto Animated Emoji",
+        "author": "Google",
+        "license": "CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/",
+        "url": "https://googlefonts.github.io/noto-emoji-files/?emoji=emoji_u1f44f",
+        "modified": false
+      }
+    },
+    {
+      "file": "noto-1f44d.gif",
+      "label": "点赞",
+      "tags": "点赞 赞同 好棒",
+      "sha256": "6f9e0ded0161c86e3d7ab1f42c8d0ad4c609bbce86d0c04092127f94b373134b",
+      "source": {
+        "name": "Noto Animated Emoji",
+        "author": "Google",
+        "license": "CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/",
+        "url": "https://googlefonts.github.io/noto-emoji-files/?emoji=emoji_u1f44d",
+        "modified": false
+      }
+    }
+  ]
+}
