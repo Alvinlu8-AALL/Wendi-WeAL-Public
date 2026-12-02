@@ -1957,7 +1957,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "069908c82e0a25912909d3bd78f6afdd32a158f5f8cdb2cc329c7a256f17e160"
+    "sha256": "fc717bdcda9070a5984c5f4a3d1965f73b67346ddda2aa2c3b6034b49eba93c6"
   },
   {
     "path": "release-tools/audit_distribution.py",
