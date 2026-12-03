@@ -5,6 +5,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from store import Store
 from importer import parse_import
 OPERATIONS={'reply_language','set_reply_language','remember_song','song_choices','open_space','append','receipt','recent','search','revision','save_memory','delete_memory','list_memories','stats','clear_space','attach_image','reset_sender','save_summary','update_memory','reference','sources','import_records','import_group_records','snapshot','restore_staged','set_sender_name','senders','merge_memories','probe_write'}
+OPERATIONS.add('previous_session_end')
 def main():
  if len(sys.argv)!=2:return 2
  store=Store(Path(sys.argv[1])/'memory.sqlite3')

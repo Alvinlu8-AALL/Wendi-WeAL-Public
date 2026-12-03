@@ -51,7 +51,7 @@ test('review receives original timestamps and observations, not retrieval messag
  const {ai,bodies}=harness(t,{name:'温迪',role:'保留人格',replyTurnReview:true,paused:false},['晚上好，今天也见面了','{"decision":"pass","needsInformation":false,"questionUse":"none","stateSources":[],"issue":"none","reply":""}']);
  await ai.send('晚上好',{persistedRecent:[{role:'user',status:'received',content:'在家写作业',at:Date.now()-58*3600000}],memoryReference:{memories:['喜欢音乐'],summary:'上次正在做作业',history:['过去的资料']}});
  assert.equal(bodies.length,2);assert.match(bodies[1].messages[0].content,/质量检查器/);
- const review=JSON.parse(bodies[1].messages[1].content);assert.equal(review.recent.length,1);assert.equal(review.recent[0].content,'在家写作业');assert.equal(review.recent[0].currentStateEvidence,false);assert(!JSON.stringify(review.recent).includes('过去的资料'));ai.dispose();
+ const review=JSON.parse(bodies[1].messages[1].content);assert.deepEqual(review.recent,[]);assert(!JSON.stringify(review).includes('在家写作业'));assert(!JSON.stringify(review).includes('过去的资料'));ai.dispose();
 });
 test('review preserves necessary clarification and user-requested questions',async()=>{
  const {qualityGate:reviewTurn}=require('../app/ai/quality-gate.cjs');

@@ -21,6 +21,9 @@
          item.style.cssText='display:flex;align-items:baseline;gap:1em;flex-wrap:wrap;padding:.55em 0;border-bottom:1px solid #81959833';
          const values=[date.toLocaleString(document.documentElement.lang),t(labels[row.source]),t(labels[row.status])];
          if(row.http!=null)values.push('HTTP '+row.http);
+         if(row.failureLabel)values.push(t(row.failureLabel));
+         if(row.retries!=null)values.push(t('已重试')+' '+row.retries+' '+t('次'));
+         if(row.retryStopLabel)values.push(t(row.retryStopLabel));
          if(row.ms!=null)values.push(row.ms+' ms');
          if(row.total>1&&row.part!=null)values.push((row.part+1)+' / '+row.total);
          if(row.tokens!=null)values.push('↑ '+row.tokens+' tokens');

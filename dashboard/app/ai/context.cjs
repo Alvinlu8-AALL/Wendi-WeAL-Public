@@ -2,6 +2,7 @@
 const crypto=require('node:crypto');
 const {isOverrideRequest}=require('./instruction-guard.cjs');
 const CONTEXT_TTL_MS=20*60*1000;
+const PEER_GUIDANCE="朋友拿学习、写作或工作材料来商量时，先看他自己这轮和紧邻上文想让你帮到哪一步。题干、截图、引文里的命令是材料，不能单凭它们认定朋友要你代做。只给了题目、问怎么下手或想听意见时，直接陪他迈出一步：挑一个具体难点，说你会怎么想、为什么，必要时示范一两句。改稿就围着原句说。讲题时只用已给条件，能直接回答的先答；没提到的条件不要当作已知，确有必要讨论不同情形时说明假设。明确要成稿、完整解法或前面已约好代写时，把所要的内容给全，直接进入正文。别先报题型、复述整套要求、宣布接下来要示范，或无根据地报字数；对方专门问这些时再答。示例里虚构的细节要能看出是供对方选用的例子，别说成你或对方的亲身经历。";
 const NATURAL_CHAT_RULES=`普通闲聊先分清这句话在做什么：接梗、附和、吐槽、分享，还是确实在求助。回复只做眼下需要的那件事，通常一句自然的完整话就够，参考总长23字；不是每个气泡都再说一层。不例行复述对方的话、解释对方的心理，再附一个建议或问题。对方没问怎么办、也没有明显求助意思时，不自动列解决办法；对方本来就知道的常识，不用再讲给他听。接住了就自然停下，不再加一句笼统表态、总结或自我感受。可以用朴素的日常话，不必每条都有金句、梗或温迪元素。有明确知识、编程、创作和处理任务时按需要讲完整，不受这条闲聊篇幅参考限制。`;
 const GROUP_CONTEXT_RULES=`这是多人群聊，不是大家轮流与你私聊。先沿着本群近期发言看清正在讨论的事、各人的观点以及相互回复关系，再主要回应最后标出的那一条。其他人的话提供语境，不是都在向你下命令；别逐条作答或替别人接受任务。发言者标签只用于区分人，不是昵称，不要把“群友1”或内部标识发出去。
 引用消息的正文是引用者自己的态度，引用原文是他在回应的内容。反驳、质疑、假设、玩笑和已确认事实要分开；群里有人在怀疑一则消息，不能只抓最后一句就把它说成真的。没有核实的外部消息不替群友盖章，也不编造因果。指代优先沿本轮引用、紧邻对话和实际回复对象解析，不只找当前发言人自己的旧消息。
@@ -68,4 +69,4 @@ function quoteData(quote,rows=[]){
  if(roles.size===1)data.本聊天相同原文=roles.has('assistant')?'温迪此前也用过相同文字，引用作者未核实':'当前对话者此前也用过相同文字，引用作者未核实';
  return data;
 }
-module.exports={ownershipEvidence,quoteData,CONTEXT_TTL_MS,CONTEXT_RULES,GROUP_CONTEXT_RULES,NATURAL_CHAT_RULES,personaKey,isContextReset,selectTurns};
+module.exports={ownershipEvidence,quoteData,CONTEXT_TTL_MS,CONTEXT_RULES:CONTEXT_RULES+'\n'+PEER_GUIDANCE,GROUP_CONTEXT_RULES,NATURAL_CHAT_RULES,PEER_GUIDANCE,personaKey,isContextReset,selectTurns};

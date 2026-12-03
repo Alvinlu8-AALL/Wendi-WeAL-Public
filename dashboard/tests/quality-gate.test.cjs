@@ -7,7 +7,7 @@ const pass={decision:'pass',needsInformation:false,questionUse:'none',stateSourc
 test('closed local social grammar can verify a revision without a second remote check',async()=>{
  const {safeSocialReply}=require('../app/ai/social-fast-path.cjs');
  for(const reply of ['在呢','在呢，怎么了']){
-  const h=harness([{...pass,decision:'revise',issue:'question',reply},pass]);
+  const h=harness([{...pass,decision:'revise',issue:'question',reply},reply==='在呢'?pass:{...pass,questionUse:'unnecessary'}]);
   if(reply==='在呢'){
    let report;assert.equal(await qualityGate({draft:'在呢，怎么了',current:'在吗',body:{model:'test'},request:h.request,localApproval:d=>safeSocialReply('在吗',d),onReport:r=>report=r}),'在呢');
    assert.equal(h.calls.length,1);assert.equal(report.method,'local_social_grammar');

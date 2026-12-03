@@ -13,6 +13,9 @@ _CONTEXT_VISIBLE = """NOT EXISTS (
     WHERE u.conversation_id=m.conversation_id AND u.external_id=m.external_id
       AND u.role='user' AND u.sender=m.sender
 )"""
+_AFTER_RESET = """m.rowid>max(
+    (SELECT recent_after FROM conversations WHERE id=?),
+    coalesce((SELECT after_row FROM sender_cutoffs WHERE conversation_id=? AND sender=?),0))"""
 
 def text(value,limit=16000):
     if not isinstance(value,str) or not value.strip() or len(value)>limit or "\0" in value: raise ValueError('invalid_text')
@@ -126,15 +129,28 @@ class Store:
         visible=' AND '+_CONTEXT_VISIBLE if for_context else ''
         states="('draft','unknown')" if delivery_candidates else "('received','sent')"
         sql=f"""SELECT m.*,m.rowid AS sequence FROM messages AS m WHERE m.conversation_id=? AND m.sender=?
-               AND m.status IN {states} AND m.rowid>max(
-                 (SELECT recent_after FROM conversations WHERE id=?),
-                 coalesce((SELECT after_row FROM sender_cutoffs WHERE conversation_id=? AND sender=?),0))"""
+               AND m.status IN {states} AND {_AFTER_RESET}"""
         bound,params=cutoff_clause('m.at',as_of)
         rows=self.db.execute(sql+visible+bound+' ORDER BY m.at DESC,m.rowid DESC LIMIT ?',(cid,sender,cid,cid,sender,*params,limit)).fetchall()
         result=[dict(row) for row in reversed(rows)]
         if for_context:
             for row in result:row['image_description']=model_observation(row['image_description'])
         return result
+    def previous_session_end(self,cid,sender,as_of,idle_ms):
+        self._space(cid);text(sender,128)
+        if as_of is None or type(idle_ms) is not int or idle_ms<=0:raise ValueError('invalid_time')
+        bound,params=cutoff_clause('m.at',as_of)
+        # Only received turns establish activity. A failed draft or a suppressed
+        # message must not bridge the gap between two conversations.
+        sql=f"""SELECT m.at FROM messages AS m WHERE m.conversation_id=? AND m.sender=?
+                AND m.role='user' AND m.status='received' AND {_AFTER_RESET}
+                AND {_CONTEXT_VISIBLE}{bound} ORDER BY m.at DESC"""
+        newer=as_of
+        for row in self.db.execute(sql,(cid,sender,cid,cid,sender,*params)):
+            if newer-row['at']>=idle_ms:return row['at']
+            newer=row['at']
+        return None
+
     def search(self,cid,sender,query,limit=8,exclude_ids=None,recall=False,as_of=None):
         self._space(cid);text(sender,128);text(query,500)
         if type(limit) is not int or not 1<=limit<=100:raise ValueError('invalid_limit')

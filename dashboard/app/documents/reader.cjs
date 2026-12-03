@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');
 let active=0;
-function readDocument(rootPath,filePath,kind,{spawnProcess=spawn,timeoutMs=15000}={}){
+function readDocument(rootPath,filePath,kind,{spawnProcess=spawn,timeoutMs=30000}={}){
  if(!['docx','pptx','xlsx','pdf'].includes(kind))return Promise.resolve({ok:false,error:'unsupported_document'});
  try{
   const root=fs.realpathSync(rootPath),file=fs.realpathSync(filePath),relative=path.relative(root,file),stat=fs.statSync(file);

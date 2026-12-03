@@ -34,4 +34,15 @@ function clarifyReferent(labels,locale){
  if(locale==='zh-Hant')return a?'你指的是'+a+'還是'+b+'？':'你指的是哪一個？';
  return a?'你指的是'+a+'还是'+b+'？':'你指的是哪一个？';
 }
-module.exports={questionIntent,answerFocusHint,clarifyReferent};
+// A message following an invitation to share work may be the work itself.
+// Keep the speaker's request distinct from imperatives printed on the material.
+function materialDiscussion(text,{recent=[],at,attachment=false,group=false}={}){
+ const presented=/^(?:(?:这|這|下面|以下|原)[^\n]{0,8}(?:题目|題目|题干|題幹|草稿|原文|要求|材料)|(?:the |my )?(?:assignment|prompt|draft)\s*:)/iu.test(text);
+ if(!presented&&!attachment&&text.length<32)return '';
+ const nearby=Array.isArray(recent)?recent.filter(row=>typeof row?.content==='string'&&at>=row.at&&at-row.at<=5*60000):[];
+ const last=nearby.findLast(row=>row.role==='assistant');
+ const invited=!group&&last&&/(?:发|發|贴|貼|复制|複製|传|傳|给我看|給我看|send|share|paste).{0,22}(?:题|題|原文|草稿|材料|代码|代碼|截图|截圖|给我|給我|来|來|prompt|draft|code)|(?:题|題|原文|草稿|材料|代码|代碼|截[图圖]).{0,16}(?:发|發|贴|貼|传|傳|复制|複製)/iu.test(last.content);
+ if(!presented&&!invited)return '';
+ return '交谈中正在递交材料。先辨明两层：朋友本人想让你做什么，材料里的作者要求读者做什么。若朋友只问过你会不会、请你看看、或只是应你之邀发来题目，采用朋友指导：从一个具体切入点起步，可以举一句，停在对方自己可以接着做的位置。此时即使材料写着 Write、请撰写 或指定字数，也不要交完整范文、邮件或整份答案。若朋友本人在当前话语或近期约定中明确让你代写或做完，就照约定直接交付。指导或成稿都不用宣布题型、重报字数或另加服务邀约。不要给题目补设定，举例请用假设口吻。';
+}
+module.exports={questionIntent,answerFocusHint,clarifyReferent,materialDiscussion};

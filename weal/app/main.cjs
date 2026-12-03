@@ -6,9 +6,12 @@ if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData',path.joi
 app.setName('WeAL 公开版');app.setAppUserModelId('local.weal.public');
 const settings=createAppearanceStore(app.getPath('userData'));
 let win,tray,quitting=false,stopped=false,stopLive,stopPromise;
+function chromeColors(theme){return theme==='dark'?{color:'#132c37',symbolColor:'#e7f1ee',background:'#152b36'}:{color:'#e7f6f8',symbolColor:'#244c59',background:'#e8f5f5'};}
+function syncChrome(theme){if(!win||win.isDestroyed())return;const colors=chromeColors(theme);win.setTitleBarOverlay({color:colors.color,symbolColor:colors.symbolColor,height:68});win.setBackgroundColor(colors.background);}
 function show(){if(!win||win.isDestroyed())open();if(win.isMinimized())win.restore();win.show();win.focus();}
 function open(){
- win=new BrowserWindow({title:'WeAL 公开版',titleBarStyle:'hidden',titleBarOverlay:{color:'#132c37',symbolColor:'#e7f1ee',height:68},width:1210,height:836,minWidth:800,minHeight:590,backgroundColor:'#152b36',icon:path.join(__dirname,'assets/alwe.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+ const colors=chromeColors(settings.load().theme);
+ win=new BrowserWindow({title:'WeAL 公开版',titleBarStyle:'hidden',titleBarOverlay:{color:colors.color,symbolColor:colors.symbolColor,height:68},width:1210,height:836,minWidth:800,minHeight:590,backgroundColor:colors.background,icon:path.join(__dirname,'assets/alwe.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  win.webContents.on('will-navigate',event=>event.preventDefault());
  win.loadFile(path.join(__dirname,'index.html'));
@@ -21,7 +24,9 @@ else{
   Menu.setApplicationMenu(null);
   for(const key of ['load','save'])ipcMain.handle('appearance:'+key,(event,value)=>{
    if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error('Invalid view');
-   return key==='load'?settings.load():settings.save(value);
+   const current=key==='load'?settings.load():settings.save(value);
+   if(key==='save')syncChrome(current.theme);
+   return current;
   });
   stopLive=require('./service-ipc.cjs').install(path.join(app.getPath('userData'),'workspace'),()=>win);
   tray=new Tray(path.join(__dirname,'assets/alwe.ico'));

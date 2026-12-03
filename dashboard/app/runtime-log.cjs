@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs');
 const path=require('node:path');
+const {failureDetails}=require('./ai/failure.cjs');
 const stages=new Set('idle available probing connecting listening reconnecting paused stopping cleanup_pending fixed_sent sending thinking'.split(' '));
 const receipts=new Set('submitting not_submitted unknown queued_unconfirmed native_confirmed'.split(' '));
 const number=(v,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=0&&v<=max?v:null;
@@ -14,7 +15,7 @@ function connection(v,knownCodes){
 }
 function diagnostic(v){
  if(typeof v?.result!=='string'||!v.result)return null;
- return {source:'model',status:v.result==='success'?'success':'failed',at:clock(v.at),http:number(v.httpStatus,599),ms:number(v.elapsedMs)};
+ return {source:'model',status:v.result==='success'?'success':'failed',at:clock(v.at),http:number(v.httpStatus,599),ms:number(v.elapsedMs),...failureDetails(v)};
 }
 function append(dir,row){
  if(!row)return;
@@ -45,7 +46,7 @@ async function readLogs(dir,source='all'){
    for(const suffix of ['.previous','']){
     const lines=await read(path.join(folder,'runtime.ndjson'+suffix),300000,text=>text.trim().split('\n'));
     for(const line of lines||[]){try{const v=JSON.parse(line),at=clock(v.at);if(!at)continue;
-      if(src==='model'){const row=diagnostic(v.http!==undefined?{result:v.status,at,httpStatus:v.http,elapsedMs:v.ms}:v);if(row)rows.push(row);}
+      if(src==='model'){const row=diagnostic(v.http!==undefined?{...v,result:v.status,at,httpStatus:v.http,elapsedMs:v.ms}:v);if(row)rows.push(row);}
       else if(stages.has(v.stage||v.status))rows.push({source:src,at,status:v.stage||v.status,connected:v.connected===true});
     }catch{if(line)issues.add(src);}}
    }
@@ -58,7 +59,9 @@ async function readLogs(dir,source='all'){
  if(source==='all'||source==='model'){
    await history(ai,'model');
    const v=diagnostic(await read(path.join(ai,'latest.json'),8192));
-   if(v?.at&&!rows.some(r=>r.source==='model'&&r.at===v.at))rows.push(v);
+   // The detailed latest record can reclassify an older, generic runtime row.
+   // Prefer it for the same request; never replace a separate usage row.
+   if(v?.at){const i=rows.findIndex(r=>r.source==='model'&&r.at===v.at&&r.status!=='usage');if(i>=0)rows[i]=v;else rows.push(v);}
    const usage=await read(path.join(ai,'usage-recent.json'),131072);
    if(Array.isArray(usage))for(const u of usage){if(clock(u.at))rows.push({source:'model',at:clock(u.at),status:'usage',tokens:number(u.usage?.prompt_tokens),out:number(u.usage?.completion_tokens)});}
  }

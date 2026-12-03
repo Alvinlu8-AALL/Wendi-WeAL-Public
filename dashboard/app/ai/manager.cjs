@@ -10,6 +10,7 @@ const {spawn}=require('node:child_process');
 const os=require('node:os');
 const {AiClient,fail,MESSAGES,requestJson,errorMessage}=require('./client.cjs');
 const {Encyclopedia,requestedQuery}=require('../agent/encyclopedia.cjs');
+const savedConnections=require('./saved-connections.cjs');
 function createAiManager({dataDir,safeStorage,getConfig,getExamples=()=>[],getMusic=()=>null,createClient=options=>new AiClient(options),projectRoot,desktopDirectory=path.join(os.homedir(),'.our-free-model'),desktopRequest=requestJson,encyclopediaFactory=()=>new Encyclopedia()}){
  const client=createClient({directory:path.join(dataDir,'AI 本机连接'),safeStorage,getConfig,getExamples});client.load();
  let child=null,startPromise=null,disposed=false,generation=0,comparisonClient=null;
@@ -63,11 +64,12 @@ function createAiManager({dataDir,safeStorage,getConfig,getExamples=()=>[],getMu
   return client.summary();
  }
  return {
+  prepareSaved(id){if(disposed||comparisonClient)throw fail('busy');return savedConnections.prepareSaved({directory:path.join(dataDir,'AI 本机连接'),id,safeStorage,client,onChange:()=>{generation++;}});},
   async action(action,payload={}){
    try{
     if(comparisonClient&&!['status','cancel'].includes(action))throw fail('busy');
     switch(action){
-     case 'status':return {ok:true,state:{...client.summary(),lastDiagnostic:readHealth(path.join(dataDir,'AI 本机连接'),client.connection)}};
+     case 'status':return {ok:true,state:{...client.summary(),savedConnections:savedConnections.listSaved(path.join(dataDir,'AI 本机连接'),{...client.connection,hasKey:!!client.secret}),lastDiagnostic:readHealth(path.join(dataDir,'AI 本机连接'),client.connection)}};
      case 'check-picture-requests':{
       if(payload.consent!==true)throw fail('consent_required');if(client.pending||comparisonClient)throw fail('busy');
       if(!richChat(client.connection)||!client.secret)throw fail('not_configured');

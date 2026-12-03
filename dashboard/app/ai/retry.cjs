@@ -1,11 +1,12 @@
 'use strict';
 const NO_RETRY=new Set(['QUOTA_EXHAUSTED','RATE_LIMIT','INVALID_CREDENTIAL','AUTHORIZATION_REQUIRED','LANE_LOCKED','REGION_BLOCKED','PERMISSION_DENIED','CLIENT_ERROR','ABORTED']);
-function retryDelay(provider,model,error,allowRelay=false){
- if(allowRelay&&['deepseek','openai','custom'].includes(provider)){
+function retryDelay(provider,model,error,allowRelay=false,allowOfficial=false){
+ const official=allowOfficial&&provider==='deepseek'&&['deepseek-flash','deepseek-v4-pro'].includes(model);
+ if(official||allowRelay&&['deepseek','openai','custom'].includes(provider)){
   const d=error.diagnostic||{};
   // The owner explicitly enabled bounded model retries. Generation has no
   // WeChat side effects; transport uncertainty can still incur upstream usage.
-  if(NO_RETRY.has(d.upstreamCode)||!(error.code==='network'||error.code==='timeout'||error.code==='unavailable'&&[500,502,503,504].includes(d.httpStatus)))return null;
+  if(NO_RETRY.has(d.upstreamCode)||!(error.code==='network'||error.code==='timeout'||error.code==='unavailable'&&[500,502,503,504].includes(d.httpStatus)||official&&error.code==='empty'&&d.finishReason==='stop'))return null;
   const delay=Math.max(1000,(d.retryAfterSeconds||0)*1000);
   return delay<=5000?delay:null;
  }
@@ -26,7 +27,7 @@ function abortableDelay(ms,signal){
   signal?.addEventListener('abort',abort,{once:true});
  });
 }
-async function requestWithRetry({provider,model,signal,timeoutMs,operation,canRetry=()=>true,now=Date.now,delay=abortableDelay,allowRelay=false,maxRetries=1,attemptTimeoutMs=Infinity}){
+async function requestWithRetry({provider,model,signal,timeoutMs,operation,canRetry=()=>true,now=Date.now,delay=abortableDelay,allowRelay=false,allowOfficial=false,maxRetries=1,attemptTimeoutMs=Infinity}){
  if(!Number.isInteger(maxRetries)||maxRetries<0||maxRetries>5)throw Error('invalid_retry_limit');
  const started=now(),deadline=started+timeoutMs;let requests=0;
  while(true){
@@ -37,7 +38,7 @@ async function requestWithRetry({provider,model,signal,timeoutMs,operation,canRe
   try{return {value:await operation(Math.min(remaining,attemptTimeoutMs),requests>1),requests};}
   catch(error){
    error.diagnostic={...error.diagnostic,requests,retries:requests-1,retryElapsedMs:now()-started};
-   const basePause=requests<=maxRetries?retryDelay(provider,model,error,allowRelay):null;
+   const basePause=requests<=maxRetries?retryDelay(provider,model,error,allowRelay,allowOfficial):null;
    const pause=basePause===null?null:allowRelay?Math.min(5000,basePause*requests):basePause;
    const stop=signal?.aborted?'cancelled':pause===null?(requests>maxRetries?'attempt_limit':'not_retryable'):deadline-now()<=pause+1000?'deadline':!canRetry()?'budget':null;
    if(stop){error.diagnostic.retryStop=stop;throw error;}

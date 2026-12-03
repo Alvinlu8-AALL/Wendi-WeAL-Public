@@ -45,7 +45,7 @@
   },
   {
     "path": "dashboard/app/agent/read-loop.cjs",
-    "sha256": "a5258bb17e55173e7bacd3475a3cf971e8328513334f2d50ad743017fc083096"
+    "sha256": "42c00b79392e2a10c77faa934411f319a51191712d76d87d5ab1b98d800352ac"
   },
   {
     "path": "dashboard/app/agent/read-tools.cjs",
@@ -61,11 +61,11 @@
   },
   {
     "path": "dashboard/app/ai/answer-focus.cjs",
-    "sha256": "e1e54023c51eac434580e24135d70d6228444c7894422ec5cb063750052964d8"
+    "sha256": "16c2795c3bfe6c4094ca2cd80b6d7c46f400570942ebc6e42f658510c3a9bc74"
   },
   {
     "path": "dashboard/app/ai/client.cjs",
-    "sha256": "1bf09df3bf36fdf702409edc640d0683a2e5b2fc52c2c2d386bf27e5b2b4619b"
+    "sha256": "56a6e9c44079d1cb3453b827926bbe49db835cb42e0270e21f8a539c56ace2e1"
   },
   {
     "path": "dashboard/app/ai/comeback.cjs",
@@ -73,11 +73,11 @@
   },
   {
     "path": "dashboard/app/ai/context.cjs",
-    "sha256": "5c8f6aad7d877ef67185896f21c2aa76b816abbb4aa1eee0242ee845a65c8cba"
+    "sha256": "8df7cbbca0280f10fc3e17b870c8dca4d3af6497eff66b338192c93ded4124f9"
   },
   {
     "path": "dashboard/app/ai/evidence-age.cjs",
-    "sha256": "2ad6ae4f21bf91f1001901d8d0c52019ffe1b1312f9dd9e60044eabc4263adf0"
+    "sha256": "e96c2b01091e579e7d43efe1b258e5eb0b3614e63eeb1376c0580786bd02c56b"
   },
   {
     "path": "dashboard/app/ai/group-understanding.cjs",
@@ -85,7 +85,7 @@
   },
   {
     "path": "dashboard/app/ai/health.cjs",
-    "sha256": "12ef80517421f580bc0ed53edaffc2d0c6924ecaa720ee9ced4d314fa09ac763"
+    "sha256": "7d9d5347be7ca885909ec349b81700788393535554b779f2ac49b2fd5c61da2f"
   },
   {
     "path": "dashboard/app/ai/instruction-guard.cjs",
@@ -97,7 +97,7 @@
   },
   {
     "path": "dashboard/app/ai/manager.cjs",
-    "sha256": "499759295ed6ec06ac661dd207362a07016012c2d65f8da1593265ceabc83917"
+    "sha256": "ab14d98a0701abb32dccae020c03f47a7d28211a05a21c1514d98d02d0e2db74"
   },
   {
     "path": "dashboard/app/ai/model-privacy.cjs",
@@ -117,7 +117,7 @@
   },
   {
     "path": "dashboard/app/ai/quality-gate.cjs",
-    "sha256": "6cd6c5db58e7c5ef848f26e7e9752a45eca4a4ffb609b1d431d81f707bc2b05d"
+    "sha256": "cc520b3e0541c27e286a5cf21ec72105318ba00b85a3c821a36954bef6d5689e"
   },
   {
     "path": "dashboard/app/ai/reply-budget.cjs",
@@ -133,7 +133,7 @@
   },
   {
     "path": "dashboard/app/ai/retry.cjs",
-    "sha256": "9fadc7714b4a0df6ef8fb1ac37a86512ca69aea1ae205956edf7ffffa4819455"
+    "sha256": "f2196ec6f23c39a49f42a5615f4a5178f850b059ae662920be7c83f1f017b3f7"
   },
   {
     "path": "dashboard/app/ai/sentence-parts.cjs",
@@ -165,7 +165,7 @@
   },
   {
     "path": "dashboard/app/ai/ui.js",
-    "sha256": "8ed01055585e3bc2a2fd99a71b7d806404dfd317ad3969d7fac132e9832777cc"
+    "sha256": "7a37b7fe01da16c70d841b1efeb5ca223792a20317d5014bc08e8938d922e657"
   },
   {
     "path": "dashboard/app/ai/usage.cjs",
@@ -177,7 +177,7 @@
   },
   {
     "path": "dashboard/app/app.js",
-    "sha256": "4b302bd2156c35632997b8f5c72efcce31a11a020459f756d5e134af8071046a"
+    "sha256": "0a5b2c45da7016ce09db093a217b73a1679748d4b1903ab098c06962e392034f"
   },
   {
     "path": "dashboard/app/appearance-assets/anemo.svg",
@@ -209,7 +209,7 @@
   },
   {
     "path": "dashboard/app/appearance.css",
-    "sha256": "9b484524fe0cb680fad434a69658254ea4428562ca9461b5d4df74ae9defdbee"
+    "sha256": "24ed3b7eff74d65c5086832c1a1d7177dd324660c51e897ff00a6f409742dbb7"
   },
   {
     "path": "dashboard/app/appearance.js",
@@ -229,11 +229,11 @@
   },
   {
     "path": "dashboard/app/dashboard.js",
-    "sha256": "611e90ad5d7c0acb29753b89021972d30a82ecf8832ac67ffad3bbbac6b41d81"
+    "sha256": "f53e40b2058d8cb0e56542adba364ba0e4e870d8e7a6f8ecffa40b89d7c081ad"
   },
   {
     "path": "dashboard/app/documents/reader.cjs",
-    "sha256": "6baee92e9f1db8ed8749e65265da106024f251e4705240cef30b1cf19bc16d07"
+    "sha256": "e410392db641b648f283e8d7dc3b5c623abfe56b4faf50df55abab58c214df68"
   },
   {
     "path": "dashboard/app/documents/reader.py",
@@ -505,11 +505,11 @@
   },
   {
     "path": "dashboard/app/index.html",
-    "sha256": "77347ef45f0ffd50b19dc48039b2005b55d9bac440c74240fe23c8f518dde01d"
+    "sha256": "e13109ba2a9dcd37967416b97f7484caeb6e3df7adad92bd07cfd9b8b6a73c5b"
   },
   {
     "path": "dashboard/app/main.cjs",
-    "sha256": "2310e2c2a52e29fd187c98cab1d6c9044dc0b06aad09cd814dad43b23cd06df9"
+    "sha256": "251e478a0bae4e168690b74c1c8d2797bbfc4fa397d11959c24d70a2a8a13103"
   },
   {
     "path": "dashboard/app/media/EmoticonFrames.cs",
@@ -613,7 +613,7 @@
   },
   {
     "path": "dashboard/app/media-library-ui.js",
-    "sha256": "73478943cf51f7fb5fd37085e1b899067962f2770afe2b29c5483885f9b9debb"
+    "sha256": "54738b744e136587e297c3dc435e176344c90d10675ff7713bbbd1ae8d8751d2"
   },
   {
     "path": "dashboard/app/memory/context-builder.cjs",
@@ -633,7 +633,7 @@
   },
   {
     "path": "dashboard/app/memory/manager.cjs",
-    "sha256": "592ff6646397c9c70c045cc145ada3008ecbe70f9f4b50c4c2d8d7713117fdd1"
+    "sha256": "5ca949ceb10a7d6356090ef55d15c25fb082b7fac1a94fb0026cc56beb7f5edb"
   },
   {
     "path": "dashboard/app/memory/organizer.cjs",
@@ -649,7 +649,7 @@
   },
   {
     "path": "dashboard/app/memory/store.py",
-    "sha256": "4b0b514b7c64a1d8d1eba742a2a85af6814dab8dadf2cc2f583c56c7f4075f09"
+    "sha256": "13df543746fab0fa6a4a656a72a3ac4c991116db13bf05788475a2da3dff079e"
   },
   {
     "path": "dashboard/app/memory/style_metrics.py",
@@ -661,11 +661,11 @@
   },
   {
     "path": "dashboard/app/memory/worker.py",
-    "sha256": "09a37c9d7599fe91e22ba1bcb4db39c75e12e1b550c5ed9d3ab08b384acf927b"
+    "sha256": "a549a5f57bdddd57c780aaddcfcaf07e5d8a665256b340224477a3bc412e46b5"
   },
   {
     "path": "dashboard/app/memory-ui.js",
-    "sha256": "40a76c2b672da0cc959a36d2b9aa3ea6cf3972e4345fc5a30ec5d8d47acb0476"
+    "sha256": "ed52532006cf0c2dc22c0db28ddf1a063462ac2119a45dc7ee77a0e33e7b7ec8"
   },
   {
     "path": "dashboard/app/music/delivery-intent.cjs",
@@ -709,7 +709,7 @@
   },
   {
     "path": "dashboard/app/package.json",
-    "sha256": "c586a9da8e96b972e4a57c0eb9502f422198dcb05acafe25ce9baefdc28c2ee1"
+    "sha256": "9e677d4a61dbc18812d64b592fd8b703762a7109b39212c0216380f0f30322fe"
   },
   {
     "path": "dashboard/app/persona-runtime.cjs",
@@ -745,11 +745,11 @@
   },
   {
     "path": "dashboard/app/runtime-log-ui.js",
-    "sha256": "925fa2bc6935370255a8758a7993752845f4aa2aaee4b723cc8c5e98694c89ed"
+    "sha256": "0ddc74a776de1015e8440e5dc7e49fda3eb2ff583fcecd427ada401f1838dced"
   },
   {
     "path": "dashboard/app/runtime-log.cjs",
-    "sha256": "d8c80bbbbd6ecf64e4e8b25acee364150321eabcaa1055c26f0c31d453b83aa6"
+    "sha256": "aecc6248d989f0dca88cd8130e88058d37448b72be7b62b14d14f82893d349ee"
   },
   {
     "path": "dashboard/app/state.seed.json",
@@ -765,7 +765,7 @@
   },
   {
     "path": "dashboard/app/ui-locales.js",
-    "sha256": "97de447c086521a692fc81c99e53610001393d966cdd15b209db1ee237ba55ec"
+    "sha256": "bfd1158ba9fba12494c0fa254061cd8fe93b70912cc33616c24212aa13383549"
   },
   {
     "path": "dashboard/app/venti-prompt.txt",
@@ -1269,7 +1269,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/emoticon-frames.cjs",
-    "sha256": "ec4a35173a1df97b75df0ab58d080ea6b095eddf2042397cc0feee065cfcbfee"
+    "sha256": "874095831eda14022f61ee2dd5e39decd4e0aaa24b41428db48ac48417cdcabf"
   },
   {
     "path": "dashboard/app/wechat-native/emoticon_policy.py",
@@ -1353,7 +1353,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/ui.js",
-    "sha256": "92c2eb7e8e34175a32ee3f765b94b145f48bb919a58e56ddcda2c6af60dfef27"
+    "sha256": "1ea57b0d1c568aa1128d5695260615b88687105b2c3d58b08b7e74830bae4926"
   },
   {
     "path": "dashboard/app/wechat-native/vendor/helper/LICENSE",
@@ -1849,7 +1849,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/werc-incoming-media.cjs",
-    "sha256": "ddbcd2b96dacd4a72a635b6a82d84d4481308a2882320f4fdc2650c9351bda57"
+    "sha256": "7e0c2d012e1115fab7bec5c49ef3264ef6ba9fcfb8398aa39e0044e70ec147cf"
   },
   {
     "path": "dashboard/app/wechat-native/werc-media-reader.cjs",
@@ -1861,7 +1861,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/werc-transport.cjs",
-    "sha256": "ebfe75592fadc370fcd1f3b6556baa7f40becbf451a2120f10e8679f8aa67522"
+    "sha256": "9b71f8933baf5d2af48a2070574f9e0683385d47d15af9d3def18112bd697f6c"
   },
   {
     "path": "dashboard/app/wechat-native/worker.py",
@@ -1877,7 +1877,7 @@
   },
   {
     "path": "dashboard/tests/evidence-age.test.cjs",
-    "sha256": "a56d3c1fbe5c1a277d345641a9f00d57b2a9b05a891930c1b7cccf70dac264b2"
+    "sha256": "dde9e87c07b83610ff596aa6a3de4eb0c8413d4def43fd23d4a6b50b93c6595c"
   },
   {
     "path": "dashboard/tests/group-chance.test.cjs",
@@ -1901,11 +1901,11 @@
   },
   {
     "path": "dashboard/tests/public-model-regression.test.cjs",
-    "sha256": "47cbd6dcc2be434145f2b32317e7f138754be57c1cf15b6c70a10d128d29d4f4"
+    "sha256": "ba2355efada2334065bc354c5d345fad8ce8c97267ae9c996e9d5d63584ac1e8"
   },
   {
     "path": "dashboard/tests/quality-gate.test.cjs",
-    "sha256": "2897be1290509a2f6f7316d90a0cf3d626aa6830c43c07c0904bf74a5727573d"
+    "sha256": "454a430f363cccb2bf0e7dffe550d6217d2b6ad5b692d7f7f759342897f778af"
   },
   {
     "path": "dashboard/tests/social-fast-path.test.cjs",
@@ -1913,7 +1913,7 @@
   },
   {
     "path": "dashboard/tests/turn-taking.test.cjs",
-    "sha256": "e3b22c7c230d987f44bbc6f2e958ac5d15c74475564aaf0bda123ff1722f0442"
+    "sha256": "47d7a8e961b664a98d8c3d45379670a6e2259d837779078eddd6191a90f849da"
   },
   {
     "path": "dashboard/tests/werc-group-discovery.test.cjs",
@@ -1957,7 +1957,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "fc717bdcda9070a5984c5f4a3d1965f73b67346ddda2aa2c3b6034b49eba93c6"
+    "sha256": "c531a568ff12a0835fe5a43aaeafcb86503c9d15690052739d3584bb0995c55b"
   },
   {
     "path": "release-tools/audit_distribution.py",
@@ -2065,7 +2065,7 @@
   },
   {
     "path": "weal/app/main.cjs",
-    "sha256": "23f60fc06d952ba677df58206a65fa99c050d494f4c3d35c4496ee255338a886"
+    "sha256": "2122fef781525624a508c144fab83cf61bbc92ebdc466f89662aa3263a5aca1d"
   },
   {
     "path": "weal/app/mcp.cjs",
@@ -2089,7 +2089,7 @@
   },
   {
     "path": "weal/app/package.json",
-    "sha256": "2ecf34e29de5cba09aff1bb3991183214b44a1c53dfa6cc0a3bd995fc79e4e49"
+    "sha256": "6767589a07f255c2bd9cf363e4c4cc21e0fae934be610d73af0da8cb6b4f68fb"
   },
   {
     "path": "weal/app/preload.cjs",
@@ -2113,7 +2113,7 @@
   },
   {
     "path": "weal/app/style.css",
-    "sha256": "ec54a0eff7e3d820a87c3a3d9e3528675bf1de5a11d074fe80856436ae1bad13"
+    "sha256": "5c701587b6e36b1ac779a12277f7087258441bd2ab717604f1a30ddf7de920d1"
   },
   {
     "path": "weal/app/ui.js",
@@ -15230,5 +15230,37 @@
   {
     "path": "weal-core/workers/sqlcipher/src/window.rs",
     "sha256": "7b4ff320f8dce1bc7641c9ae4bbeaadd1a2cbd4dec201820bd90f1a16f7922c1"
+  },
+  {
+    "path": "dashboard/app/ai/failure.cjs",
+    "sha256": "0215b2dbdb90dbbf8bf96dc67e27229a15b121bb7c0d1fcaf35c9f5c73a9704f"
+  },
+  {
+    "path": "dashboard/app/ai/quick-switch.cjs",
+    "sha256": "563a529ddebe746d9a8bfdf569ae27242262ef51ab07373152b6dd6db05f92f0"
+  },
+  {
+    "path": "dashboard/app/ai/saved-connections.cjs",
+    "sha256": "26bc8f951545f58dd1a3a988f5a5c7669d7381920de5cfb079988fdff5f2e7f8"
+  },
+  {
+    "path": "dashboard/tests/answer-focus.test.cjs",
+    "sha256": "8b5e00cb6b4c949e7920061954296c3cab94ed0f7bd81c5346ac4abde3dc31e0"
+  },
+  {
+    "path": "dashboard/tests/public-memory-session.test.cjs",
+    "sha256": "ac88e9b42836c6dc857d612f9369fec0aadb15f00c3291be5b55bb29c926a63b"
+  },
+  {
+    "path": "dashboard/tests/public-saved-profiles.test.cjs",
+    "sha256": "8739cfb6ad77e1ea23c713bc590703031e172d55f96f18a5d3a6c78a548dd24b"
+  },
+  {
+    "path": "docs/UPDATE-20261203.md",
+    "sha256": "f8c7ab6a580cda984d477aaf4681a3dd188d3a27592b05ad5e43c3a3ce961045"
+  },
+  {
+    "path": "release-tools/build_update.py",
+    "sha256": "1593d117ddb848d7d263ffbc839e0077e808d10dad4dc534130844d8f2d6fb60"
   }
 ]

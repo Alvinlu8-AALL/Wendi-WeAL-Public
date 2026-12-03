@@ -596,6 +596,222 @@ for(const [cn,tw,en,ja,ko] of [
  ['隐藏辅助说明，让界面更清爽','隱藏輔助說明，讓介面更清爽','Hide supporting descriptions for a cleaner view','補足説明を隠して、すっきり表示','보조 설명을 숨겨 화면을 간결하게 표시'],
  ['保留全部说明与详细信息','保留全部說明與詳細資訊','Keep all descriptions and details','すべての説明と詳細を表示','모든 설명과 세부 정보 표시']
 ])catalog[cn]={'zh-TW':tw,'en-US':en,'en-GB':en,'ja-JP':ja,'ko-KR':ko};
+// Current connection guidance and compact status labels.
+for(const [cn,tw,en,ja,ko] of [
+ [
+  "微信接入 → 微信后端",
+  "微信接入 → 微信後端",
+  "WeChat connection → Backend",
+  "WeChat 接続 → バックエンド",
+  "위챗 연결 → 백엔드"
+ ],
+ [
+  "在 WeAL 与 WeRC 按钮间选择后端，两套连接配置分别保存。先在目标后端连接微信，再切换；检查失败会保留原选择。Alpha 兼容性检查位于“其他后端”。",
+  "使用 WeAL 與 WeRC 按鈕選擇後端，兩套連線設定分別儲存。先在目標後端連接微信，再切換；檢查失敗會保留原選擇。Alpha 相容性檢查位於「其他後端」。",
+  "Choose WeAL or WeRC. Each connection is saved separately. Connect WeChat in the target backend first; a failed check keeps the current choice. Alpha compatibility is under Other backends.",
+  "WeAL または WeRC を選択します。接続設定は個別に保存されます。先に切替先で WeChat に接続してください。確認に失敗した場合は現在の選択を維持します。Alpha の互換性確認は「その他のバックエンド」にあります。",
+  "WeAL 또는 WeRC를 선택합니다. 연결 설정은 각각 저장됩니다. 대상 백엔드에서 먼저 위챗에 연결하세요. 확인에 실패하면 현재 선택을 유지합니다. Alpha 호환성 확인은 기타 백엔드에 있습니다."
+ ],
+ [
+  "其他后端",
+  "其他後端",
+  "Other backends",
+  "その他のバックエンド",
+  "기타 백엔드"
+ ],
+ [
+  "请求超时",
+  "請求逾時",
+  "Request timed out",
+  "リクエストがタイムアウト",
+  "요청 시간 초과"
+ ],
+ [
+  "响应格式不兼容",
+  "回應格式不相容",
+  "Incompatible response format",
+  "応答形式に非対応",
+  "응답 형식이 호환되지 않음"
+ ],
+ [
+  "网络连接失败",
+  "網路連線失敗",
+  "Network connection failed",
+  "ネットワーク接続に失敗",
+  "네트워크 연결 실패"
+ ],
+ [
+  "密钥或授权被拒绝",
+  "金鑰或授權遭拒",
+  "Key or authorization rejected",
+  "キーまたは認証が拒否されました",
+  "키 또는 인증이 거부됨"
+ ],
+ [
+  "余额或额度不足",
+  "餘額或額度不足",
+  "Insufficient balance or quota",
+  "残高または利用枠が不足",
+  "잔액 또는 할당량 부족"
+ ],
+ [
+  "请求限流",
+  "請求限流",
+  "Rate limit reached",
+  "リクエスト数の上限に到達",
+  "요청 한도 도달"
+ ],
+ [
+  "服务暂不可用",
+  "服務暫不可用",
+  "Service temporarily unavailable",
+  "サービスは一時的に利用できません",
+  "서비스를 일시적으로 사용할 수 없음"
+ ],
+ [
+  "响应过大",
+  "回應過大",
+  "Response too large",
+  "応答サイズが上限を超過",
+  "응답 크기 초과"
+ ],
+ [
+  "接口要求跳转",
+  "介面要求重新導向",
+  "Endpoint requested a redirect",
+  "接続先がリダイレクトを要求",
+  "연결 주소가 리디렉션을 요청함"
+ ],
+ [
+  "模型未返回正文",
+  "模型未回傳正文",
+  "Model returned no text",
+  "モデルから本文が返されませんでした",
+  "모델이 본문을 반환하지 않음"
+ ],
+ [
+  "输入上下文超出预算",
+  "輸入上下文超出預算",
+  "Input context exceeds the budget",
+  "入力コンテキストが予算を超過",
+  "입력 문맥이 예산을 초과함"
+ ],
+ [
+  "本次请求额度已用完",
+  "本次請求額度已用完",
+  "Request budget exhausted",
+  "今回のリクエスト予算を消費",
+  "이번 요청 예산 소진"
+ ],
+ [
+  "请求已取消",
+  "請求已取消",
+  "Request cancelled",
+  "リクエストをキャンセルしました",
+  "요청 취소됨"
+ ],
+ [
+  "请求处理失败",
+  "請求處理失敗",
+  "Request processing failed",
+  "リクエスト処理に失敗",
+  "요청 처리 실패"
+ ],
+ [
+  "请求未完成",
+  "請求未完成",
+  "Request incomplete",
+  "リクエストが未完了",
+  "요청 미완료"
+ ],
+ [
+  "模型快捷切换",
+  "模型快速切換",
+  "Quick model switch",
+  "モデルのクイック切替",
+  "모델 빠른 전환"
+ ],
+ [
+  "已保存的模型连接",
+  "雙模型快速切換",
+  "Switch saved models",
+  "保存済みモデルの切替",
+  "저장된 모델 전환"
+ ],
+ [
+  "工作台 → 模型快捷切换",
+  "工作台 → 模型快速切換",
+  "Dashboard → Quick model switch",
+  "ダッシュボード → モデルのクイック切替",
+  "대시보드 → 모델 빠른 전환"
+ ],
+ [
+  "当前使用",
+  "目前使用",
+  "In use",
+  "使用中",
+  "사용 중"
+ ],
+ [
+  "切换",
+  "切換",
+  "Switch",
+  "切り替え",
+  "전환"
+ ],
+ [
+  "尚未保存",
+  "尚未儲存",
+  "Not saved",
+  "未保存",
+  "저장되지 않음"
+ ],
+ [
+  "选择已保存的模型连接。密钥在本机加密保存。",
+  "選擇已儲存的模型連線。金鑰在本機加密保存。",
+  "Choose a saved model connection. Keys are encrypted on this device.",
+  "保存した接続を選択します。キーはこの端末で暗号化されます。",
+  "저장한 모델 연결을 선택하세요. 키는 이 기기에서 암호화됩니다."
+],
+ [
+  "切换会取消尚未完成的生成并短暂重连，人设与聊天记忆保留。不会自动换模型。更换某套 Key 时，先切到它，再到 AI 连接设置保存。",
+  "切換會取消尚未完成的生成並短暫重新連線，保留人設與聊天記憶。不會自動換模型。更換 Key 時，先切到該模型，再到 AI 連線設定儲存。",
+  "Switching cancels unfinished generation and briefly reconnects. Personas and memories are kept. Models never switch automatically. To replace a key, select its model, then save it in AI connection settings.",
+  "切替時は未完了の生成を中止して再接続します。人格と記憶は保持し、自動では切り替えません。キーを変更する場合は対象のモデルを選び、AI 接続設定で保存してください。",
+  "전환하면 미완료 생성을 취소하고 잠시 재연결합니다. 인격과 기억은 유지되며 모델을 자동 전환하지 않습니다. 키를 바꾸려면 해당 모델로 전환한 뒤 AI 연결 설정에서 저장하세요."
+ ],
+ [
+  "在工作台切换自己保存的模型连接。手动切换后，温迪会尝试恢复之前开启的监听。",
+  "在工作台切換已儲存的模型連線，切換後嘗試恢復接收。",
+  "Switch saved connections on the dashboard. Listening resumes if it was active.",
+  "保存した接続を切り替えます。受信中の場合は再開を試みます。",
+  "대시보드에서 저장한 모델 연결을 바꿉니다. 수신 중이었다면 재개를 시도합니다."
+],
+ [
+  "已启用的素材可用“发图：名称或标签”请求发送。原生 GIF 表情需当前后端支持。",
+  "已啟用的素材可用「发图：名稱或標籤」要求傳送。原生 GIF 表情需目前後端支援。",
+  "Request enabled media with “发图: name or tag”. Native GIF stickers require backend support.",
+  "有効な素材は「发图：名前やタグ」で送信できます。GIF スタンプにはバックエンドの対応が必要です。",
+  "활성 소재는 “发图: 이름 또는 태그”로 요청할 수 있습니다. GIF 스티커는 백엔드 지원이 필요합니다."
+ ],
+ [
+  "正在读取连接状态",
+  "正在讀取連線狀態",
+  "Reading connection status",
+  "接続状態を確認中",
+  "연결 상태 확인 중"
+ ]
+])catalog[cn]={'zh-TW':tw,'en-US':en,'en-GB':en,'ja-JP':ja,'ko-KR':ko};
+for(const [cn,tw,en,ja,ko] of [
+ ['回复正文校验未通过','回覆正文驗證未通過','Reply text validation failed','返信本文の検証に失敗','답변 본문 검증 실패'],
+ ['回复审核结果无法读取','無法讀取回覆審核結果','Reply review result is invalid','返信チェック結果を読み取れません','답변 검토 결과를 읽을 수 없음'],
+ ['本条处理预算已用完','本則處理預算已用完','Reply processing budget reached','この返信の処理上限に到達','이 답변의 처리 한도 도달'],
+ ['回复审核超时','回覆審核逾時','Reply review timed out','返信チェックがタイムアウト','답변 검토 시간 초과'],
+ ['回复包含缺少依据的当前状态','回覆包含缺乏依據的目前狀態','Reply assumes an unsupported current situation','現在の状況に根拠のない推測があります','현재 상황에 대한 근거 없는 추측 포함'],
+ ['回复包含不必要的追问','回覆包含不必要的追問','Reply contains an unnecessary follow-up question','返信に不要な追加質問があります','답변에 불필요한 추가 질문 포함'],
+ ['回复审核结论不一致','回覆審核結論不一致','Reply review is inconsistent','返信チェックの判定が不整合','답변 검토 결과 불일치'],
+ ['回复未通过内容审核','回覆未通過內容審核','Reply did not pass the content review','返信が内容チェックを通過しませんでした','답변이 내용 검토를 통과하지 못함']
+])catalog[cn]={'zh-TW':tw,'en-US':en,'en-GB':en,'ja-JP':ja,'ko-KR':ko};
 const translate=(text,locale)=>locale==='zh-CN'?text:catalog[text]?.[locale]??text;
 const api={catalog,translate,locales:['zh-CN','zh-TW','en-US','en-GB','ja-JP','ko-KR']};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.WendiLocales=api;

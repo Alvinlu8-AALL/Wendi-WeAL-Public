@@ -1,6 +1,8 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, protocol, safeStorage, nativeTheme } = require('electron');
 const { createAiManager } = require('./ai/manager.cjs');
 let aiManager;
+let modelSwitcher;
+let aiMutationBusy=false;
 let memoryManager;
 let memoryManagers=new Map();
 let musicManager;
@@ -74,7 +76,7 @@ function createWindow() {
     { label: '帮助', submenu: [{ label: '关于温迪 Bot', click: () => dialog.showMessageBox(mainWindow, { type: 'info', title: '温迪 Bot', message: '温迪 '+app.getVersion()+' · Windows '+process.arch, detail: '支持用户自行配置模型、人设、聊天权限及记忆。\nWeAL 为本机微信后端；OFM 为可选的独立模型服务。\n数据目录：'+dataDir }) }] }
   ];installMenu();
   initializeManagers();
-  mainWindow.on('closed',()=>{wechatManager?.dispose();aiManager?.dispose();});
+  mainWindow.on('closed',()=>{modelSwitcher?.cancelResume();wechatManager?.dispose();aiManager?.dispose();});
   mainWindow.loadFile(path.join(__dirname, 'index.html'),{hash:'overview'});
 }
 function initializeManagers(){
@@ -90,6 +92,7 @@ function initializeManagers(){
   wechatManager=createNativeManager({window:mainWindow,dataDir,contentDir,contextRouter:runtime,safeStorage,makeTransport:createWechatTransport,notice:showNativeNotice,getExamples:runtimeExamples,getMemory:()=>memoryFor(runtime.id()),getMusic:runtimeMusic,getConfig:()=>runtime.config()});
   const nativeDispose=wechatManager.dispose;wechatManager.dispose=()=>{for(const m of musics.values())m.cancel();return nativeDispose();};
   aiManager=createAiManager({dataDir,safeStorage,getExamples,getMusic:()=>musicManager,getConfig:()=>personas.runtimeConfig(),projectRoot:baseDir});
+  modelSwitcher=require('./ai/quick-switch.cjs').createQuickSwitch({ai:aiManager,getWechat:()=>wechatManager});
   memoryManager=memoryFor(personas.active);
   function makePersonaMemory(contentDir){return createMemoryManager({dataDir:contentDir,connectionDir:dataDir,safeStorage,
    chooseSourceFile:async mode=>{
@@ -163,10 +166,19 @@ ipcMain.handle('personas:action',async(event,message)=>{
 });
 handle('music:action',async(event,message)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw Error('不允许的请求');return musicManager.action(message.action,message.payload);});
 handle('memory:action',async(event,message)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw Error('不允许的请求');return memoryManager.action(message.action,message.payload);});
-handle('ai:action',async(event,message)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw new Error('不允许的请求');if(['configure','connect-ofm','connect-ofm-desktop','forget'].includes(message.action))await wechatManager?.dispose();return aiManager.action(message.action,message.payload);});
 const publicSetup=require('./public-setup.cjs').createSetup({dataDir,safeStorage,shell,stop:()=>wechatManager.dispose()});
 handle('public:setup',async(event,message)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame))throw Error('Invalid view');return publicSetup(message.action,message.payload);});
-handle('wechat:action',async(event,message)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw new Error('不允许的请求');try{return await wechatManager.action(message.action,message.payload);}catch(e){return {ok:false,message:e.message};}});
+handle('ai:action',async(event,message)=>{
+ if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw new Error('不允许的请求');
+ if(aiMutationBusy&&message.action!=='status')return {ok:false,message:'正在保存或切换模型，请稍候。'};
+ if(['switch-saved','configure','connect-ofm','connect-ofm-desktop','forget'].includes(message.action)){
+  aiMutationBusy=true;
+  try{if(message.action==='switch-saved')return await modelSwitcher.switchTo(message.payload?.id);await wechatManager?.dispose();return await aiManager.action(message.action,message.payload);}
+  finally{aiMutationBusy=false;}
+ }
+ return aiManager.action(message.action,message.payload);
+});
+handle('wechat:action',async(event,message)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw new Error('不允许的请求');if(message.action==='stop')modelSwitcher?.cancelResume();else if(modelSwitcher?.busy&&message.action!=='status')return {ok:false,message:'正在切换模型，请稍候；仍可停止监听。'};try{return await wechatManager.action(message.action,message.payload);}catch(e){return {ok:false,message:e.message};}});
 handle('examples:action',async(event,message)=>{
  if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw new Error('不允许的请求');
  try{

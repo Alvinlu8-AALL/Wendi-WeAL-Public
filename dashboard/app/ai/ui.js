@@ -48,5 +48,8 @@
   if($('#aiClear'))$('#aiClear').onclick=async()=>{sequence++;await act('clear');working=false;draft='';error='';refresh();};
   if($('#aiForget'))$('#aiForget').onclick=async()=>{sequence++;await act('forget');working=false;models=[];error='';refresh();};
  };
+ // The workbench can select a saved model while this page is out of view.
+ // Reload on entry so an old form cannot display or overwrite the previous route.
+ window.addEventListener?.('hashchange',()=>{if(location.hash==='#playground'&&!working){models=[];error='';void act('status').then(refresh);}});
  void act('status').then(refresh);
 })();

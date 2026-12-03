@@ -8,7 +8,7 @@ function fixture(t,provider,statuses){
  ai.configure({provider,baseUrl:'https://example.invalid/v1',model:provider==='deepseek'?'deepseek-flash':'example-model',key:'TEST_ONLY_NOT_REAL',remember:false,consent:true,retryCount:5});t.after(()=>ai.dispose());return {ai,calls};
 }
 test('public OpenAI generation uses its own endpoint and completion budget with tools, and retries transient failure once',async t=>{
- const {ai,calls}=fixture(t,'openai',[503,200]);await ai.send('解释一下惯性',{persistedRecent:[],readTools:{run:async()=>({})}});
+ const {ai,calls}=fixture(t,'openai',[503,200]);await ai.send('上次我们讨论过什么物理现象',{persistedRecent:[],readTools:{run:async()=>({})}});
  assert.equal(calls.length,2);assert(calls.every(c=>c.url==='https://api.openai.com/v1/chat/completions'));assert(calls[0].body.tools?.length);assert.equal(calls[0].body.max_tokens,undefined);assert.equal(calls[0].body.max_completion_tokens,2048);assert.deepEqual(calls[0],calls[1]);assert.equal(ai.lastDiagnostic.requests,2);
 });
 test('public compatible connection exhausts five retries without switching provider or appending duplicate turns',async t=>{

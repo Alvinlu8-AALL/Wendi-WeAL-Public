@@ -12,6 +12,7 @@ const {pendingObservation}=require('../documents/reader.cjs');
 const {createOrganizer}=require('./organizer.cjs');
 const {loadPair}=require('../wechat-native/manager.cjs');
 const {WINDOW_MS,MAX_ROWS}=require('../wechat-native/group-scene.cjs');
+const {PRIVATE_WINDOW_MS,liveRows,memoryScope,permitsMemoryTool,previousTopicRequest}=require('../ai/evidence-age.cjs');
 function createMemoryManager({dataDir,connectionDir=dataDir,safeStorage,getStatus,confirmClear,stopWechat,chooseImport,exportBackup,chooseRestore,confirmRestore,confirmDeleteMemory,confirmMergeMemory,confirmDeleteSource,chooseSourceFile,chooseSourceExport,confirmSourceRestore,checkReadAgent,encyclopedia=new Encyclopedia(),makeMemoryTransport=o=>new MemoryTransport(o)}){
  let worker,closing=false,checking=false;
  const settingsFile=path.join(dataDir,'聊天记忆','settings.json');
@@ -42,7 +43,12 @@ function createMemoryManager({dataDir,connectionDir=dataDir,safeStorage,getStatu
   const verify=()=>{check();if(!sessions.has(session)||!permitted({chatId:session.chatId,manual:true}))throw Error('permission_revoked');};
   const scoped={async request(op,p){verify();if(await db().request('revision',{cid:session.cid})!==session.revision)throw Error('memory_stale');const value=await db().request(op,p);verify();if(await db().request('revision',{cid:session.cid})!==session.revision)throw Error('memory_stale');return value;}};
   const tools=new ReadTools({db:scoped,timeoutMs:10000,onTrace:v=>{toolTrace.push({...v,at:Date.now()});if(toolTrace.length>20)toolTrace.shift();}});
-  return {run:(plan,{signal}={})=>tools.run(plan,{cid:session.cid,sender:session.sender,excludeIds:[session.mid],asOf:session.asOf,resolveSubmitted:session.resolveSubmitted,check:verify,signal})};
+  return {async run(plan,{signal}={}){
+   if(!Array.isArray(plan)||plan.some(call=>!permitsMemoryTool(session.memoryScope||'live',call?.tool)))throw Error('history_not_requested');
+   const results=await tools.run(plan,{cid:session.cid,sender:session.sender,excludeIds:[session.mid],asOf:session.asOf,resolveSubmitted:session.resolveSubmitted,check:verify,signal});
+   for(const r of results)if(r.tool==='read_memory'&&session.memoryScope==='facts')r.value.summary='';
+   return results;
+  }};
  },
  async prepare(item,check=()=>{},resolveSubmitted){
   if(!enabled)return null;
@@ -56,15 +62,27 @@ function createMemoryManager({dataDir,connectionDir=dataDir,safeStorage,getStatu
   const incidental=item.kind==='group'&&item.groupTrigger==='probability';
    const group=item.kind==='group';
   const asOf=item.receivedAtMs;
+  const scopeForTurn=memoryScope(item.text);
   const scope={cid,sender:item.senderId,limit:recentLimit,for_context:true,as_of:asOf};
-  let recent=incidental?[]:await db().request('recent',scope);
-  if(!incidental&&typeof resolveSubmitted==='function'){
-   const candidates=await db().request('recent',{...scope,delivery_candidates:true});
+  async function readVisibleRecent(bounds){
+   const rows=await db().request('recent',bounds);
+   if(typeof resolveSubmitted!=='function')return rows;
+   const candidates=await db().request('recent',{...bounds,delivery_candidates:true});
    check();
-   recent=[...recent,...candidates].map(row=>visibleReply(row,resolveSubmitted,asOf)).filter(Boolean);
-   recent.sort((a,b)=>a.at-b.at||a.sequence-b.sequence);
-   recent=recent.slice(-recentLimit);
+   return [...rows,...candidates].map(row=>visibleReply(row,resolveSubmitted,asOf)).filter(Boolean)
+    .sort((a,b)=>a.at-b.at||a.sequence-b.sequence).slice(-bounds.limit);
   }
+  let recent=incidental?[]:await readVisibleRecent(scope);
+  let priorTopic=[];
+  const wantsPreviousTopic=!group&&scopeForTurn==='history'&&previousTopicRequest(item.text);
+  if(wantsPreviousTopic){
+   const end=await db().request('previous_session_end',{cid,sender:item.senderId,as_of:asOf,idle_ms:PRIVATE_WINDOW_MS});
+   if(Number.isFinite(end)){
+    const rows=await readVisibleRecent({...scope,as_of:Math.min(asOf,end+PRIVATE_WINDOW_MS-1)});
+    priorTopic=rows.filter(row=>row.at>end-PRIVATE_WINDOW_MS).slice(-4);
+   }
+  }
+   if(!group)recent=liveRows(recent,asOf);
    if(group){
     // A live room snapshot includes other participants and our accepted replies.
     // It takes precedence over a sparse per-person archive, which may span days.
@@ -80,12 +98,14 @@ function createMemoryManager({dataDir,connectionDir=dataDir,safeStorage,getStatu
    const session={cid,mid,asOf,resolveSubmitted,replyLanguage,sender:item.senderId,external:item.messageId,recent,revision,chatId:item.chatId,reference:{history:[],memories:[],summary:''}};
    sessions.add(session);return session;
   }
-   const plan=group?[]:[{tool:'read_memory'}];if(!group&&item.text.trim().length>=4&&!isContextReset(item.text))plan.push({tool:'search_history',args:{query:item.text.slice(0,500),limit:6}});
+   const plan=group||scopeForTurn==='live'?[]:[{tool:'read_memory'}];
+   if(!group&&scopeForTurn==='history'&&!wantsPreviousTopic)plan.push({tool:'search_history',args:{query:item.text.slice(0,500),limit:6}});
   phase='read_context';
   const tools=new ReadTools({db:db(),timeoutMs:45000,onTrace:v=>{toolTrace.push({...v,at:Date.now()});if(toolTrace.length>20)toolTrace.shift();}});
    const results=plan.length?await tools.run(plan,{cid,sender:item.senderId,excludeIds:[mid,...recent.map(row=>row.id)].filter(Boolean),asOf,resolveSubmitted,check:()=>{if(!permitted({chatId:item.chatId,manual:true}))throw Error('permission_revoked');}}):[];
    const reference=results.find(r=>r.tool==='read_memory')?.value||{memories:[],summary:''};reference.history=[];
-  const matches=results.find(r=>r.tool==='search_history')?.value.rows||[],seen=new Set([mid,...recent.map(row=>row.id)]);
+   if(scopeForTurn!=='history')reference.summary='';
+  const matches=wantsPreviousTopic?priorTopic:results.find(r=>r.tool==='search_history')?.value.rows||[],seen=new Set([mid,...recent.map(row=>row.id)]);
   reference.history=matches.filter(row=>!seen.has(row.id)).slice(0,4).map(row=>JSON.stringify({at:row.at,role:row.role,text:row.content,excerpted:row.excerpted===true,image:row.image_description||''}));
   const lookup=requestedQuery(item.text);
   if(lookup){
@@ -94,7 +114,7 @@ function createMemoryManager({dataDir,connectionDir=dataDir,safeStorage,getStatu
    if(!permitted({chatId:item.chatId,manual:true})||await db().request('revision',{cid})!==revision)throw Error('memory_stale');
   }
   if(requestedSource(item.text)!==null){try{reference.publicLibrary=library().search(item.text);}catch{reference.publicLibrary={status:'unavailable',sources:[]};}}
-  const session={cid,mid,asOf,resolveSubmitted,replyLanguage,sender:item.senderId,external:item.messageId,recent,revision,chatId:item.chatId,reference};sessions.add(session);return session;
+  const session={cid,mid,asOf,resolveSubmitted,replyLanguage,sender:item.senderId,external:item.messageId,recent,revision,chatId:item.chatId,reference,memoryScope:scopeForTurn};sessions.add(session);return session;
   }catch(e){e.memoryPhase=phase;throw e;}
  },
  async saveReplyLanguage(session,locale){if(session&&sessions.has(session))await db().request('set_reply_language',{cid:session.cid,sender:session.sender,mid:session.mid,revision:session.revision,locale});},

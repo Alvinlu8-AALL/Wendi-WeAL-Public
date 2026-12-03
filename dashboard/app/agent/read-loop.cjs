@@ -2,6 +2,7 @@
 const {MUSIC_TOOL,planFromCall,exactTitlePlan}=require('../music/intent.cjs');
 const {judgeMusicDelivery}=require('../music/delivery-intent.cjs');
 const {validate}=require('./read-tools.cjs');
+const {permitsMemoryTool}=require('../ai/evidence-age.cjs');
 const web=require('./current-web.cjs');
 const sharing=require('./source-reply.cjs');
 const {addUsage}=require('../ai/usage.cjs');
@@ -53,7 +54,7 @@ function parseCalls(raw,remaining,pictures=[],requestedPictures=[],currentText='
   return {id:c.id,type:'function',function:{name:plan.tool,arguments:JSON.stringify(plan.args)},plan};
  });
 }
-async function runReadAgent({body,request,readTools,check=()=>{},signal,timeoutMs=60000,now=Date.now,allowTime=false,forceFirstClock=false,pictureChoices=[],requestedPictureChoices=[],pictureRequestText='',quotedTurn=false,allowMusic=false,forceMusic=false,musicRecent=[],musicQuote='',groupConversation=false,webSearch,sourceCatalog=[]}){
+async function runReadAgent({body,request,readTools,archiveScope='history',check=()=>{},signal,timeoutMs=60000,now=Date.now,allowTime=false,forceFirstClock=false,pictureChoices=[],requestedPictureChoices=[],pictureRequestText='',quotedTurn=false,allowMusic=false,forceMusic=false,musicRecent=[],musicQuote='',groupConversation=false,webSearch,sourceCatalog=[]}){
  const started=now(),messages=body.messages.map(m=>({...m})),usage={},ids=new Set();let requests=0,usedTools=0,outputUsed=0,resultBudget=12000,webEvidence=null;let availableSources=sharing.catalog(sourceCatalog);
  if(!Array.isArray(pictureChoices)||pictureChoices.length>24||pictureChoices.some(p=>!p||!/^([a-f0-9]{64})$/.test(p.id)||typeof p.label!=='string'||p.label.length>80||typeof p.tags!=='string'||p.tags.length>120)||new Set(pictureChoices.map(p=>p.id)).size!==pictureChoices.length)throw invalid();
  if(!Array.isArray(requestedPictureChoices)||requestedPictureChoices.length>100||requestedPictureChoices.some(p=>!p||!/^([a-f0-9]{64})$/.test(p.id)||typeof p.label!=='string'||p.label.length>80||typeof p.tags!=='string'||p.tags.length>120)||new Set(requestedPictureChoices.map(p=>p.id)).size!==requestedPictureChoices.length||typeof pictureRequestText!=='string'||pictureRequestText.length>2000)throw invalid();
@@ -106,7 +107,7 @@ async function runReadAgent({body,request,readTools,check=()=>{},signal,timeoutM
   for(let round=0;round<3;round++){
    active();const maxTokens=2048-outputUsed;if(maxTokens<64)throw invalid();
    const allow=round<2&&usedTools<3;
-   const offered=readTools?[...(allowTime?TOOLS:TOOLS.filter(t=>t.function.name!=='current_time'))]:[];
+   const offered=readTools?TOOLS.filter(t=>permitsMemoryTool(archiveScope,t.function.name)&&(allowTime||t.function.name!=='current_time')):[];
    if(webSearch&&!webEvidence)offered.push(web.TOOL);
    if(allowMusic)offered.push(MUSIC_TOOL);
    if(needsDecision)offered.push(CHAT_REPLY_TOOL);

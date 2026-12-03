@@ -4,6 +4,27 @@ const {evidenceAge}=require('../app/ai/evidence-age.cjs');
 const {buildContext}=require('../app/memory/context-builder.cjs');
 const {qualityGate,packRecent}=require('../app/ai/quality-gate.cjs');
 const now=Date.UTC(2026,10,30,11);
+test('an ambiguous turn, recent-only request, date in an anecdote or quoted instruction cannot open archives',()=>{
+ const {memoryScope,liveRows,PRIVATE_WINDOW_MS,permitsMemoryTool}=require('../app/ai/evidence-age.cjs');
+ for(const s of ['？','他咋了','没懂','你还记得我刚才说什么吗','我昨天吃了面','我还记得那家店','他说“还记得上次聊的事吗”','不要翻以前的聊天记录'])assert.equal(memoryScope(s),'live',s);
+ for(const s of ['继续上次的复习计划','你还记得我们之前说过什么吗','What did we discuss last time?'])assert.equal(memoryScope(s),'history',s);
+ assert.equal(memoryScope('按我的口味挑一个'),'facts');
+ assert(!permitsMemoryTool('facts','search_history'));assert(!permitsMemoryTool('live','read_memory'));
+ const rows=[now-PRIVATE_WINDOW_MS,now-PRIVATE_WINDOW_MS+1,now,now+1,undefined].map(at=>({at}));
+ assert.deepEqual(liveRows(rows,now),rows.slice(1,3));
+});
+test('reminders, a change of subject and ordinary questions about an anecdote stay in the live turn',()=>{
+ const {memoryScope}=require('../app/ai/evidence-age.cjs');
+ for(const message of [
+  '记得早点睡','你记得给电脑充电','你记得带伞了吗？','記得吃飯喔','不用接着上次的计划，今天换个话题',
+  '不要繼續上次的討論','我昨天去了公园，你呢？','我昨天在公園散步，你喜歡散步嗎？',
+  '我昨天说我想学摄影，你用什么相机？','上次我说的那家店今天开了，你想去吗？'
+ ])assert.equal(memoryScope(message),'live',message);
+ for(const message of ['还记得我们上次聊天吗','你记得我说的三种颜色吗','记得我的偏好吗',
+  '上次聊了啥','我前天在干什么','昨天我们讨论了哪两种方案？','能接着上回的计划吗',
+  '我昨天去了公园，你还记得上次我们在哪儿见面吗？'
+ ])assert.equal(memoryScope(message),'history',message);
+});
 test('recency comes from original time, including missing and future timestamps',()=>{
  assert.match(evidenceAge(now-60000,now),/^紧邻/);
  assert.match(evidenceAge(now-3600000,now),/^较早/);

@@ -373,14 +373,16 @@ class WercTransport extends EventEmitter {
     if(permit.mediaTaken||action!==(ref.kind==='image'?'fetch-image':ref.kind==='emoticon'?'fetch-emoticon':'fetch-document'))throw failure(code);
     permit.mediaTaken=true;
     const diagnostic=ref.kind==='emoticon'?'emoticon-diagnostic':ref.kind==='image'?'image-diagnostic':'document-diagnostic';
+    let phase='download';
     try{
       const bytes=await this.api.readNativeMedia(ref.position,ref.viaFile?'file':ref.kind,this.abort.signal,current,ref.viaFile?undefined:ref.original,report=>this.emit(diagnostic,report));
-      current();const result=this.media.save(id,ref,bytes);
+      current();phase='save';const result=this.media.save(id,ref,bytes);
       this.emit(diagnostic,{success:true,stage:'downloaded',bytes:bytes.length,report:{bytes:bytes.length}});return result;
     }catch(e){
       this.media.release(id);const status=Number.isInteger(e.status)?e.status:undefined;
       const reason=['sticker_hash_mismatch','invalid_gif','invalid_media','unexpected_media_type','asset_mismatch','too_large','empty_response','sticker_source_unavailable','invalid_attachment'].includes(e.message)?e.message:e.name==='TimeoutError'?'download_timeout':'download_failed';
-      this.emit(diagnostic,{success:false,stage:status?'http_error':'integrity',reason,code:status,httpStatus:status,report:{}});
+      const report={phase,reason:e.message==='unsafe_media_directory'?'unsafe_media_directory':reason};
+      this.emit(diagnostic,{success:false,stage:status?'http_error':'integrity',reason,code:status,httpStatus:status,report});
       throw failure(code);
     }
   }
@@ -509,7 +511,13 @@ function receiptOutcome(s){
 function createWechatTransport(options) {
   const file=require('./backend-provider.cjs').connectionFile(options.dataDir,options.backend);
   if((options.backend||require('./backend-provider.cjs').selectedBackend(options.dataDir)==='weal')&&!fs.existsSync(file))throw failure('werc_credentials_unavailable');
-  return fs.existsSync(file) ? new WercTransport(file,options.contentDir?path.join(options.contentDir,'素材库'):undefined) : new NativeTransport(options);
+  if(!fs.existsSync(file))return new NativeTransport(options);
+  // Windows shortcuts may launch from a junction to the portable installation.
+  // Resolve only its containing installation. The data and media directories
+  // themselves still have to pass IncomingMedia.save's redirection check.
+  const data=path.resolve(options.dataDir);
+  const mediaRoot=path.join(fs.realpathSync.native(path.dirname(data)),path.basename(data),'微信原生连接');
+  return new WercTransport(file,options.contentDir?path.join(options.contentDir,'素材库'):undefined,mediaRoot);
 }
 async function readGroupDirectory(dataDir,account,ids) {
   const file=require('./backend-provider.cjs').connectionFile(dataDir);
