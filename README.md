@@ -25,7 +25,7 @@ WeAL 基于并修改了 [RulerCor/WeRC](https://github.com/RulerCor/WeRC) 的本
 
 ## 下载前要知道
 
-- **普通使用者**：下载 Release 中的 `Wendi-WeAL-windows-x64-20261202-preview.zip`，完整解压。源码 ZIP 和运行依赖 ZIP 面向自行构建，不必全部下载。
+- **普通使用者**：[直接下载两款应用完整包（约425MiB）](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/download/v0.1.4-preview.20261208/Wendi-WeAL-windows-x64-0.1.4-preview.zip)，文件名为 `Wendi-WeAL-windows-x64-0.1.4-preview.zip`。同一个包已含温迪0.1.4-preview、WeAL0.4.7-public-preview及独立服务1.2.16，无需旧包、更新补丁或安装WeRC。完整解压后先运行 `WeAL公开版/WeAL公开版.exe`，再运行 `温迪公开版/温迪公开版.exe`。GitHub自动生成的 `Source code` 压缩包供开发者使用，不是应用包。
 - **系统**：本包面向 Windows x64；macOS 不能直接运行。微信连接取决于当前版本适配，不保证任意新版本即装即用。
 - **模型**：自行准备 DeepSeek、OpenAI 或兼容服务的账号、Key 和可用额度。不同模型的文字、图片能力不同，费用与服务可用性由服务商决定。
 - **消息范围**：需要自己登录微信、在 WeAL 创建本机 Bot 授权，再在温迪授权好友和群。首次启动不预置任何人的账号和聊天权限。
