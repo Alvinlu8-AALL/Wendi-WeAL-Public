@@ -1,6 +1,6 @@
 mod emoticon;
-mod windows;
 mod image;
+mod windows;
 #[cfg(windows)]
 pub(crate) use windows::acquire_image;
 
@@ -45,7 +45,9 @@ impl<M: Memory> Memory for ControlledMemory<'_, '_, M> {
         self.control.check()?;
         let result = self.memory.read(address, size)?;
         self.control.check()?;
-        self.bytes = self.bytes.saturating_add(result.as_ref().map_or(0, |b| b.len() as u64));
+        self.bytes = self
+            .bytes
+            .saturating_add(result.as_ref().map_or(0, |b| b.len() as u64));
         (self.control.progress)(self.bytes);
         Ok(result)
     }
@@ -162,22 +164,6 @@ fn scan<M: Memory>(
     regions: &[Region],
     first_page: &[u8],
 ) -> AppResult<Zeroizing<[u8; 32]>> {
-    scan_ordered(memory, regions, regions, first_page)
-}
-// The string may live in an image, while its owning objects normally live in
-// private memory. Keep the full fallback but visit likely object regions first.
-fn prioritize_regions(regions: &[Region], preferred: &[Region]) -> Vec<Region> {
-    let bases: BTreeSet<_> = preferred.iter().map(|r| r.base).collect();
-    regions.iter().filter(|r| bases.contains(&r.base))
-        .chain(regions.iter().filter(|r| !bases.contains(&r.base)))
-        .copied().collect()
-}
-fn scan_ordered<M: Memory>(
-    memory: &mut M,
-    regions: &[Region],
-    node_regions: &[Region],
-    first_page: &[u8],
-) -> AppResult<Zeroizing<[u8; 32]>> {
     if regions.len() > 65536 {
         return Err(limit());
     }
@@ -202,7 +188,7 @@ fn scan_ordered<M: Memory>(
     let mut tested = 0;
     let length = (NEEDLE.len() as u64).to_le_bytes();
     if !names.is_empty() {
-        scan.chunks(node_regions, |scan, base, bytes| {
+        scan.chunks(regions, |scan, base, bytes| {
             for offset in memmem::find_iter(bytes, &length) {
                 if offset < 8 || !names.contains(&word(bytes, offset - 8)) {
                     continue;
@@ -263,7 +249,9 @@ pub fn acquire(
     windows::acquire(installation, pid, database)
 }
 pub fn acquire_controlled(
-    installation: &werc_domain::connection::ClientInstallation, pid: u32, database: &str,
+    installation: &werc_domain::connection::ClientInstallation,
+    pid: u32,
+    database: &str,
     control: &werc_application::ports::KeyScanControl<'_>,
 ) -> AppResult<werc_domain::connection::AcquiredDatabaseKey> {
     windows::acquire_controlled(installation, pid, database, control)
@@ -279,17 +267,42 @@ mod tests {
     use sha2::Sha512;
     #[test]
     fn controlled_scan_reports_only_byte_counts_and_stops_before_next_read() {
-        use std::sync::{Mutex, atomic::{AtomicBool, Ordering}};
+        use std::sync::{
+            Mutex,
+            atomic::{AtomicBool, Ordering},
+        };
         let cancel = AtomicBool::new(false);
         let updates = Mutex::new(Vec::new());
-        let progress = |bytes| { updates.lock().unwrap().push(bytes); cancel.store(true, Ordering::SeqCst); };
-        let control = werc_application::ports::KeyScanControl { cancel: &cancel, deadline: Instant::now()+Duration::from_secs(1), progress: &progress };
+        let progress = |bytes| {
+            updates.lock().unwrap().push(bytes);
+            cancel.store(true, Ordering::SeqCst);
+        };
+        let control = werc_application::ports::KeyScanControl {
+            cancel: &cancel,
+            deadline: Instant::now() + Duration::from_secs(1),
+            progress: &progress,
+        };
         let mut source = Synthetic(vec![0; CHUNK * 2]);
-        let mut memory = ControlledMemory { memory: &mut source, control: &control, bytes: 0 };
-        let result = scan(&mut memory, &[Region { base: 0x10000, size: CHUNK * 2 }], &page());
+        let mut memory = ControlledMemory {
+            memory: &mut source,
+            control: &control,
+            bytes: 0,
+        };
+        let result = scan(
+            &mut memory,
+            &[Region {
+                base: 0x10000,
+                size: CHUNK * 2,
+            }],
+            &page(),
+        );
         assert_eq!(result.unwrap_err().code, "QUERY_CANCELED");
         assert_eq!(*updates.lock().unwrap(), vec![CHUNK as u64]);
-        let expired = werc_application::ports::KeyScanControl { cancel: &AtomicBool::new(false), deadline: Instant::now(), progress: &|_| {} };
+        let expired = werc_application::ports::KeyScanControl {
+            cancel: &AtomicBool::new(false),
+            deadline: Instant::now(),
+            progress: &|_| {},
+        };
         assert_eq!(expired.check().unwrap_err().code, "KEY_SCAN_LIMIT");
     }
     #[test]
@@ -344,39 +357,6 @@ mod tests {
                 .is_none()
         );
         assert!(key_from_blob(&blob, &page(), &mut 2048).is_err());
-    }
-    #[test]
-    fn private_object_priority_preserves_fallback_and_page_authentication() {
-        struct Tracked { memory: Synthetic, reads: Vec<(u64, usize)> }
-        impl Memory for Tracked {
-            fn read(&mut self, address: u64, size: usize) -> AppResult<Option<Zeroizing<Vec<u8>>>> {
-                self.reads.push((address, size));
-                self.memory.read(address, size)
-            }
-        }
-        let mut memory = Tracked { memory: Synthetic(vec![0; 8192]), reads: Vec::new() };
-        let name = 32usize;
-        let node = 4096 + 128;
-        let config = 4096 + 256;
-        let data = 4096 + 512;
-        memory.memory.0[name..name + NEEDLE.len()].copy_from_slice(NEEDLE);
-        memory.memory.0[node + 0x10..node + 0x18].copy_from_slice(&(0x10000u64 + name as u64).to_le_bytes());
-        memory.memory.0[node + 0x18..node + 0x20].copy_from_slice(&(NEEDLE.len() as u64).to_le_bytes());
-        memory.memory.0[node + 0x28..node + 0x30].copy_from_slice(&(0x10000u64 + config as u64).to_le_bytes());
-        let raw = format!("x'{}'", "5a".repeat(32));
-        memory.memory.0[config + 0x90..config + 0x98].copy_from_slice(&(0x10000u64 + data as u64).to_le_bytes());
-        memory.memory.0[config + 0x98..config + 0xa0].copy_from_slice(&(raw.len() as u64).to_le_bytes());
-        for (i,b) in raw.bytes().enumerate() { memory.memory.0[data+i]=b^MASK[i%32]; }
-        let regions=[Region{base:0x10000,size:4096},Region{base:0x11000,size:4096}];
-        let ordered=prioritize_regions(&regions,&regions[1..]);
-        assert_eq!(ordered.iter().map(|r|r.base).collect::<Vec<_>>(),vec![0x11000,0x10000]);
-        assert_eq!(*scan_ordered(&mut memory,&regions,&ordered,&page()).unwrap(),[0x5a;32]);
-        assert_eq!(memory.reads.iter().filter(|r|**r==(0x10000,4096)).count(),1);
-        // A wrong priority hint must not drop any readable fallback region.
-        let fallback=prioritize_regions(&regions,&regions[..1]);
-        assert_eq!(*scan_ordered(&mut memory,&regions,&fallback,&page()).unwrap(),[0x5a;32]);
-        let mut corrupt=page();corrupt[20]^=1;
-        assert!(scan_ordered(&mut memory,&regions,&ordered,&corrupt).is_err());
     }
     #[test]
     fn follows_validated_object_chain_across_chunk_boundary() {

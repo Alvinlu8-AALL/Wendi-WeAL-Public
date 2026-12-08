@@ -1,4 +1,11 @@
 use crate::Application;
+fn received_file_descriptor(
+    payload: &werc_domain::receive::ReceivedTextPayload,
+) -> werc_domain::AppResult<werc_domain::received_media::ReceivedFileDescriptor> {
+    let mut message = payload.message.clone();
+    message.metadata = werc_domain::message_card::received_xml(payload).map(str::to_owned);
+    werc_domain::received_media::file_descriptor(&message)
+}
 use werc_domain::{AppError, AppResult, file::FileAsset};
 
 impl Application {
@@ -108,14 +115,12 @@ impl Application {
             .next()
             .filter(|r| r.position == position)
             .ok_or_else(|| AppError::new("RECEIVED_MEDIA_NOT_FOUND", "附件观测不存在"))?;
-        Ok(
-            werc_domain::received_media::file_descriptor(&row.payload.message)
-                .ok()
-                .map(|d| werc_domain::received_media::ReceivedFileInfo {
-                    file_name: d.file_name.to_string(),
-                    size: d.media.declared_size,
-                }),
-        )
+        Ok(received_file_descriptor(&row.payload).ok().map(|d| {
+            werc_domain::received_media::ReceivedFileInfo {
+                file_name: d.file_name.to_string(),
+                size: d.media.declared_size,
+            }
+        }))
     }
 
     pub fn received_voice_file_asset_local(
@@ -270,11 +275,11 @@ impl Application {
             ));
         }
         let verified_group = row.payload.route.as_ref().is_some_and(|route| {
-            route.valid_for(&context.sender_id)
-                && route.conversation.ends_with("@chatroom")
+            route.valid_for(&context.sender_id) && route.conversation.ends_with("@chatroom")
         });
         let descriptor = werc_domain::received_media::image_descriptor_in_conversation(
-            &row.payload.message, verified_group,
+            &row.payload.message,
+            verified_group,
         )?;
         let bytes = self
             .provider
@@ -382,7 +387,7 @@ impl Application {
                 "观测所属登录身份与当前连接不同",
             ));
         }
-        let descriptor = werc_domain::received_media::file_descriptor(&row.payload.message)?;
+        let descriptor = received_file_descriptor(&row.payload)?;
         let bytes = self
             .provider
             .download_received_file(&context, &descriptor.media)?;

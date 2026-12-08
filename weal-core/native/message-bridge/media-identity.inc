@@ -10,8 +10,8 @@ static void send_media_with_identity(void* manager,void* output,SharedMessage* m
     void* previous=TlsGetValue(text_task_tls);bool entered=false;
     __try {
         if(!message->object||!message->control||
-           *reinterpret_cast<const uint64_t*>(static_cast<const unsigned char*>(message->object)+factory_message_layout().type)!=type||
-           !native_text_equals(reinterpret_cast<const SmallString*>(static_cast<const unsigned char*>(message->object)+factory_message_layout().recipient),target)||
+           *reinterpret_cast<const uint64_t*>(static_cast<const unsigned char*>(message->object)+0x118)!=type||
+           !native_text_equals(reinterpret_cast<const SmallString*>(static_cast<const unsigned char*>(message->object)+0xb0),target)||
            !TlsSetValue(text_task_tls,&capture))RaiseException(ERROR_INVALID_DATA,0,0,nullptr);
         entered=true;
         reinterpret_cast<SendFunction>(core_address(core_base,0x178f100))(manager,output,message,1);

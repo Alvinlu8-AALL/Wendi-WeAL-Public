@@ -32,4 +32,5 @@ function sanitizePunctuation(text,{technical=false,preserveParagraphs=false,repl
  value=value.replace(/^(诶嘿|欸嘿)\s*(?=[\p{Script=Han}A-Za-z0-9])/u,'$1，').replace(/[，,]{2,}/gu,'，').replace(/[!！?？]{2,}/gu,run=>/[?？]/u.test(run)?'？':'！');
  return preserveParagraphs?value.replace(/\r\n?/g,'\n').split('\n').map(p=>p.replace(/[^\S\n]+/gu,' ').trim()).join('\n').replace(/\n{3,}/g,'\n\n').trim():value.replace(/\s+/gu,' ').trim();
 }
-module.exports={ALLOWED_PUNCTUATION,LANGUAGE_RULES,PUNCTUATION_RULES,technicalReply,sanitizePunctuation,explicitForeignReply,chineseReplyHint};
+const isWeChatFace=token=>new RegExp('^'+wechatFace.source+'$').test(token);
+module.exports={ALLOWED_PUNCTUATION,LANGUAGE_RULES,PUNCTUATION_RULES,technicalReply,sanitizePunctuation,explicitForeignReply,chineseReplyHint,isWeChatFace};

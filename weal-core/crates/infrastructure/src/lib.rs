@@ -14,9 +14,9 @@ mod outbox_store;
 mod projection_store;
 mod receive_store;
 mod recovery_store;
+mod settings_store;
 pub mod storage_usage;
 mod task_store;
-mod settings_store;
 mod video_store;
 
 use chrono::Utc;
@@ -29,74 +29,117 @@ use uuid::Uuid;
 use werc_application::ports::Repository;
 use werc_domain::{Account, AccountState, AppError, AppResult, Event, Principal, TokenInfo};
 
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001.sql"),
+    include_str!("../migrations/0002.sql"),
+    include_str!("../migrations/0003.sql"),
+    include_str!("../migrations/0004.sql"),
+    include_str!("../migrations/0005.sql"),
+    include_str!("../migrations/0006.sql"),
+    include_str!("../migrations/0007.sql"),
+    include_str!("../migrations/0008.sql"),
+    include_str!("../migrations/0009.sql"),
+    include_str!("../migrations/0010.sql"),
+    include_str!("../migrations/0011.sql"),
+    include_str!("../migrations/0012.sql"),
+    include_str!("../migrations/0013.sql"),
+    include_str!("../migrations/0014.sql"),
+    include_str!("../migrations/0015.sql"),
+    include_str!("../migrations/0016.sql"),
+    include_str!("../migrations/0017.sql"),
+    include_str!("../migrations/0018.sql"),
+    include_str!("../migrations/0019.sql"),
+    include_str!("../migrations/0020.sql"),
+    include_str!("../migrations/0021.sql"),
+    include_str!("../migrations/0022.sql"),
+    include_str!("../migrations/0023.sql"),
+    include_str!("../migrations/0024.sql"),
+    include_str!("../migrations/0025.sql"),
+];
+
+pub const CURRENT_SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
+
 pub struct SqliteRepository {
     connection: Mutex<Connection>,
 }
 
 impl SqliteRepository {
+    pub fn has_active_update_tasks(&self) -> AppResult<bool> {
+        let now = Utc::now().timestamp();
+        self.connection()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM operations WHERE state IN ('queued','preparing','submitting'))
+              OR EXISTS(SELECT 1 FROM send_outbox o WHERE o.state='submitting')
+              OR EXISTS(SELECT 1 FROM send_outbox o LEFT JOIN send_schedules s ON s.outbox_id=o.id
+                WHERE o.state='queued' AND o.approval_expires_at>?1 AND json_extract(o.metadata,'$.expires_at')>?1
+                  AND (s.scheduled_at IS NULL OR s.scheduled_at<=?1))",
+            [now], |row| row.get(0),
+        ).map_err(|_| AppError::internal())
+    }
+
     pub fn open(path: &Path) -> AppResult<Self> {
+        Self::open_with_migration_marker(path, || Ok(()))
+    }
+
+    /// Called just before committing an upgrade transaction. A marker failure
+    /// rolls the whole migration back; same-schema startup never calls it.
+    pub fn open_with_migration_marker(
+        path: &Path,
+        before_commit: impl FnOnce() -> AppResult<()>,
+    ) -> AppResult<Self> {
         let connection = Connection::open(path).map_err(|_| AppError::internal())?;
         connection
             .busy_timeout(std::time::Duration::from_secs(3))
             .map_err(|_| AppError::internal())?;
         migration_backup::before_upgrade(&connection, path)?;
-        Self::initialize(connection)
+        Self::initialize_with_migration_marker(connection, before_commit)
     }
 
     pub fn in_memory() -> AppResult<Self> {
         Self::initialize(Connection::open_in_memory().map_err(|_| AppError::internal())?)
     }
 
-    fn initialize(mut connection: Connection) -> AppResult<Self> {
+    fn initialize(connection: Connection) -> AppResult<Self> {
+        Self::initialize_with_migration_marker(connection, || Ok(()))
+    }
+
+    fn initialize_with_migration_marker(
+        mut connection: Connection,
+        before_commit: impl FnOnce() -> AppResult<()>,
+    ) -> AppResult<Self> {
         connection
             .busy_timeout(std::time::Duration::from_secs(3))
             .map_err(|_| AppError::internal())?;
         connection
             .execute_batch("PRAGMA foreign_keys = ON;")
             .map_err(|_| AppError::internal())?;
-        let version: i64 = connection
-            .query_row("PRAGMA user_version", [], |r| r.get(0))
-            .map_err(|_| AppError::internal())?;
-        let migrations = [
-            include_str!("../migrations/0001.sql"),
-            include_str!("../migrations/0002.sql"),
-            include_str!("../migrations/0003.sql"),
-            include_str!("../migrations/0004.sql"),
-            include_str!("../migrations/0005.sql"),
-            include_str!("../migrations/0006.sql"),
-            include_str!("../migrations/0007.sql"),
-            include_str!("../migrations/0008.sql"),
-            include_str!("../migrations/0009.sql"),
-            include_str!("../migrations/0010.sql"),
-            include_str!("../migrations/0011.sql"),
-            include_str!("../migrations/0012.sql"),
-            include_str!("../migrations/0013.sql"),
-            include_str!("../migrations/0014.sql"),
-            include_str!("../migrations/0015.sql"),
-            include_str!("../migrations/0016.sql"),
-            include_str!("../migrations/0017.sql"),
-            include_str!("../migrations/0018.sql"),
-            include_str!("../migrations/0019.sql"),
-            include_str!("../migrations/0020.sql"),
-            include_str!("../migrations/0021.sql"),
-            include_str!("../migrations/0022.sql"),
-        ];
-        if version < 0 || version as usize > migrations.len() {
-            return Err(AppError::new(
-                "STORE_VERSION_UNSUPPORTED",
-                "产品数据库由更高版本创建",
-            ));
-        }
-        for (index, migration) in migrations.iter().enumerate() {
+        let schema = |c: &Connection| -> AppResult<usize> {
+            let version: i64 = c
+                .query_row("PRAGMA user_version", [], |r| r.get(0))
+                .map_err(|_| AppError::internal())?;
+            if !(0..=CURRENT_SCHEMA_VERSION).contains(&version) {
+                return Err(AppError::new(
+                    "STORE_VERSION_UNSUPPORTED",
+                    "产品数据库由更高版本创建",
+                ));
+            }
+            Ok(version as usize)
+        };
+        if schema(&connection)? < MIGRATIONS.len() {
             let tx = connection
                 .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
                 .map_err(|_| AppError::internal())?;
-            let current: i64 = tx
-                .query_row("PRAGMA user_version", [], |r| r.get(0))
-                .map_err(|_| AppError::internal())?;
-            if current == index as i64 {
-                tx.execute_batch(migration)
-                    .map_err(|_| AppError::internal())?;
+            let current = schema(&tx)?;
+            if current < MIGRATIONS.len() {
+                for migration in &MIGRATIONS[current..] {
+                    tx.execute_batch(migration)
+                        .map_err(|_| AppError::internal())?;
+                }
+                if schema(&tx)? != MIGRATIONS.len() {
+                    return Err(AppError::internal());
+                }
+                // Sync the handshake before COMMIT. A crash after this point may
+                // leave a newer schema, so the updater must preserve both copies.
+                before_commit()?;
             }
             tx.commit().map_err(|_| AppError::internal())?;
         }
@@ -111,10 +154,35 @@ impl SqliteRepository {
 }
 
 impl Repository for SqliteRepository {
-    fn settings_change_by_key(&self,a:&str,c:&str,d:&str)->AppResult<Option<werc_domain::wechat_settings::SettingsChange>>{self.find_settings_key(a,c,d)}
-    fn settings_change_save(&self,v:&werc_domain::wechat_settings::SettingsChange)->AppResult<()>{self.save_settings_change(v)}
-    fn settings_changes(&self,a:&str,b:Option<i64>,l:u32)->AppResult<Vec<(i64,werc_domain::wechat_settings::SettingsChange)>>{self.page_settings_changes(a,b,l)}
-    fn settings_change(&self,a:&str,id:&str)->AppResult<Option<werc_domain::wechat_settings::SettingsChange>>{self.find_settings_change(a,id)}
+    fn settings_change_by_key(
+        &self,
+        a: &str,
+        c: &str,
+        d: &str,
+    ) -> AppResult<Option<werc_domain::wechat_settings::SettingsChange>> {
+        self.find_settings_key(a, c, d)
+    }
+    fn settings_change_save(
+        &self,
+        v: &werc_domain::wechat_settings::SettingsChange,
+    ) -> AppResult<()> {
+        self.save_settings_change(v)
+    }
+    fn settings_changes(
+        &self,
+        a: &str,
+        b: Option<i64>,
+        l: u32,
+    ) -> AppResult<Vec<(i64, werc_domain::wechat_settings::SettingsChange)>> {
+        self.page_settings_changes(a, b, l)
+    }
+    fn settings_change(
+        &self,
+        a: &str,
+        id: &str,
+    ) -> AppResult<Option<werc_domain::wechat_settings::SettingsChange>> {
+        self.find_settings_change(a, id)
+    }
     fn library_import(
         &self,
         account: &str,
@@ -127,7 +195,38 @@ impl Repository for SqliteRepository {
         documents: &[werc_domain::library::ProtectedDocument],
         connection: Option<&werc_domain::library::DocumentConnection>,
     ) -> AppResult<()> {
-        self.library_save_store(documents, connection)
+        self.library_save_store(documents, connection, &[])
+    }
+    fn backfill_digests(
+        &self,
+        account: &str,
+        ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, String>> {
+        let c = self.connection()?;
+        let mut query = c
+            .prepare_cached(
+                "SELECT content_digest FROM backfill_seen WHERE account_id=?1 AND row_id=?2",
+            )
+            .map_err(|_| AppError::internal())?;
+        let mut existing = std::collections::HashMap::new();
+        for id in ids {
+            if let Some(digest) = query
+                .query_row(params![account, id], |row| row.get(0))
+                .optional()
+                .map_err(|_| AppError::internal())?
+            {
+                existing.insert(id.clone(), digest);
+            }
+        }
+        Ok(existing)
+    }
+    fn save_backfill(
+        &self,
+        documents: &[werc_domain::library::ProtectedDocument],
+        connection: &werc_domain::library::DocumentConnection,
+        seen: &[(String, String)],
+    ) -> AppResult<()> {
+        self.library_save_store(documents, Some(connection), seen)
     }
     fn library_get(
         &self,
@@ -314,6 +413,29 @@ impl Repository for SqliteRepository {
     fn commit_receive(&self, data: &werc_domain::receive::ReceiveCommit<'_>) -> AppResult<bool> {
         self.commit_receive_store(data)
     }
+    fn next_receive_author(&self, account: &str, now: i64) -> AppResult<Option<(i64, u32)>> {
+        self.connection()?.query_row("SELECT position,attempts FROM receive_author_pending WHERE account_id=?1 AND retry_at<=?2 ORDER BY retry_at,position LIMIT 1", params![account,now], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(|_|AppError::internal())
+    }
+    fn finish_receive_author(
+        &self,
+        account: &str,
+        position: i64,
+        revision: i64,
+        retry_at: Option<i64>,
+        author: Option<&werc_domain::receive::ProtectedReceivedText>,
+    ) -> AppResult<()> {
+        self.finish_receive_author_store(account, position, revision, retry_at, author)
+    }
+    fn received_text_position(&self, account: &str, id: &str) -> AppResult<Option<i64>> {
+        self.connection()?
+            .query_row(
+                "SELECT position FROM received_texts WHERE account_id=?1 AND id=?2",
+                params![account, id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|_| AppError::internal())
+    }
     fn received_text_by_id(
         &self,
         account: &str,
@@ -462,15 +584,24 @@ impl Repository for SqliteRepository {
         self.send_receipt_store(account, id)
     }
     fn cancel_send(&self, account: &str, id: &str) -> AppResult<werc_domain::outbox::SendStatus> {
-        self.cancel_send_store(account, id)
+        self.cancel_send_store(account, id, None)
+    }
+    fn fail_send(
+        &self,
+        account: &str,
+        id: &str,
+        code: &str,
+    ) -> AppResult<werc_domain::outbox::SendStatus> {
+        self.cancel_send_store(account, id, Some(code))
     }
     fn mark_send_unknown(
         &self,
         account: &str,
         id: &str,
         attempt: &str,
+        code: &str,
     ) -> AppResult<werc_domain::outbox::SendStatus> {
-        self.mark_send_unknown_store(account, id, attempt)
+        self.mark_send_unknown_store(account, id, attempt, code)
     }
     fn recover_sends(&self) -> AppResult<usize> {
         self.recover_sends_store()
@@ -675,7 +806,14 @@ impl Repository for SqliteRepository {
     fn save_binding(&self, binding: &werc_domain::connection::ClientBinding) -> AppResult<()> {
         self.save_binding_store(binding)
     }
-    fn refresh_binding_preserving_key(&self, old: &werc_domain::connection::ClientBinding, new: &werc_domain::connection::ClientBinding, old_key: Option<&[u8]>, new_key: Option<&[u8]>, revision: i64) -> AppResult<()> {
+    fn refresh_binding_preserving_key(
+        &self,
+        old: &werc_domain::connection::ClientBinding,
+        new: &werc_domain::connection::ClientBinding,
+        old_key: Option<&[u8]>,
+        new_key: Option<&[u8]>,
+        revision: i64,
+    ) -> AppResult<()> {
         self.refresh_binding_preserving_key_store(old, new, old_key, new_key, revision)
     }
     fn remove_binding(&self, account: &str) -> AppResult<()> {
@@ -751,7 +889,10 @@ impl Repository for SqliteRepository {
             [id], |row| row.get(0),
         ).map_err(|_| AppError::internal())?;
         if pending {
-            return Err(AppError::new("ACCOUNT_BUSY", "此配置仍有待处理任务，请先完成或取消后再移除"));
+            return Err(AppError::new(
+                "ACCOUNT_BUSY",
+                "此配置仍有待处理任务，请先完成或取消后再移除",
+            ));
         }
         tx.execute("UPDATE current_connection SET account_id=NULL,revision=revision+1,selection_required=EXISTS(SELECT 1 FROM accounts WHERE id<>?1) WHERE account_id=?1", [id]).map_err(|_| AppError::internal())?;
         tx.execute("UPDATE tokens SET revoked=1 WHERE id IN (SELECT token_id FROM token_accounts WHERE account_id=?1)", [id]).map_err(|_| AppError::internal())?;
@@ -881,5 +1022,66 @@ impl Repository for SqliteRepository {
             })
         })
         .collect()
+    }
+}
+
+#[cfg(test)]
+mod migration_marker_tests {
+    use super::*;
+
+    #[test]
+    fn schema_commit_marker_is_skipped_on_same_schema_and_failure_leaves_old_schema() {
+        let directory = std::env::temp_dir().join(format!("werc-marker-test-{}", Uuid::new_v4()));
+        std::fs::create_dir(&directory).unwrap();
+        let path = directory.join("state.sqlite3");
+        let version = 23; // Schema immediately before receive_author_pending.
+        let db = Connection::open(&path).unwrap();
+        for sql in &MIGRATIONS[..version as usize] {
+            db.execute_batch(sql).unwrap();
+        }
+        drop(db);
+        let version_on_disk = || -> i64 {
+            Connection::open(&path)
+                .unwrap()
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .unwrap()
+        };
+        let rejected = SqliteRepository::open_with_migration_marker(&path, || {
+            assert_eq!(version_on_disk(), version);
+            Err(AppError::new(
+                "TEST_MARKER_FAILED",
+                "synthetic marker failure",
+            ))
+        });
+        assert_eq!(rejected.err().unwrap().code, "TEST_MARKER_FAILED");
+        assert_eq!(version_on_disk(), version);
+        let db = Connection::open(&path).unwrap();
+        assert!(
+            !db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='receive_author_pending')",
+                [],
+                |row| row.get::<_, bool>(0)
+            )
+            .unwrap()
+        );
+        drop(db);
+        drop(
+            SqliteRepository::open_with_migration_marker(&path, || {
+                assert_eq!(version_on_disk(), version);
+                Ok(())
+            })
+            .unwrap(),
+        );
+        assert_eq!(version_on_disk(), CURRENT_SCHEMA_VERSION);
+        drop(
+            SqliteRepository::open_with_migration_marker(&path, || {
+                panic!("same schema must not disable portable binary rollback")
+            })
+            .unwrap(),
+        );
+        for file in std::fs::read_dir(&directory).unwrap() {
+            std::fs::remove_file(file.unwrap().path()).unwrap();
+        }
+        std::fs::remove_dir(directory).unwrap();
     }
 }

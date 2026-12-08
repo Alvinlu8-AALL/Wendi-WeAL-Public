@@ -15,6 +15,7 @@ pub struct ReceivedImageLink {
     pub asset_id: String,
     pub proof: String,
 }
+#[derive(Clone)]
 pub struct ReceivedImageDescriptor {
     pub file_key: Zeroizing<String>,
     pub aes_key: Zeroizing<String>,
@@ -22,7 +23,10 @@ pub struct ReceivedImageDescriptor {
     pub declared_size: u64,
 }
 fn invalid() -> AppError {
-    AppError::new("RECEIVED_MEDIA_INVALID", "媒体元数据不符合已支持的格式，请勿原样重试")
+    AppError::new(
+        "RECEIVED_MEDIA_INVALID",
+        "媒体元数据不符合已支持的格式，请勿原样重试",
+    )
 }
 /// Parse only msg/img's medium image. Never chooses a URL or filesystem path.
 pub fn image_descriptor(message: &ReceivedText) -> AppResult<ReceivedImageDescriptor> {
@@ -34,18 +38,27 @@ pub fn image_descriptor_in_conversation(
     is_verified_group: bool,
 ) -> AppResult<ReceivedImageDescriptor> {
     attribute_descriptor(
-        message, 3, "img", "cdnmidimgurl", RECEIVED_MEDIA_MAX_BYTES, is_verified_group,
+        message,
+        3,
+        "img",
+        "cdnmidimgurl",
+        RECEIVED_MEDIA_MAX_BYTES,
+        is_verified_group,
     )
 }
 pub struct ReceivedVideoDescriptor {
     pub media: ReceivedImageDescriptor,
 }
-/// Only the ordinary received video object; no raw-video, thumbnail or URL fallback.
+/// Native ordinary video and short video use the same authenticated object shape;
+/// this does not authorize a raw-video, thumbnail, Finder or external URL fallback.
 pub fn video_descriptor(message: &ReceivedText) -> AppResult<ReceivedVideoDescriptor> {
+    if !matches!(message.message_type, 43 | 62) {
+        return Err(invalid());
+    }
     Ok(ReceivedVideoDescriptor {
         media: attribute_descriptor(
             message,
-            43,
+            message.message_type,
             "videomsg",
             "cdnvideourl",
             RECEIVED_VIDEO_MAX_BYTES,
@@ -69,8 +82,9 @@ fn attribute_descriptor(
         let (member, xml) = metadata.split_once(":\n").ok_or_else(invalid)?;
         if member.is_empty()
             || member.len() >= 128
-            || !member.bytes().all(|b|
-                b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'@'))
+            || !member
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'@'))
             || !xml.starts_with('<')
         {
             return Err(invalid());
@@ -205,9 +219,18 @@ mod tests {
         // Synthetic member and CDN values; lengths and XML envelope reflect
         // the three observed group-image shapes, without message content or keys.
         for (sample, size) in [
-            (include_str!("../../../tests/fixtures/received-image-group-1823-synthetic.xml"), 37934),
-            (include_str!("../../../tests/fixtures/received-image-group-1836-synthetic.xml"), 41593),
-            (include_str!("../../../tests/fixtures/received-image-group-1895-synthetic.xml"), 40007),
+            (
+                include_str!("../../../tests/fixtures/received-image-group-1823-synthetic.xml"),
+                37934,
+            ),
+            (
+                include_str!("../../../tests/fixtures/received-image-group-1836-synthetic.xml"),
+                41593,
+            ),
+            (
+                include_str!("../../../tests/fixtures/received-image-group-1895-synthetic.xml"),
+                40007,
+            ),
         ] {
             let m = message(sample.to_owned());
             assert!(image_descriptor(&m).is_err());

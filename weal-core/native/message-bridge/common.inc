@@ -12,7 +12,6 @@
 #include <memory>
 #include "../helper/native/vendor/minhook-1.3.4/include/MinHook.h"
 #include "core_version.h"
-#include "message-layout.h"
 
 static int werc_no_file_report(FILE** out, const wchar_t*, const wchar_t*) {
     *out = nullptr;
@@ -96,8 +95,8 @@ struct ReceivedMessage {
 #ifdef WERC_ONLY_RECEIVE
     uint32_t voice_length;
     unsigned char voice_bytes[262144];
-    char mention_source[32768];
-#elif defined(WXBOT_EXTENDED_RECEIVE)
+#endif
+#ifdef WXBOT_EXTENDED_RECEIVE
     char mention_source[4096];
 #endif
 #ifdef WXBOT_MEDIA_RECEIVE
@@ -115,7 +114,7 @@ struct ReceivedMessage {
 #endif
 };
 #if defined(WERC_ONLY_RECEIVE)
-static_assert(sizeof(ReceivedMessage) == 311600, "Unexpected WeRC receive ABI");
+static_assert(sizeof(ReceivedMessage) == 278832, "Unexpected WeRC receive ABI");
 #elif defined(WXBOT_VOICE_RECEIVE)
 static_assert(sizeof(ReceivedMessage) == 267568, "Unexpected media receive V6 ABI");
 #elif defined(WXBOT_MESSAGE_ID_RECEIVE)
@@ -169,12 +168,8 @@ static void enqueue_received(const char* sender, const char* receiver, const cha
     std::memcpy(message.sender, sender, std::strlen(sender) + 1);
     std::memcpy(message.receiver, receiver, std::strlen(receiver) + 1);
     std::memcpy(message.text, text, std::strlen(text) + 1);
-#if defined(WERC_ONLY_RECEIVE) || defined(WXBOT_EXTENDED_RECEIVE)
-    if (source && type==1) {
-        const size_t n=strnlen_s(source,sizeof(message.mention_source));
-        // Never truncate an account list into a different apparent mention.
-        if(n<sizeof(message.mention_source))std::memcpy(message.mention_source,source,n+1);
-    }
+#ifdef WXBOT_EXTENDED_RECEIVE
+    if (source) std::memcpy(message.mention_source, source, std::strlen(source) + 1);
 #else
     (void)source;
 #endif
@@ -323,7 +318,7 @@ static bool set_native_string(SmallString* string, const char* text) {
 static bool set_native_body(SmallString* string,const char* text) {
     const auto length=strnlen_s(text,10001);
     if(length<=1023)return set_native_string(string,text);
-    if(length>10000||(core_profile_id!=1&&(core_profile_id!=5&&core_profile_id!=14&&core_profile_id!=15)&&core_profile_id!=11&&core_profile_id!=12&&core_profile_id!=13)||string->length||string->capacity!=15)return false;
+    if(length>10000||(core_profile_id!=1&&(core_profile_id!=5&&core_profile_id!=14)&&core_profile_id!=11&&core_profile_id!=12&&core_profile_id!=13&&core_profile_id!=15)||string->length||string->capacity!=15)return false;
     using Construct=SmallString*(__fastcall*)(SmallString*,const char*);
     reinterpret_cast<Construct>(core_address(core_base,0x88ad0))(string,text);
     const auto bytes=string->capacity<=15?string->data:*reinterpret_cast<const char*const*>(string->data);
@@ -363,11 +358,11 @@ static void native_test(uintptr_t base, void* manager, TestResult* report) {
         auto object = static_cast<unsigned char*>(message.object);
         report->vtable_rva = *reinterpret_cast<uintptr_t*>(object) - base;
         if (report->vtable_rva != core_rva(0x8e53588)) { report->stage = 12; release_shared(message); return; }
-        if (!set_inline(reinterpret_cast<SmallString*>(object +factory_message_layout().recipient), "filehelper") ||
-            !set_inline(reinterpret_cast<SmallString*>(object +factory_message_layout().body), "WXNATIVE_TEST_2")) {
+        if (!set_inline(reinterpret_cast<SmallString*>(object + 0xb0), "filehelper") ||
+            !set_inline(reinterpret_cast<SmallString*>(object + 0x758), "WXNATIVE_TEST_2")) {
             report->stage = 13; release_shared(message); return;
         }
-        *reinterpret_cast<uint32_t*>(object +factory_message_layout().type) = 1;
+        *reinterpret_cast<uint32_t*>(object + 0x118) = 1;
         // The client text builder writes only type, receiver and body. Keep all
         // other fields at the constructor's defaults rather than borrowing
         // unverified offsets from an older version.
@@ -422,8 +417,8 @@ static bool is_trigger(SharedMessage* message) {
     __try {
         if (!message || !message->object) return false;
         auto object = static_cast<unsigned char*>(message->object);
-        const auto receiver = reinterpret_cast<const SmallString*>(object +factory_message_layout().recipient);
-        const auto text = reinterpret_cast<const SmallString*>(object +factory_message_layout().body);
+        const auto receiver = reinterpret_cast<const SmallString*>(object + 0xb0);
+        const auto text = reinterpret_cast<const SmallString*>(object + 0x758);
         if (receiver->length != 10 || receiver->capacity != 15 ||
             std::memcmp(receiver->data, "filehelper", 10) != 0 || text->length != 16) return false;
         const char* buffer = text->capacity < 16 ? text->data : *reinterpret_cast<const char* const*>(text->data);
@@ -602,23 +597,6 @@ static bool read_pb_string(const unsigned char* message, size_t offset, char* ou
     return std::strlen(output)==string->length;
 }
 
-static bool read_message_source(const unsigned char* message,char* output,size_t capacity) {
-    // AddMsg+38 is a direct std::string*, NOT the StringValue wrapper at +20.
-    // Confirmed by both old A8A5E3 and 4.2.1.11 A7FC6F field-copy paths.
-    // A missing/malformed source leaves ordinary text intact, without claiming @.
-    output[0]=0;
-    __try {
-        const auto value=*reinterpret_cast<const SmallString*const*>(message+0x38);
-        if(!value || !value->length || value->length>=capacity || value->capacity<value->length ||
-           !(value->capacity==15 || (value->capacity>=16 && value->capacity<=1048576)))return false;
-        const char* bytes=value->capacity>15?*reinterpret_cast<const char*const*>(value->data):value->data;
-        const size_t n=static_cast<size_t>(value->length);
-        if(!bytes || std::memchr(bytes,0,n) || !MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,bytes,static_cast<int>(n),nullptr,0))return false;
-        std::memcpy(output,bytes,n);output[n]=0;
-        return true;
-    } __except(EXCEPTION_EXECUTE_HANDLER){output[0]=0;return false;}
-}
-
 static bool observed_type(uint32_t type) {
     return type==1 || type==3 || type==34 || type==37 || type==42 || type==43 || type==47 || type==48 || type==49 || type==50 || type==62 || type==10000 || type==10002;
 }
@@ -635,7 +613,7 @@ static void sample_receive(const uintptr_t* batch) {
             // Profile1 constructor RVA A50E50, branch A5152C..A51668:
             // type34 copies AddMsg+30 -> buffer(+8 string,+10 declared) to
             // native voice field +98. Copy before original_receive releases it.
-            auto content=static_cast<char*>(HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,16384+32768));
+            auto content=static_cast<char*>(HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,16384));
             if (!content) {receive_gap();continue;}
             __try {
                 if (!read_pb_string(message,0x20,content,16384) || !content[0] ||
@@ -655,10 +633,8 @@ static void sample_receive(const uintptr_t* batch) {
                         }
                     } __except(EXCEPTION_EXECUTE_HANDLER){voice=nullptr;voice_size=0;}
                 }
-                char* source=content+16384;
-                if(type==1)read_message_source(message,source,32768);
-                if (receive_queue_mode) enqueue_received(sender,receiver,content,source,type,nullptr,0,*reinterpret_cast<const uint64_t*>(message+0x50),voice,voice_size);
-            } __finally {SecureZeroMemory(content,16384+32768);HeapFree(GetProcessHeap(),0,content);}
+                if (receive_queue_mode) enqueue_received(sender,receiver,content,nullptr,type,nullptr,0,*reinterpret_cast<const uint64_t*>(message+0x50),voice,voice_size);
+            } __finally {SecureZeroMemory(content,16384);HeapFree(GetProcessHeap(),0,content);}
         }
     } __except(EXCEPTION_EXECUTE_HANDLER) {receive_gap();}
 }

@@ -4,7 +4,7 @@ use crate::Application;
 use serde::{Deserialize, Serialize};
 use werc_domain::{AppError, AppResult, library::*, live::*};
 use zeroize::Zeroize;
-#[path="capture_names.rs"]
+#[path = "capture_names.rs"]
 mod names;
 pub use names::CaptureNamesSummary;
 
@@ -17,7 +17,7 @@ struct Source {
 #[derive(Serialize, Deserialize)]
 struct Capture {
     #[serde(default)]
-    names:names::CaptureNames,
+    names: names::CaptureNames,
     #[serde(default)]
     imported: bool,
     login: String,
@@ -31,8 +31,8 @@ struct Capture {
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct CaptureRow {
-    #[serde(default,skip_serializing_if="Option::is_none")]
-    pub app_subtype:Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_subtype: Option<u32>,
     pub username: String,
     pub message: LiveMessage,
     pub source_index: usize,
@@ -198,26 +198,42 @@ impl Application {
         } else {
             let detected = self.selected_automatic_sources_local(account)?;
             if detected.databases.is_empty() {
-                return Err(AppError::new("SOURCE_NOT_FOUND", "当前登录账号没有可归档的消息来源"));
+                return Err(AppError::new(
+                    "SOURCE_NOT_FOUND",
+                    "当前登录账号没有可归档的消息来源",
+                ));
             }
             let enrolled = self.initially_scanned_message_sources(account, &context.sender_id)?;
             let mut sources = Vec::with_capacity(detected.databases.len());
             for database in detected.databases {
                 let salt = self.provider.database_salt(&database)?;
                 let fingerprint = self.provider.live_source_fingerprint(&database)?;
-                if !enrolled.iter().any(|source| source.database == database
-                    && source.salt == salt && source.fingerprint == fingerprint) {
-                    return Err(AppError::new("RECOVERY_SOURCES_PENDING", "当前消息来源尚未全部通过后台认证；请查看自动补读状态后重试"));
+                if !enrolled.iter().any(|source| {
+                    source.database == database
+                        && source.salt == salt
+                        && source.fingerprint == fingerprint
+                }) {
+                    return Err(AppError::new(
+                        "RECOVERY_SOURCES_PENDING",
+                        "当前消息来源尚未全部通过后台认证；请查看自动补读状态后重试",
+                    ));
                 }
-                sources.push(Source { database, salt, fingerprint });
+                sources.push(Source {
+                    database,
+                    salt,
+                    fingerprint,
+                });
             }
             sources
         };
         if self.checked_send_context(account, "filehelper")? != (context.clone(), revision) {
-            return Err(AppError::new("CONNECTION_CHANGED", "准备归档期间微信登录已变化"));
+            return Err(AppError::new(
+                "CONNECTION_CHANGED",
+                "准备归档期间微信登录已变化",
+            ));
         }
         let capture = Capture {
-            names:Default::default(),
+            names: Default::default(),
             imported: false,
             login: context.sender_id,
             started_at: chrono::Utc::now().to_rfc3339(),
@@ -379,6 +395,19 @@ impl Application {
         id: &str,
         index: u64,
     ) -> AppResult<CapturePage> {
+        let mut page = self.source_capture_identity_page_local(account, id, index)?;
+        for row in &mut page.rows {
+            row.message.metadata.zeroize();
+        }
+        Ok(page)
+    }
+    // Internal only: compare the full native content before stripping transport metadata.
+    pub(crate) fn source_capture_identity_page_local(
+        &self,
+        account: &str,
+        id: &str,
+        index: u64,
+    ) -> AppResult<CapturePage> {
         let (_, capture): (_, Capture) = self.open_document(account, id, "source_capture")?;
         if index >= capture.pages {
             return Err(AppError::new("NOT_FOUND", "补读页尚未保存"));
@@ -389,8 +418,7 @@ impl Application {
             return Err(AppError::new("DOCUMENT_CORRUPTED", "补读页归属无效"));
         }
         for row in &mut batch.rows {
-            row.app_subtype=capture_subtype(&row.message);
-            row.message.metadata.zeroize();
+            row.app_subtype = capture_subtype(&row.message);
         }
         Ok(CapturePage {
             revision: page_header.revision,
@@ -400,8 +428,13 @@ impl Application {
     }
 }
 
-fn capture_subtype(message:&LiveMessage)->Option<u32>{
-    werc_domain::message_card::app_subtype(message.message_type.parse().ok()?,message.metadata.as_deref().unwrap_or("")).ok().flatten()
+fn capture_subtype(message: &LiveMessage) -> Option<u32> {
+    werc_domain::message_card::app_subtype(
+        message.message_type.parse().ok()?,
+        message.metadata.as_deref().unwrap_or(""),
+    )
+    .ok()
+    .flatten()
 }
 
 #[path = "capture_edits.rs"]

@@ -36,7 +36,8 @@ pub(super) async fn status(
     let account = query.account_id.clone();
     let result = local_work(state.application, move |app| {
         app.backfill_status_local(&query.account_id)
-    }).await?;
+    })
+    .await?;
     access(&app, &secret, &account)?;
     Ok(Json(result))
 }
@@ -74,6 +75,7 @@ pub(super) async fn stream(
             })?,
         None => query.after,
     };
+    let shutdown = state.listener_shutdown.clone();
     let stream = async_stream::stream! {
         let mut prior_status = None;
         loop {
@@ -118,9 +120,11 @@ pub(super) async fn stream(
             }
         }
     };
-    Ok(Sse::new(stream).keep_alive(
-        KeepAlive::new()
-            .interval(Duration::from_secs(10))
-            .text("keep-alive"),
-    ))
+    Ok(
+        Sse::new(finish_on_listener_stop(stream, shutdown)).keep_alive(
+            KeepAlive::new()
+                .interval(Duration::from_secs(10))
+                .text("keep-alive"),
+        ),
+    )
 }

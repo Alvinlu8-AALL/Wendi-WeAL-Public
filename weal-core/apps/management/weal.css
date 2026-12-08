@@ -1,0 +1,24 @@
+:root{color-scheme:dark;--ink:#e4f1ef;--muted:#a7c4c9;--paper:#17333e;--panel:#1c3c47;--line:#42606a;--accent:#91d4bc;--signal:#a7d4ee;--radius:12px;font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}
+:root[data-theme=light]{color-scheme:light;--ink:#224652;--muted:#557982;--paper:#e8f5f5;--panel:#f0faf9;--line:#b4d7d6;--accent:#58a78f;--signal:#60a9ce}
+:root{--ef-cut:0px;--ef-paper:var(--paper);--ef-panel:var(--panel);--ef-chip:var(--panel);--ef-ink:var(--ink);--ef-ink-2:var(--muted);--ef-rule:var(--line);--ef-signal:var(--accent);--ef-on-signal:#153d40;--ef-mech:cubic-bezier(.24,.72,.2,1);--ef-font-ui:"Segoe UI","Microsoft YaHei UI",sans-serif;--ef-font-text:var(--ef-font-ui);--ef-font-mono:Consolas,monospace}
+html,body,#root{margin:0;min-height:100%;height:auto;background:var(--paper);color:var(--ink)}
+*{box-sizing:border-box}body{overflow:auto}.weal-management{padding:18px;background:var(--paper);min-height:100vh}
+.weal-tabs,.weal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.weal-tabs{position:relative;z-index:2}
+.weal-tabs>.button,.weal-actions>.button{padding:8px 12px;min-height:38px;line-height:1.4}
+.weal-management button,.weal-management input,.weal-management select,.weal-management textarea{font:inherit}
+.weal-management .button,.weal-management .icon-button{border-radius:9px;border:1px solid var(--line);color:var(--ink);background:var(--panel);transition:background .22s,color .22s,border-color .22s}
+.weal-management .button{min-height:40px;max-width:100%;padding:9px 15px;line-height:1.45;font-size:13px;font-weight:600;white-space:normal;overflow-wrap:anywhere;clip-path:none}
+.weal-management .icon-button{width:40px;height:40px;padding:0;clip-path:none}
+.weal-management :is(.history-tabs,.button-row,.actions,.settings-workspace-nav){display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.weal-management .history-tabs{margin-block:14px 20px;padding:8px 0;justify-content:flex-start}
+.weal-management nav.history-tabs{padding:10px;background:color-mix(in srgb,var(--panel) 75%,var(--paper));border:1px solid var(--line);border-radius:13px}
+.weal-management .history-tabs .button{flex:0 1 auto;margin:0}
+.weal-management .section-title{gap:12px}
+.weal-management .actions{row-gap:12px}
+.weal-management .button:hover:not(:disabled),.weal-management .button.primary,.weal-management [aria-pressed=true]{background:var(--accent);color:#153d40;border-color:var(--accent)}
+.weal-management .panel,.weal-management .local-tools,.weal-management .settings-list{border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.weal-management input,.weal-management textarea,.weal-management select{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:7px}
+.weal-management h1,.weal-management h2,.weal-management h3{color:var(--ink)}.weal-management .field,.weal-management small{color:var(--muted)}
+.weal-management a{color:var(--signal)}.weal-management :focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+:root[data-motion=off] *{transition:none!important;animation:none!important}

@@ -85,3 +85,21 @@ test('a linked or nested quote cannot trigger by original text, legacy group med
   assert.equal(sent.type, 47);
   assert.equal(sent.raw, 'existing sticker metadata');
 });
+
+test('a private quote of the bot outgoing text survives a null core binding, without trusting foreign references',()=>{
+ const peer='wxid_friend',serverId='123456789123456789';
+ const make=(from=options.account,chat='',id=serverId)=>{
+  const event=row({chat:peer,sender:peer,text:'',type:49,metadata:`<msg><appmsg><type>57</type><title>指的是这一条吗</title><refermsg><type>1</type><fromusr>${from}</fromusr>${chat?`<chatusr>${chat}</chatusr>`:''}<svrid>${id}</svrid><content>示例：明天下午讨论方案</content></refermsg></appmsg></msg>`});
+  event.app_subtype=57;event.quote={reply_text:'指的是这一条吗',target:{conversation:null,author_id:null,server_id:serverId,message_type:1,text:'示例：明天下午讨论方案'}};
+  return event;
+ };
+ const message=project(make());
+ assert.deepEqual(message.quote,{text:'示例：明天下午讨论方案',name:'',authorRole:'assistant',kind:'1'});
+ assert.equal(message.chatId,peer);assert.equal(message.text,'指的是这一条吗');
+ assert(!JSON.stringify(message.quote).includes(serverId));
+ for(const event of [make('wxid_other'),make(options.account,'wxid_other'),make(options.account,'','777')])assert.equal(project(event).quote.text,'');
+ const foreign=make();foreign.quote.target.conversation='other@chatroom';assert.equal(project(foreign).quote.text,'');
+ const ambiguous=make();ambiguous.payload.message.metadata=ambiguous.payload.message.metadata.replace('</svrid>','</svrid><svrid>777</svrid>');assert.equal(project(ambiguous).quote.text,'');
+ const roomEvent=make();roomEvent.payload.target_id=group;roomEvent.payload.route.conversation=group;roomEvent.mentions={source:'wechat_message_database',all:false,member_ids:[options.account]};assert.equal(project(roomEvent).quote.text,'');
+});
+

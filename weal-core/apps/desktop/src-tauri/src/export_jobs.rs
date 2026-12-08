@@ -154,12 +154,14 @@ pub(super) fn output_path(
         }
         current = candidate;
     }
-    let extension=werc_application::capture_tools::capture_export_extension(format).ok_or_else(||AppError::new("INVALID_ARGUMENT","导出格式无效"))?;
-    let name=if format.contains('_'){format!("WeRC-{id}-{format}.{extension}")}else{format!("WeRC-{id}.{extension}")};
-    let relative = folder
-        .join(name)
-        .to_string_lossy()
-        .into_owned();
+    let extension = werc_application::capture_tools::capture_export_extension(format)
+        .ok_or_else(|| AppError::new("INVALID_ARGUMENT", "导出格式无效"))?;
+    let name = if format.contains('_') {
+        format!("WeRC-{id}-{format}.{extension}")
+    } else {
+        format!("WeRC-{id}.{extension}")
+    };
+    let relative = folder.join(name).to_string_lossy().into_owned();
     Ok((
         relative.clone(),
         export_file::destination(&relative, downloads)?,
@@ -304,20 +306,18 @@ fn tick(app: &Application, downloads: &Path, allow_live: bool) -> AppResult<bool
                     }
                 };
                 let id = run.id.clone();
-                let result = execute(app, &account.id, run, downloads, allow_live);
-                {
-                    match result {
-                        Ok(()) => {
-                            app.finish_export_run_local(&account.id, &id, "succeeded", None)?;
-                        }
-                        Err(e) => {
-                            let state = if e.code == "QUERY_CANCELED" {
-                                "canceled"
-                            } else {
-                                "failed"
-                            };
-                            app.finish_export_run_local(&account.id, &id, state, Some(e))?;
-                        }
+                match execute(app, &account.id, run, downloads, allow_live) {
+                    Ok(()) => {
+                        app.finish_export_run_local(&account.id, &id, "succeeded", None)?;
+                    }
+                    Err(e) if e.code == "BUSY" => continue,
+                    Err(e) => {
+                        let state = if e.code == "QUERY_CANCELED" {
+                            "canceled"
+                        } else {
+                            "failed"
+                        };
+                        app.finish_export_run_local(&account.id, &id, state, Some(e))?;
                     }
                 }
                 return Ok(true);
@@ -340,8 +340,13 @@ pub(super) fn start(
         loop {
             let worker = app.clone();
             let output = downloads.clone();
-            match tauri::async_runtime::spawn_blocking(move || tick(&worker, &output, allow_live))
-                .await
+            match tauri::async_runtime::spawn_blocking(move || {
+                let Ok(_work) = worker.begin_background_work() else {
+                    return Ok(false);
+                };
+                tick(&worker, &output, allow_live)
+            })
+            .await
             {
                 Ok(Ok(true)) => notifications::task_finished_at(&handle, "library"),
                 Ok(Err(e)) => diagnostics::record(&handle, "task", &e),

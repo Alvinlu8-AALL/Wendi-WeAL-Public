@@ -41,13 +41,13 @@ static void video_on_task(const FileLease* lease){
         reinterpret_cast<Factory>(core_address(core_base,0x2f267d0))(&message);
         if(!message.object || !message.control || *static_cast<const uintptr_t*>(message.object)!=core_address(core_base,0x90daeb8))__leave;
         auto object=static_cast<unsigned char*>(message.object);
-        *reinterpret_cast<uint64_t*>(object+factory_message_layout().type)=43ull;
+        *reinterpret_cast<uint64_t*>(object+0x118)=43ull;
         using CopyWide=void*(__fastcall*)(void*,const ImageWideString*);
         reinterpret_cast<CopyWide>(core_address(core_base,0x9b5d0))(object+0x120,&prepared);
         *reinterpret_cast<uint64_t*>(object+0x1c8)=lease->stage->bytes.size();
         if(!image_wide_equals(reinterpret_cast<ImageWideString*>(object+0x120),destination) ||
            !set_native_string(reinterpret_cast<SmallString*>(object+0x1a8),p.text+65) ||
-           !set_native_string(reinterpret_cast<SmallString*>(object+factory_message_layout().recipient),p.target))__leave;
+           !set_native_string(reinterpret_cast<SmallString*>(object+0xb0),p.target))__leave;
         if(!file_live(p))__leave;
         
         reinterpret_cast<GetShared>(core_address(core_base,0x36c740))(app.object,&provider);
@@ -69,7 +69,7 @@ static void video_on_task(const FileLease* lease){
         AcquireSRWLockExclusive(&receipt_lock);receipts[lease->index].native_duration=seconds;ReleaseSRWLockExclusive(&receipt_lock);
         if(!info[0] || !seconds || seconds>60 ||
            seconds*1000+1000<p.dropped || seconds*1000>p.dropped+1000 || !file_live(p))__leave;
-        *reinterpret_cast<uint32_t*>(object+0x76c)=seconds;
+        *reinterpret_cast<uint32_t*>(object+(core_profile_id==15?0x6fc:0x76c))=seconds;
         if(lease->probe){evidence=12;__leave;}
         SharedMessage transferred=message;
         _InterlockedIncrement(reinterpret_cast<volatile LONG*>(static_cast<unsigned char*>(message.control)+8));

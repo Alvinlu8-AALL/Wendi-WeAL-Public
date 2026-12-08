@@ -166,7 +166,7 @@ class IncomingMedia{
   const fields=ext?{mediaType:ext==='mp4'?'video':'document',documentName:name,documentKind:ext}:{mediaType:kind};
   const waiting=Boolean(ext&&!armed);
   const text=kind==='voice'?'[对方发来一条语音，尚未转写]':armed?taskOffer.text:ext?'收到一份文档，尚未说明用途':kind==='image'?'[对方发来一张图片]':'对方发来一个表情，结合这段聊天自然接话';
-  const result={...item,...fields,text};
+  const result={...item,...fields,text,...kind==='emoticon'?{mediaPurposeKnown:!!armed}:{}};
   if(ext)result.documentTaskKnown=!waiting;
   if(item.kind==='group')result.groupTrigger=active.trigger;
   return withSource(result,{position,kind,viaFile,ext:ext||(kind==='image'?'png':'gif'),grant,fields,waiting,...kind==='emoticon'?{original:stickerResource(raw)}:{}});

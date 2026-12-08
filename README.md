@@ -15,13 +15,13 @@ WeAL 基于并修改了 [RulerCor/WeRC](https://github.com/RulerCor/WeRC) 的本
 
 两款程序配套运行。你可以使用默认温迪人格，也可以自行创建人格，按聊天分配默认语言与人格。正常使用主要在界面里配置，不需要先改源码。
 
-## 2026-12-08 公开版预览更新 0.1.3
+## 2026-12-08 公开版预览更新 0.1.4
 
-温迪工作台为 **0.1.3-preview**，WeAL 桌面为 **0.4.6-public-preview**。更新了独立资料目录启动、托盘打开方式、消息与回执显示，以及已核验群成员、真实 @ 和结构化引用处理。[本版更新记录](docs/UPDATE-20261208-r2.md)
+温迪 **0.1.4-preview** 与独立 WeAL **0.4.7-public-preview / 服务1.2.16**。本次包含引用与动图识别修复、表达审核、真人语料、两应用外观和 WeAL 管理功能更新。
 
-**已有用户**可以从 12 月 2 日完整便携版或之后的公开更新版升级。退出温迪和 WeAL，把更新包解压合并到原便携目录即可。[Windows x64 更新包](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/download/v0.1.3-preview.20261208/Wendi-WeAL-windows-x64-update-0.1.3-preview.zip)
+[下载完整 Windows x64 便携包](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/tag/v0.1.4-preview.20261208) · [完整更新说明](docs/UPDATE-20261208-r3.md)
 
-**首次安装**先完整解压[Windows x64 完整便携包](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/download/v0.1.0-preview.20261202/Wendi-WeAL-windows-x64-20261202-preview.zip)，再应用本次更新，并在「首次设置」中配置自己的模型与微信。
+首次使用在应用内填写自己的模型连接、登录自己的微信并授权。WeAL 不依赖安装或运行 WeRC。已有用户请先退出应用，将本次完整包解压到新文件夹再运行；公开版用户资料保持独立。
 
 ## 下载前要知道
 

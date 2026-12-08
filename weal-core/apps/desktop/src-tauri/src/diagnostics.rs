@@ -25,11 +25,13 @@ fn valid_stage(stage: &str) -> bool {
             | "native-connection"
             | "send"
             | "task"
+            | "article-task"
             | "message-preservation"
             | "moment-preservation"
             | "lifecycle"
             | "desktop"
             | "asr"
+            | "screen-capture"
     )
 }
 #[derive(Serialize)]
@@ -365,7 +367,7 @@ fn report(handle: &tauri::AppHandle) -> Result<Report, AppError> {
         records.drain(..records.len() - 200);
     }
     Ok(Report {
-        product: "WeAL_Core",
+        product: "WeRC_Mon3trBot",
         version: env!("CARGO_PKG_VERSION"),
         os: std::env::consts::OS,
         architecture: std::env::consts::ARCH,
@@ -400,6 +402,22 @@ fn report(handle: &tauri::AppHandle) -> Result<Report, AppError> {
     })
 }
 #[tauri::command]
+pub(super) async fn check_wechat_screen_capture()
+-> Result<Vec<werc_wechat_win::screen_capture::ScreenCaptureWindow>, AppError> {
+    tauri::async_runtime::spawn_blocking(werc_wechat_win::screen_capture::read)
+        .await
+        .map_err(|_| AppError::internal())?
+}
+
+#[tauri::command]
+pub(super) async fn repair_wechat_screen_capture()
+-> Result<werc_wechat_win::screen_capture::ScreenCaptureRepair, AppError> {
+    tauri::async_runtime::spawn_blocking(werc_wechat_win::screen_capture::repair)
+        .await
+        .map_err(|_| AppError::internal())?
+}
+
+#[tauri::command]
 pub(super) async fn diagnostic_report(handle: tauri::AppHandle) -> Result<Report, AppError> {
     tauri::async_runtime::spawn_blocking(move || report(&handle))
         .await
@@ -429,7 +447,8 @@ mod tests {
     use super::*;
     #[test]
     fn reports_missing_invalid_modified_and_verified_components() {
-        let root = std::env::temp_dir().join(format!("werc-component-test-{}", uuid::Uuid::new_v4()));
+        let root =
+            std::env::temp_dir().join(format!("werc-component-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir(&root).unwrap();
         let expected = hex::encode(Sha256::digest(b"bundled component"));
         let name = "worker.exe";
@@ -437,10 +456,16 @@ mod tests {
         assert_eq!(component(name, None, &root).status, "not_assembled");
         assert_eq!(component(name, Some(&expected), &root).status, "missing");
         std::fs::create_dir(&path).unwrap();
-        assert_eq!(component(name, Some(&expected), &root).status, "invalid_file");
+        assert_eq!(
+            component(name, Some(&expected), &root).status,
+            "invalid_file"
+        );
         std::fs::remove_dir(&path).unwrap();
         std::fs::write(&path, b"modified component").unwrap();
-        assert_eq!(component(name, Some(&expected), &root).status, "hash_mismatch");
+        assert_eq!(
+            component(name, Some(&expected), &root).status,
+            "hash_mismatch"
+        );
         std::fs::write(&path, b"bundled component").unwrap();
         assert_eq!(component(name, Some(&expected), &root).status, "verified");
         std::fs::remove_dir_all(root).unwrap();
@@ -472,7 +497,7 @@ mod tests {
         assert_eq!(last["event_id"], 4);
         assert!(uuid::Uuid::parse_str(last["session_id"].as_str().unwrap()).is_ok());
         std::fs::write(log.directory.join(FILES[0]), vec![b' '; 1024 * 1024]).unwrap();
-        log.record("task", "TEST_FAILURE").unwrap();
+        log.record("article-task", "TEST_FAILURE").unwrap();
         assert_eq!(log.storage(true).unwrap().files, 2);
         assert!(log.record("private text", "TEST_FAILURE").is_err());
         assert!(log.record("receive", "private text").is_err());

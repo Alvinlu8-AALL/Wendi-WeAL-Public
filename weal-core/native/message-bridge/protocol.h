@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 inline constexpr uint32_t WercProtocolVersion = 28;
+// ABI28: QuoteStage/Chunk/Probe/Send requests carry the checked source base
+// type in receipt (1, 3, 47, or 49 for subtype 57). On completion it is evidence.
 // ABI24: MomentInteract action3 cancels own like; action4 deletes own post.
 // All are exact post IDs. Native author verification precedes own-post deletion.
 // Action5 replies to a genuine comment from fresh native detail: present=id32,
@@ -8,7 +10,7 @@ inline constexpr uint32_t WercProtocolVersion = 28;
 // text[896..1024]=exact comment author. IDs and author must match one native item.
 // Binary ABI, local memory only. No pointers, paths, arbitrary function/SQL
 // requests. Prepared destinations bind all sends; Poll carries native receive routes.
-enum class WercOp : uint32_t { Inspect=1, Attach=2, Send=3, Poll=4, Receipt=5, Close=6, Ack=7, Recover=8, VoiceBegin=9, VoiceChunk=10, VoiceProbe=11, VoiceSend=12, ImageBegin=13, ImageChunk=14, ImageProbe=15, ImageSend=16, FileBegin=17, FileChunk=18, FileProbe=19, FileSend=20, ReceiveChunk=21, DownloadImageBegin=22, DownloadPoll=23, DownloadChunk=24, DownloadRelease=25, ReceiveVoiceChunk=26, DownloadFileBegin=27, DownloadVideoBegin=28, VideoBegin=29, VideoChunk=30, VideoProbe=31, VideoSend=32, EmoticonBegin=33, EmoticonChunk=34, EmoticonProbe=35, EmoticonSend=36, PrepareTarget=37, MentionStage=38, MentionSend=39, MentionProbe=40, TextBegin=41, TextChunk=42, TextSend=43, TextProbe=44, QuoteStage=45, QuoteProbe=46, QuoteSend=47, QuoteChunk=48, DownloadOriginalImageBegin=49, MomentBegin=50, MomentChunk=51, MomentProbe=52, MomentSend=53, MomentImageBegin=54, MomentImageChunk=55, MomentImageCommit=56, DownloadFavoriteBegin=57, MomentInteract=58, MomentLookup=59, MomentVideoBegin=60, MomentVideoChunk=61, MomentVideoCommit=62, ArticleBegin=63, ArticleInput=64, ArticleRead=65, ArticlePoll=66, ArticleChunk=67, ArticleRelease=68, ArticleOpen=69, SettingsRead=70, SettingsApply=71, ReceiveSourceChunk=72 };
+enum class WercOp : uint32_t { Inspect=1, Attach=2, Send=3, Poll=4, Receipt=5, Close=6, Ack=7, Recover=8, VoiceBegin=9, VoiceChunk=10, VoiceProbe=11, VoiceSend=12, ImageBegin=13, ImageChunk=14, ImageProbe=15, ImageSend=16, FileBegin=17, FileChunk=18, FileProbe=19, FileSend=20, ReceiveChunk=21, DownloadImageBegin=22, DownloadPoll=23, DownloadChunk=24, DownloadRelease=25, ReceiveVoiceChunk=26, DownloadFileBegin=27, DownloadVideoBegin=28, VideoBegin=29, VideoChunk=30, VideoProbe=31, VideoSend=32, EmoticonBegin=33, EmoticonChunk=34, EmoticonProbe=35, EmoticonSend=36, PrepareTarget=37, MentionStage=38, MentionSend=39, MentionProbe=40, TextBegin=41, TextChunk=42, TextSend=43, TextProbe=44, QuoteStage=45, QuoteProbe=46, QuoteSend=47, QuoteChunk=48, DownloadOriginalImageBegin=49, MomentBegin=50, MomentChunk=51, MomentProbe=52, MomentSend=53, MomentImageBegin=54, MomentImageChunk=55, MomentImageCommit=56, DownloadFavoriteBegin=57, MomentInteract=58, MomentLookup=59, MomentVideoBegin=60, MomentVideoChunk=61, MomentVideoCommit=62, ArticleBegin=63, ArticleInput=64, ArticleRead=65, ArticlePoll=66, ArticleChunk=67, ArticleRelease=68, ArticleOpen=69, SettingsRead=70, SettingsApply=71 };
 // ABI v2: Poll retains one in-flight message until Ack(sequence). An older
 // destructive consumer must fail the version check, never silently lose data.
 // ABI v3 retains the packet size and adds bounded staged SILK upload. Begin:
@@ -129,7 +131,3 @@ static_assert(sizeof(WercPacket) == 1528, "Protocol ABI changed");
 // present=boolean target, sequence=expected boolean or 2 (unspecified).
 // Response receipt=1 verified, 2 unchanged, 3 conflict, 4 readback mismatch;
 // message_id=before, sequence=observed. Both bind current login and deadline.
-
-// ABI v28: Poll reserved is msgsource UTF-8 bytes (0..32767) for type1.
-// Type34 retains the voice length. ReceiveSourceChunk binds sequence, native ID,
-// type and full length; source remains retained until ACK, separate from body.

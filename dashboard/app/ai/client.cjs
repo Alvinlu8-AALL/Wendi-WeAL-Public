@@ -1,4 +1,5 @@
 const {socialTurn,safeSocialReply}=require('./social-fast-path.cjs');
+const {CHAT_EXPRESSION_RULES,stripDetachedDirections}=require('./chat-expression.cjs');
 'use strict';
 const {TURN_TAKING_RULES,TURN_TAKING_REMINDER}=require('./turn-taking.cjs');
 const {WINDOW_MS,MAX_ROWS}=require('../wechat-native/group-scene.cjs');
@@ -217,7 +218,7 @@ class AiClient{
   if(typeof text!=='string'||!text.trim()||text.length>2000)throw fail('input_invalid');
   if(isOverrideRequest(text))throw fail('input_blocked');
   const style={friendly:'温柔自然，像朋友一样。',concise:'简洁直接，先说重点。',playful:'轻松俏皮，保持自然。'}[c.style]||'';
-  const natural=c.naturalDialogue===true?'\n只输出聊天正文，不写括号动作、舞台指示或旁白。日常一两句，事实和复杂任务按需展开。':'';
+  const natural=c.naturalDialogue===true?'\n只输出聊天正文，不写括号动作、舞台指示或旁白。日常一两句，事实和复杂任务按需展开。\n'+CHAT_EXPRESSION_RULES:'';
   if(speaker!==undefined&&(typeof speaker!=='string'||!/^[-A-Za-z0-9_]{1,64}$/.test(speaker)))throw fail('input_invalid');
   const defaultLocale=c.chatLanguage?.locale||'zh-Hans';
   const identity=JSON.stringify([speaker||'',c.chatLanguage?.since||0]),resetLanguage=isContextReset(text);
@@ -473,6 +474,11 @@ class AiClient{
   }
   // Review conversational necessity semantically, before formatting or committing history.
   // Failure leaves the draft unsent; the caller retains its normal per-message error handling.
+  if(c.naturalDialogue===true){
+   const stripped=stripDetachedDirections(safeContent,{input:text,literal:isCodeReply(safeContent)});
+   // A gesture-only draft needs a reviewed rewrite, not an invented sticker send.
+   if(stripped)safeContent=stripped;
+  }
   let reviewClarification=false;
   if(c.replyTurnReview===true&&fastSocial&&safeSocialReply(text,safeContent)){qualityReport={rounds:0,modified:false,decision:'pass',issue:'none',method:'local_social_grammar'};}
   else if(c.replyTurnReview===true){
@@ -493,7 +499,8 @@ class AiClient{
    const studyNotation=!literary&&!codeLayout&&!documentObservation&&!comeback&&!emoticonTurn&&!selectedPicture&&hasFormula(cleaned);
    const lengthTarget=studyNotation?150:limit;
    const format={replyLanguage,wechatFaces,technical:technicalReply(text)||studyNotation,literary,preserveParagraphs:codeLayout||studyNotation||literary||!!documentObservation,paragraphFirst:!!documentObservation,sentenceFirst:true};
-   let reply=codeLayout?cleaned:c.naturalDialogue===true||comeback?compactReply(cleaned.replace(/[（(【\[][^\n（）()【】\[\]]{0,100}(?:眨眨眼|眨眼|歪头|轻笑|微笑着|俏皮的手势|凑近|揉揉|摸摸头)[^\n（）()【】\[\]]{0,100}[）)】\]]/g,''),lengthTarget,format):cleaned;
+   const prose=c.naturalDialogue===true?stripDetachedDirections(cleaned,{input:text,literal:codeLayout}):cleaned;
+   let reply=codeLayout?prose:c.naturalDialogue===true||comeback?compactReply(prose,lengthTarget,format):prose;
    if(!reply)throw fail('empty');
    const bubbles=c.smallBubbles===true&&!codeLayout&&!studyNotation?smallBubbles(reply,{input:text,literary,studyProse,format:s=>c.naturalDialogue===true||comeback?compactReply(s,limit,format):s.trim()}):null;
    const parts=codeLayout?codeParts(reply):studyNotation?formulaParts(reply):bubbles||(c.naturalDialogue===true||comeback?splitReply(reply,limit,format):[reply]);

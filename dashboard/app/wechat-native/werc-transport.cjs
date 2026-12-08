@@ -11,7 +11,7 @@ const { createWercClient,validReceiptId,validServerId } = require('./werc-client
 const { MediaLibrary } = require('../agent/media-library.cjs');
 const { observedGroup, groupTrigger, room } = require('./werc-groups.cjs');
 const {GroupScene}=require('./group-scene.cjs');
-const {decodeAppCard}=require('./group-card.cjs');
+const {decodeAppCard,quoteIdentity}=require('./group-card.cjs');
 const {IncomingMedia,source:mediaSource}=require('./werc-incoming-media.cjs');
 const quotes = require('./werc-quotes.cjs');
 const { NativeTransport } = require('./transport.cjs');
@@ -43,12 +43,21 @@ function selectedGroupMessage(account, group, serverId, percent) {
   return digest.readUInt32BE(0) / 0x100000000 < percent / 100;
 }
 
-function structuredQuote(row, type, chatId) {
+function structuredQuote(row, type, chatId, account, rawCard) {
   const quote=row.quote;
   if (type!==49 || (row.app_subtype!=null && row.app_subtype!==57) ||
       typeof quote?.reply_text!=='string' || !quote.reply_text.trim() ||
       !quote.target || typeof quote.target!=='object' || Array.isArray(quote.target)) return null;
-  const target=quote.target.conversation===chatId?quote.target:null;
+  // A private incoming reply can quote this bot's outgoing message. In that
+  // XML, fromusr is the bot, not the peer. Core 1.2.16 leaves conversation and
+  // author null for this form even though it supplies the embedded text.
+  // Recognise only that exact form, within the already validated private route.
+  // Never recover text from another chat, nor use an embedded ID for sending.
+  const ref=quote.target.conversation==null&&!room(chatId)?quoteIdentity(rawCard):null;
+  const ownOutgoing=!!ref&&ref.from===account&&(!ref.chat||ref.chat===account)&&
+    validServerId(ref.serverId)&&ref.serverId===quote.target.server_id&&
+    row.payload?.route?.sender===chatId&&row.payload?.route?.receiver===account;
+  const target=quote.target.conversation===chatId?quote.target:ownOutgoing?{...quote.target,author_id:account}:null;
   const original=[target?.text,target?.preview].find(value=>typeof value==='string' && value.trim() && !value.includes('\0'));
   return {text:quote.reply_text,quoted_text:original,authorId:person(target?.author_id)?target.author_id:undefined,
     quoted_type:Number.isSafeInteger(target?.message_type)&&target.message_type>0?target.message_type:undefined};
@@ -70,7 +79,7 @@ function incomingRow(row, accountId, options, now, groupChanceFor, mediaRoute, o
   const envelope=envelopePattern.exec(rawCard||msg.text||'');
   const decoded=rawCard?decodeAppCard(envelope?rawCard.slice(envelope[0].length):rawCard):null;
   const legacyQuote=row.card?.kind==='quote'?row.card:decoded?.kind==='quote'?decoded:null;
-  const quote=structuredQuote(row,nativeType,chatId) || legacyQuote;
+  const quote=structuredQuote(row,nativeType,chatId,options.account,envelope?rawCard.slice(envelope[0].length):rawCard) || legacyQuote;
   const type=quote?1:nativeType;
   const media=type!==1;
   if(media&&(!mediaRoute||![3,34,47,43,49].includes(type)))return null;

@@ -10,7 +10,7 @@ import { permanentTokenExpiry, useTokenValidity } from '../components/TokenValid
 const draftChoices = [['messages:send','文字'],['messages:send_voice','语音'],['messages:send_image','图片'],['messages:send_file','文件'],['messages:send_video','视频'],['messages:send_emoticon','表情']] as const;
 
 export function ApiSettings({ data, busy, act, setError }: Workbench) {
-  const [port, setPort] = useState(() => data.api_address ? Number(new URL(data.api_address).port) : 5042);
+  const [port, setPort] = useState(() => data.api_address ? Number(new URL(data.api_address).port) : 5031);
   useEffect(() => {
     if (data.api_address) setPort(Number(new URL(data.api_address).port));
   }, [data.api_address]);

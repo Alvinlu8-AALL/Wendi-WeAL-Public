@@ -1,6 +1,7 @@
 //! Exact-build native provider with prepared recipients. The historical type name
 //! is retained for source compatibility. Explicit construction only;
 //! the normal desktop provider is not silently enabled by a DLL's presence.
+use crate::native_profiles::{NativeFeature, NativeProfile};
 use sha2::{Digest, Sha256};
 use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle, process::CommandExt};
 use std::{
@@ -21,14 +22,13 @@ use windows_sys::Win32::{
     System::JobObjects::*,
 };
 use zeroize::Zeroizing;
-use crate::native_profiles::{NativeFeature, NativeProfile};
 
-#[path = "native_recipients.rs"]
-mod recipients;
 #[path = "native_articles.rs"]
 mod native_articles;
 #[path = "native_settings.rs"]
 mod native_settings;
+#[path = "native_recipients.rs"]
+mod recipients;
 
 #[path = "native_long_text.rs"]
 mod long_text;
@@ -302,11 +302,17 @@ impl Transport {
             return Err(error("NATIVE_PROTOCOL_INVALID"));
         }
         if result.u32(12) != 0 {
-            if matches!(request.u32(8),70|71) && result.u32(12)==50 {
-                return Err(AppError::new("WECHAT_SETTINGS_UNAVAILABLE","此精确构建没有已验证的后台原生设置能力"));
+            if matches!(request.u32(8), 70 | 71) && result.u32(12) == 50 {
+                return Err(AppError::new(
+                    "WECHAT_SETTINGS_UNAVAILABLE",
+                    "此精确构建没有已验证的后台原生设置能力",
+                ));
             }
             if matches!(request.u32(8), 1 | 2) && result.u32(12) == 1245 {
-                return Err(AppError::new("NATIVE_LOGIN_REQUIRED", "请先在微信登录同一账号"));
+                return Err(AppError::new(
+                    "NATIVE_LOGIN_REQUIRED",
+                    "请先在微信登录同一账号",
+                ));
             }
             if request.u32(8) == 1 {
                 let detail = match result.u32(12) {
@@ -329,6 +335,10 @@ impl Transport {
                     577 => Some((
                         "NATIVE_COMPONENT_HASH_MISMATCH",
                         "WeRC原生组件与本次源码构建不匹配，请使用同一构建的配套组件",
+                    )),
+                    183 => Some((
+                        "NATIVE_BRIDGE_RESTART_REQUIRED",
+                        "微信中仍加载旧版 WeRC 桥接；请完全退出并重新打开微信后连接",
                     )),
                     170 => Some((
                         "NATIVE_BUSY",
@@ -388,7 +398,9 @@ pub struct NativeFileHelperProvider {
     recipients: Mutex<Vec<recipients::RecipientLease>>,
 }
 impl NativeFileHelperProvider {
-    pub(crate) fn native_profile(&self) -> &'static NativeProfile { self.profile }
+    pub(crate) fn native_profile(&self) -> &'static NativeProfile {
+        self.profile
+    }
     fn require_feature(&self, feature: NativeFeature) -> AppResult<()> {
         self.profile.require(feature)
     }
@@ -1175,31 +1187,7 @@ impl NativeFileHelperProvider {
                 .map_err(|_| error("NATIVE_PROTOCOL_INVALID"))?
                 .to_owned();
             let (text, metadata) = if kind == 1 {
-                // Source comes from the same retained native observation, never
-                // from text resembling @nickname or XML pasted by a sender.
-                let source_length = result.u32(1504) as usize;
-                if source_length > 32767 {
-                    return Err(error("NATIVE_PROTOCOL_INVALID"));
-                }
-                let mut source = Zeroizing::new(Vec::with_capacity(source_length));
-                while source.len() < source_length {
-                    let mut chunk = channel_binding(&channel, 72);
-                    chunk.put64(1512, sequence);
-                    chunk.put32(1500, source.len() as u32);
-                    let chunk = channel.exchange(chunk)?;
-                    let count = chunk.u32(1496) as usize;
-                    if count != (source_length - source.len()).min(1024)
-                        || chunk.u64(1512) != sequence || chunk.u64(1520) != native_id
-                        || chunk.u64(40) != source_length as u64 || chunk.u32(1492) != 1 {
-                        return Err(error("NATIVE_PROTOCOL_INVALID"));
-                    }
-                    source.extend_from_slice(&chunk.0[TEXT..TEXT + count]);
-                }
-                let metadata = if source.is_empty() { None } else {
-                    if source.contains(&0) { return Err(error("NATIVE_PROTOCOL_INVALID")); }
-                    Some(std::str::from_utf8(&source).map_err(|_| error("NATIVE_PROTOCOL_INVALID"))?.to_owned())
-                };
-                (content, metadata)
+                (content, None)
             } else {
                 (String::new(), Some(content))
             };
@@ -1211,9 +1199,7 @@ impl NativeFileHelperProvider {
                 metadata,
             })
         };
-        let voice_length = if message.as_ref().is_some_and(|m| m.message_type == 1) {
-            0 // For text, reserved is the source length, not voice bytes.
-        } else { result.u32(1504) as usize };
+        let voice_length = result.u32(1504) as usize;
         let inline_voice = if voice_length == 0 {
             None
         } else {
@@ -1357,10 +1343,37 @@ fn process_identity(pid: u32) -> AppResult<(String, u64)> {
     }
 }
 impl CapabilityProvider for NativeFileHelperProvider {
-    fn wechat_settings_read(&self,a:&str)->AppResult<werc_domain::wechat_settings::SettingsSnapshot>{self.settings_read(a)}
-    fn wechat_settings_apply(&self,a:&str,t:&werc_domain::wechat_settings::SettingTarget,e:&str)->AppResult<werc_domain::wechat_settings::SettingResult>{self.settings_apply(a,t,e)}
-    fn article_history(&self,account:&str,publisher:&str,cursor:Option<&str>,cancel:&std::sync::atomic::AtomicBool)->AppResult<werc_domain::article_history::ArticleHistoryPage>{NativeFileHelperProvider::article_history(self,account,publisher,cursor,cancel)}
-    fn fetch_article(&self,account:&str,url:&str,cancel:&std::sync::atomic::AtomicBool)->AppResult<werc_domain::articles::Article>{self.article_body(account,url,cancel)}
+    fn wechat_settings_read(
+        &self,
+        a: &str,
+    ) -> AppResult<werc_domain::wechat_settings::SettingsSnapshot> {
+        self.settings_read(a)
+    }
+    fn wechat_settings_apply(
+        &self,
+        a: &str,
+        t: &werc_domain::wechat_settings::SettingTarget,
+        e: &str,
+    ) -> AppResult<werc_domain::wechat_settings::SettingResult> {
+        self.settings_apply(a, t, e)
+    }
+    fn article_history(
+        &self,
+        account: &str,
+        publisher: &str,
+        cursor: Option<&str>,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> AppResult<werc_domain::article_history::ArticleHistoryPage> {
+        NativeFileHelperProvider::article_history(self, account, publisher, cursor, cancel)
+    }
+    fn fetch_article(
+        &self,
+        account: &str,
+        url: &str,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> AppResult<werc_domain::articles::Article> {
+        self.article_body(account, url, cancel)
+    }
 
     fn download_favorite_media(
         &self,
@@ -1514,16 +1527,12 @@ impl CapabilityProvider for NativeFileHelperProvider {
                 c.reason = "原生收件人通道已装配；仅精确构建，各目标的实际送达独立核验".into();
             }
         }
-        if self.profile.layout == 15 {
-            for c in &mut capabilities {
-                if matches!(c.id.as_str(), "messages.send_image" | "messages.send_video" | "messages.send_emoticon" | "messages.send_file" | "messages.send_media" | "messages.send_voice") {
-                    c.availability = werc_domain::capability::Availability::Blocked;
-                    c.reason = "微信 4.2.1.11 已接入文字通道；此媒体接口尚未完成适配".into();
-                }
-            }
-        }
         for capability in self.profile.capabilities() {
-            if let Some(existing)=capabilities.iter_mut().find(|c|c.id==capability.id) {*existing=capability;} else {capabilities.push(capability);}
+            if let Some(existing) = capabilities.iter_mut().find(|c| c.id == capability.id) {
+                *existing = capability;
+            } else {
+                capabilities.push(capability);
+            }
         }
         capabilities
     }
@@ -1549,7 +1558,9 @@ impl CapabilityProvider for NativeFileHelperProvider {
         action: &MomentAction,
     ) -> AppResult<SendReceipt> {
         self.require_feature(NativeFeature::MomentsActions)?;
-        if matches!(action.action, MomentActionKind::Reply) { self.require_feature(NativeFeature::MomentsReply)?; }
+        if matches!(action.action, MomentActionKind::Reply) {
+            self.require_feature(NativeFeature::MomentsReply)?;
+        }
         self.dispatch_moment_action(s, action)
     }
     fn reconcile_moment_action(
@@ -1559,7 +1570,11 @@ impl CapabilityProvider for NativeFileHelperProvider {
     ) -> AppResult<SendReceipt> {
         self.query_moment_action(q)
     }
-    fn submit_video_moment(&self, s: MomentVideoSubmission<'_>, visibility: MomentVisibility) -> AppResult<SendReceipt> {
+    fn submit_video_moment(
+        &self,
+        s: MomentVideoSubmission<'_>,
+        visibility: MomentVisibility,
+    ) -> AppResult<SendReceipt> {
         self.require_feature(NativeFeature::MomentsPublish)?;
         self.publish_video_moment(s, visibility)
     }
@@ -1901,38 +1916,6 @@ $o.Write($p,0,1528);$o.Flush()}"#.replace("MODE",&mode.to_string());
             } else {
                 assert_eq!(result.err().unwrap().code, "NATIVE_PROTOCOL_INVALID");
             }
-        }
-    }
-}
-
-#[cfg(test)]
-mod receive_source_protocol_tests {
-    use super::*;
-    #[test]
-    fn text_source_chunks_bind_to_the_same_observation() {
-        for mode in 0..10 {
-            let script=r#"$ErrorActionPreference='Stop';$i=[Console]::OpenStandardInput();$o=[Console]::OpenStandardOutput();$p=New-Object byte[] 1528;$mode=MODE;
-$source=[Text.Encoding]::UTF8.GetBytes('<msgsource><atuserlist>owned-fixture</atuserlist><note>'+('x'*2100)+'</note></msgsource>');
-function W32([int]$at,[uint32]$v){[Array]::Copy([BitConverter]::GetBytes($v),0,$p,$at,4)}
-function W64([int]$at,[uint64]$v){[Array]::Copy([BitConverter]::GetBytes($v),0,$p,$at,8)}
-while($true){$n=0;while($n -lt 1528){$r=$i.Read($p,$n,1528-$n);if($r -eq 0){exit 0};$n+=$r};$op=[BitConverter]::ToUInt32($p,8);
-if($op -eq 4){[Array]::Clear($p,465,256);[Array]::Copy([Text.Encoding]::ASCII.GetBytes('owned-fixture'),0,$p,465,13);[Array]::Copy([Text.Encoding]::ASCII.GetBytes('filehelper'),0,$p,593,10);[Array]::Copy([Text.Encoding]::ASCII.GetBytes('filehelper'),0,$p,208,10);W32 1496 1;W32 1492 1;W64 40 3;W64 1512 1;W64 1520 987;W32 1504 $source.Length;if($mode -eq 6){W32 1504 32768};if($mode -eq 9){W32 1504 0}}
-elseif($op -eq 21){W32 1496 3;W32 1492 1;W64 40 3;W64 1520 987;$p[465]=104;$p[466]=101;$p[467]=121}
-elseif($op -eq 72){$at=[BitConverter]::ToUInt32($p,1500);$count=[Math]::Min(1024,$source.Length-$at);W32 1496 $count;W32 1492 1;W64 40 $source.Length;W64 1520 987;[Array]::Copy($source,$at,$p,465,$count);
-if($mode -eq 1){W32 1496 1025};if($mode -eq 2){W64 1512 2};if($mode -eq 3){W64 1520 988};if($mode -eq 4){W64 40 ($source.Length+1)};if($mode -eq 5){W32 1492 34};if($mode -eq 7){$p[465]=255};if($mode -eq 8){$p[465]=0}}
-else{W32 12 13}
-$o.Write($p,0,1528);$o.Flush()}"#.replace("MODE",&mode.to_string());
-            let p=owned_script_provider(&script);
-            let result=p.poll_native_messages();
-            if mode==0 || mode==9 {
-                let batch=result.unwrap();
-                assert!(batch.inline_voice.is_none());
-                let message=batch.message.unwrap();
-                assert_eq!(message.text,"hey");assert_eq!(message.native_message_id,"987");
-                assert!(message.valid_content());
-                if mode==0 { assert_eq!(message.metadata.as_deref(),Some(format!("<msgsource><atuserlist>owned-fixture</atuserlist><note>{}</note></msgsource>","x".repeat(2100)).as_str())); }
-                else { assert!(message.metadata.is_none()); }
-            } else { assert_eq!(result.err().unwrap().code,"NATIVE_PROTOCOL_INVALID"); }
         }
     }
 }

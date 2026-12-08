@@ -3,8 +3,8 @@ use super::{AppError, DesktopState};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::HashSet, io::{BufRead, BufReader, Read, Write}, sync::{Mutex, atomic::{AtomicBool, Ordering}}};
-use tauri::{Emitter, Manager, State};
-const MAX_REQUEST: u64 = 1024 * 1024;
+use tauri::{Emitter, Listener, Manager, State};
+const MAX_REQUEST: u64 = 65 * 1024 * 1024;
 const MAX_REPLY: usize = 64 * 1024 * 1024;
 pub(super) fn enabled() -> bool { std::env::args_os().any(|a| a == "--weal-service") }
 pub(super) struct Bridge { output: Mutex<std::io::Stdout>, pending: Mutex<HashSet<String>>, started: AtomicBool }
@@ -38,6 +38,14 @@ pub(super) fn weal_bridge_reply(state:State<'_,Bridge>,id:String,ok:bool,value:V
 pub(super) fn weal_bridge_ready(app:tauri::AppHandle,state:State<'_,Bridge>)->Result<(),AppError>{
  if !enabled(){return Err(AppError::new("FORBIDDEN","此入口仅供 WeAL 使用"));}
  if state.started.swap(true,Ordering::SeqCst){return Ok(());}
+ for name in ["key-scan-progress", "werc-lock-changed"] {
+  let handle=app.clone();
+  app.listen(name,move |event| {
+   if let (Some(state),Ok(value))=(handle.try_state::<Bridge>(),serde_json::from_str::<Value>(event.payload())) {
+    let _=state.write(json!({"event":"service-event","name":name,"value":value}));
+   }
+  });
+ }
  state.write(json!({"event":"ready","protocol":1}))?;
  std::thread::spawn(move||{
   let mut input=BufReader::new(std::io::stdin());
@@ -55,8 +63,18 @@ pub(super) fn weal_bridge_ready(app:tauri::AppHandle,state:State<'_,Bridge>)->Re
    if !admitted{let _=state.write(json!({"id":request.id,"ok":false,"value":{"code":"BUSY","message":"本机请求队列已满"}}));continue;}
    if app.emit("weal:request",&request).is_err(){break;}
   }
-  if let Some(state)=app.try_state::<DesktopState>(){state.application.enable_api(false);let _=state.native_provider.disconnect(None);}
+  app.state::<super::startup::Startup>().wait_for_finish();
+  if let Some(state)=app.try_state::<DesktopState>(){let _=state.shutdown();}
   app.exit(0);
  });
  Ok(())
+}
+
+// Acquire the same upstream profile lock before creating the hidden WebView.
+pub(super) fn prepare_profile(args:&[std::ffi::OsString])->Result<(std::path::PathBuf,std::fs::File), &'static str>{
+ if args.iter().filter(|a| *a=="--weal-service").count()!=1 || super::service_stdio::requested(args){return Err("INVALID_SERVICE_ARGUMENTS");}
+ if !super::service_stdio::pipes_available(){return Err("SERVICE_PIPES_REQUIRED");}
+ let directory=super::profile_directory::selected(args.iter().cloned()).ok().flatten().ok_or("SERVICE_DATA_DIRECTORY_REQUIRED")?;
+ let lock=super::lock_profile(&directory).map_err(|_|"PROFILE_UNAVAILABLE")?;
+ Ok((directory,lock))
 }

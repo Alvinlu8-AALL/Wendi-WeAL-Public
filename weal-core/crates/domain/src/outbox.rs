@@ -100,6 +100,8 @@ pub struct SendStatus {
     pub attempt_id: Option<String>,
     pub evidence: Option<SendEvidence>,
     pub updated_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
 }
 #[derive(Serialize)]
 pub struct SendPage {
@@ -256,13 +258,45 @@ pub struct QuoteSource {
     pub server_id: String,
     pub text: String,
     pub sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<i64>,
+    #[serde(
+        default = "quote_text_type",
+        skip_serializing_if = "is_quote_text_type"
+    )]
+    pub native_type: u64,
+}
+pub const QUOTE_CARD_TYPE: u64 = (57 << 32) | 49;
+
+/// App-message subtypes supported as authenticated quote sources in group chats.
+pub fn quote_app_message_type(subtype: u32) -> Option<u64> {
+    match subtype {
+        3 | 4 | 5 | 33 | 36 => Some((u64::from(subtype) << 32) | 49),
+        57 => Some(QUOTE_CARD_TYPE),
+        _ => None,
+    }
+}
+
+fn quote_text_type() -> u64 {
+    1
+}
+fn is_quote_text_type(value: &u64) -> bool {
+    *value == 1
 }
 impl QuoteSource {
     pub fn valid(&self) -> bool {
         self.server_id
             .parse::<u64>()
             .is_ok_and(|n| n > 0 && n.to_string() == self.server_id)
-            && valid_send_text(&self.text)
+            && match self.native_type {
+                1 => valid_send_text(&self.text),
+                kind => {
+                    (matches!(kind, 3 | 47)
+                        || quote_app_message_type((kind >> 32) as u32) == Some(kind))
+                        && self.position.is_some_and(|p| p > 0)
+                        && self.text.is_empty()
+                }
+            }
             && self.sha256.len() == 64
             && self
                 .sha256
@@ -394,7 +428,7 @@ pub struct TextReceiptQuery<'a> {
     pub context: &'a SendContext,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct SendReceipt {
     pub outbox_id: String,

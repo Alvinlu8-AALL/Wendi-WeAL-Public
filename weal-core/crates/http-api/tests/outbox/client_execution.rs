@@ -77,6 +77,59 @@ fn client_execution_is_once_and_retry_survives_connection_change() {
 }
 
 #[test]
+fn unknown_submission_keeps_provider_error_until_a_receipt_is_observed() {
+    let f = Fixture::new();
+    let (_, p) = client(&f, true);
+    let queued = f
+        .application
+        .create_text_send(
+            &p,
+            &f.account,
+            "synthetic-private-recipient-identity",
+            "自动化测试：提交错误诊断",
+            "owned-bot-unknown-error-01",
+        )
+        .unwrap();
+    f.provider.mode.store(2, Ordering::SeqCst);
+    let unknown = f
+        .application
+        .execute_send_local(&f.account, &queued.metadata.id)
+        .unwrap();
+    assert_eq!(unknown.state, SendState::Unknown);
+    assert_eq!(unknown.error_code.as_deref(), Some("SYNTHETIC_ACK_LOST"));
+    assert_eq!(
+        f.repository
+            .send_status(&f.account, &queued.metadata.id)
+            .unwrap()
+            .error_code,
+        unknown.error_code
+    );
+    f.provider.mode.store(11, Ordering::SeqCst);
+    let still_unknown = f
+        .application
+        .reconcile_send_local(&f.account, &queued.metadata.id)
+        .unwrap();
+    assert_eq!(still_unknown.state, SendState::Unknown);
+    assert_eq!(still_unknown.error_code, unknown.error_code);
+
+    f.provider.mode.store(0, Ordering::SeqCst);
+    let confirmed = f
+        .application
+        .reconcile_send_local(&f.account, &queued.metadata.id)
+        .unwrap();
+    assert_eq!(confirmed.state, SendState::RecipientConfirmed);
+    assert_eq!(confirmed.error_code, None);
+    assert_eq!(
+        f.repository
+            .send_status(&f.account, &queued.metadata.id)
+            .unwrap()
+            .error_code,
+        None
+    );
+    assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+}
+
+#[test]
 fn old_credentials_do_not_upgrade_and_other_clients_cannot_approve_them() {
     let f = Fixture::new();
     let (_, old) = client(&f, false);
@@ -132,13 +185,13 @@ fn client_revocation_cancels_queued_execution_without_native_attempt() {
         "AUTH_REVOKED"
     );
     assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
-    assert!(
-        f.repository
-            .send_status(&f.account, &queued.metadata.id)
-            .unwrap()
-            .attempt_id
-            .is_none()
-    );
+    let status = f
+        .repository
+        .send_status(&f.account, &queued.metadata.id)
+        .unwrap();
+    assert_eq!(status.state, SendState::Canceled);
+    assert_eq!(status.error_code.as_deref(), Some("AUTH_REVOKED"));
+    assert!(status.attempt_id.is_none());
 }
 
 #[test]
@@ -569,4 +622,70 @@ async fn mcp_negotiation_read_boundary_and_send_share_the_same_queue() {
             .to_bytes()
             .is_empty()
     );
+}
+
+#[test]
+fn retries_failed_completion_write_without_resubmitting_or_blocking_the_queue() {
+    for (mode, state, evidence, error_code) in [
+        (
+            0,
+            SendState::ServerAccepted,
+            SendEvidence::ServerAccepted,
+            None,
+        ),
+        (
+            2,
+            SendState::Unknown,
+            SendEvidence::Unknown,
+            Some("SYNTHETIC_ACK_LOST"),
+        ),
+    ] {
+        let f = Fixture::new();
+        let draft = f.draft("synthetic-completion-write-fault");
+        f.approve(&draft);
+        f.provider.mode.store(mode, Ordering::SeqCst);
+        let database = f.database();
+        database
+            .execute_batch(
+                "CREATE TRIGGER fail_completion BEFORE UPDATE OF state ON send_outbox
+                 WHEN OLD.state='submitting'
+                 BEGIN SELECT RAISE(ABORT, 'synthetic completion write failure'); END;",
+            )
+            .unwrap();
+
+        assert!(f.application.run_send_once_local().is_err());
+        let loading = || {
+            f.repository
+                .send_status(&f.account, &draft.metadata.id)
+                .unwrap()
+        };
+        let submitting = loading();
+        assert_eq!(submitting.state, SendState::Submitting);
+        assert!(submitting.attempt_id.is_some());
+        assert!(f.application.run_send_once_local().is_err());
+        assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+
+        database
+            .execute_batch("DROP TRIGGER fail_completion")
+            .unwrap();
+        assert!(f.application.run_send_once_local().unwrap());
+        let completed = loading();
+        assert_eq!(completed.attempt_id, submitting.attempt_id);
+        assert_eq!(completed.state, state);
+        assert_eq!(completed.evidence, Some(evidence));
+        assert_eq!(completed.error_code.as_deref(), error_code);
+        assert_eq!(f.provider.calls.load(Ordering::SeqCst), 1);
+        assert!(!f.application.run_send_once_local().unwrap());
+
+        let next = f.draft("synthetic-after-completion-fault");
+        f.approve(&next);
+        f.provider.mode.store(0, Ordering::SeqCst);
+        assert!(f.application.run_send_once_local().unwrap());
+        let next = f
+            .repository
+            .send_status(&f.account, &next.metadata.id)
+            .unwrap();
+        assert_eq!(next.state, SendState::ServerAccepted);
+        assert_eq!(f.provider.calls.load(Ordering::SeqCst), 2);
+    }
 }

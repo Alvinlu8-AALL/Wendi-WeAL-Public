@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "WeAL Service",
-  "version": "1.2.6",
-  "identifier": "local.weal.public.core",
+  "version": "1.2.16",
+  "identifier": "local.alvin.weal.core",
   "build": {
     "beforeDevCommand": "npm --prefix ../.. run dev",
     "beforeBuildCommand": "npm --prefix ../.. run build",
@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "WeAL Service",
+        "create": false,
         "width": 1280,
         "height": 850,
         "minWidth": 360,

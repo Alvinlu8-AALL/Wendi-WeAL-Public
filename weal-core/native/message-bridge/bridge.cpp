@@ -23,6 +23,7 @@ static WercPacket* transport_packet=nullptr;
 struct NativeCompletion;
 static void release_completion(NativeCompletion*);
 struct ReceiptSlot { char attempt[64], digest[65], target[128]; uint32_t evidence,kind,native_duration; uint64_t message_id, observed_text_id; NativeCompletion* observation=nullptr; uint32_t observation_stage=0; uint64_t observation_time=0;
+uint32_t quote_source_type=0;
 #ifdef WERC_EXACT_TEXT_IDENTITY
 uint32_t task_local=0,task_seconds=0;uint64_t task_client=0,task_millis=0,task_type=0;
 #endif
@@ -165,7 +166,7 @@ static bool account_snapshot(char* output) {
             return ascii_id(output,128) && std::strcmp(output,"filehelper");
         } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     }
-        if (!core_base || (core_profile_id != 1 && (core_profile_id!=5&&core_profile_id!=14&&core_profile_id!=15) && core_profile_id != 6 && core_profile_id != 7 && core_profile_id != 8 && core_profile_id != 9 && core_profile_id != 10 && core_profile_id != 12 && core_profile_id != 13)) return false;
+        if (!core_base || (core_profile_id != 1 && (core_profile_id!=5&&core_profile_id!=14) && core_profile_id != 6 && core_profile_id != 7 && core_profile_id != 8 && core_profile_id != 9 && core_profile_id != 10 && core_profile_id != 12 && core_profile_id != 13 && core_profile_id != 15)) return false;
         auto app = *reinterpret_cast<unsigned char**>(core_address(core_base,0xb912690));
         if (!app || *reinterpret_cast<uintptr_t*>(app) != core_address(core_base,0x8d804e8)) return false;
         auto context = *reinterpret_cast<unsigned char**>(app+0x68);
@@ -241,13 +242,13 @@ static uint64_t completion_message_id(const NativeCompletion* self,uint32_t* sta
     __try {
         *stage=1;const auto object=static_cast<unsigned char*>(self->observed.object);
         if(!object || !self->observed.control)return 0;
-        *stage=2;if(!core_base || (core_profile_id!=1&&(core_profile_id!=5&&core_profile_id!=14&&core_profile_id!=15)&&core_profile_id!=6&&core_profile_id!=7&&core_profile_id!=8&&core_profile_id!=9&&core_profile_id!=10&&core_profile_id!=11&&core_profile_id!=12&&core_profile_id!=13) || !same_account(binding.account))return 0;
+        *stage=2;if(!core_base || (core_profile_id!=1&&(core_profile_id!=5&&core_profile_id!=14)&&core_profile_id!=6&&core_profile_id!=7&&core_profile_id!=8&&core_profile_id!=9&&core_profile_id!=10&&core_profile_id!=11&&core_profile_id!=12&&core_profile_id!=13) || !same_account(binding.account))return 0;
         *stage=3;if(*reinterpret_cast<uintptr_t*>(object)!=core_address(core_base,0x8e53588))return 0;
-        *stage=4;if(*reinterpret_cast<uint64_t*>(object+factory_message_layout().type)!=1)return 0;
-        *stage=5;if(!native_text_equals(reinterpret_cast<SmallString*>(object+factory_message_layout().recipient),self->expected_target))return 0;
-        *stage=6;if(!native_text_equals(reinterpret_cast<SmallString*>(object+factory_message_layout().body),self->expected_body))return 0;
-        *stage=7;const auto id=*reinterpret_cast<const uint64_t*>(object+factory_message_layout().server_id);
-        if(id&&id==*reinterpret_cast<const uint64_t*>(object+factory_message_layout().server_id)){*stage=8;return id;}
+        *stage=4;if(*reinterpret_cast<uint64_t*>(object+0x118)!=1)return 0;
+        *stage=5;if(!native_text_equals(reinterpret_cast<SmallString*>(object+0xb0),self->expected_target))return 0;
+        *stage=6;if(!native_text_equals(reinterpret_cast<SmallString*>(object+0x758),self->expected_body))return 0;
+        *stage=7;const auto id=*reinterpret_cast<const uint64_t*>(object+0x148);
+        if(id&&id==*reinterpret_cast<const uint64_t*>(object+0x148)){*stage=8;return id;}
         return 0;
     } __except(EXCEPTION_EXECUTE_HANDLER) {*stage=9;return 0;}
 }
@@ -474,18 +475,6 @@ static DWORD receive_chunk(WercPacket& p) {
     }
     ReleaseSRWLockShared(&receive_lock);return status;
 }
-static DWORD receive_source_chunk(WercPacket& p) {
-    AcquireSRWLockShared(&receive_lock);DWORD status=ERROR_INVALID_STATE;
-    const size_t length=strnlen_s(receive_inflight.mention_source,sizeof(receive_inflight.mention_source));
-    if(receive_inflight.present && receive_inflight.type==1 && p.sequence==receive_inflight.sequence &&
-       p.dropped<length && length<sizeof(receive_inflight.mention_source)) {
-        const size_t count=(std::min)(sizeof(p.text),length-p.dropped);
-        SecureZeroMemory(p.text,sizeof(p.text));std::memcpy(p.text,receive_inflight.mention_source+p.dropped,count);
-        p.present=static_cast<uint32_t>(count);p.receipt=1;p.deadline=length;
-        p.message_id=receive_inflight.native_message_id;status=0;
-    }
-    ReleaseSRWLockShared(&receive_lock);return status;
-}
 static DWORD poll_packet(WercPacket& p) {
         auto storage=std::make_unique<ReceivedMessage>();auto& message=*storage;
         const auto result=poll_received(&message);
@@ -493,8 +482,7 @@ static DWORD poll_packet(WercPacket& p) {
         if (message.present) {
             const char* conversation=receive_conversation(binding.account,message.sender,message.receiver);
             if(!conversation){SecureZeroMemory(&message,sizeof(message));return ERROR_INVALID_DATA;}
-            p.receipt=message.type;p.deadline=std::strlen(message.text);
-            p.reserved=message.type==1?static_cast<uint32_t>(std::strlen(message.mention_source)):message.voice_length;
+            p.receipt=message.type;p.deadline=std::strlen(message.text);p.reserved=message.voice_length;
             SecureZeroMemory(p.text,sizeof(p.text));strcpy_s(p.target,conversation);
             strcpy_s(p.text,128,message.sender);strcpy_s(p.text+128,128,message.receiver);
         }
@@ -521,7 +509,7 @@ static DWORD dispatch(WercPacket& p) {
     if (op==WercOp::Inspect || op==WercOp::Attach) {
         if (p.pid!=GetCurrentProcessId() || p.process_start!=creation_time(GetCurrentProcess())) return ERROR_INVALID_PARAMETER;
         const auto core=GetModuleHandleW(L"Weixin.dll");
-        if (!core || !core_fingerprint(core) || (core_profile_id!=1&&(core_profile_id!=5&&core_profile_id!=14&&core_profile_id!=15)&&core_profile_id!=6&&core_profile_id!=7&&core_profile_id!=8&&core_profile_id!=9&&core_profile_id!=10&&core_profile_id!=11&&core_profile_id!=12&&core_profile_id!=13)) return ERROR_REVISION_MISMATCH;
+        if (!core || !core_fingerprint(core) || (core_profile_id!=1&&(core_profile_id!=5&&core_profile_id!=14)&&core_profile_id!=6&&core_profile_id!=7&&core_profile_id!=8&&core_profile_id!=9&&core_profile_id!=10&&core_profile_id!=11&&core_profile_id!=12&&core_profile_id!=13&&core_profile_id!=15)) return ERROR_REVISION_MISMATCH;
         core_base=reinterpret_cast<uintptr_t>(core);
         char account[128]{};
         if (!account_snapshot(account)) return ERROR_NOT_LOGGED_ON;
@@ -566,7 +554,6 @@ static DWORD dispatch(WercPacket& p) {
     if (!valid_binding(p)) return ERROR_ACCESS_DENIED;
     // Feature gates run before every native dispatcher, including settings.
     if (!core_operation_supported(p.operation)) return ERROR_NOT_SUPPORTED;
-    if(core_profile_id==15 && p.operation>=41 && p.operation<=44 && p.dropped)return ERROR_NOT_SUPPORTED;
     if (p.operation==70||p.operation==71)return native_settings::dispatch(p);
     if (p.operation>=63&&p.operation<=69)return article_native::dispatch(p);
     if (p.operation==58 || p.operation==59)return interaction_dispatch(p);
@@ -581,7 +568,6 @@ static DWORD dispatch(WercPacket& p) {
     if (p.operation>=17 && p.operation<=20) return file_dispatch(p);
     if((p.operation>=22 && p.operation<=25) || op==WercOp::DownloadFileBegin || op==WercOp::DownloadVideoBegin || op==WercOp::DownloadOriginalImageBegin || op==WercOp::DownloadFavoriteBegin)return download_dispatch(p);
     if (op==WercOp::ReceiveVoiceChunk) return receive_voice_chunk(p);
-    if (op==WercOp::ReceiveSourceChunk) return receive_source_chunk(p);
     if (op==WercOp::ReceiveChunk) return receive_chunk(p);
     if (op==WercOp::PrepareTarget) return prepare_target(p);
     if (op==WercOp::Send) return submit(p);

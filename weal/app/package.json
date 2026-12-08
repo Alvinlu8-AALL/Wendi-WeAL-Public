@@ -1,6 +1,6 @@
 {
-  "name": "weal-desktop-public",
+  "name": "weal-public",
   "productName": "WeAL 公开版",
-  "version": "0.4.6-public-preview",
+  "version": "0.4.7-public-preview",
   "main": "main.cjs"
 }

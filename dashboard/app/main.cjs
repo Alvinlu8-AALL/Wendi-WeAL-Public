@@ -36,7 +36,17 @@ ipcMain.handle('runtime-log:read',(event,source)=>{
 const appearanceStore=require('./appearance-store.cjs').createAppearanceStore(dataDir);
 const uiTranslate=require('./ui-locales.js').translate;
 let menuTemplate=null;
-function installMenu(){if(!menuTemplate)return;const locale=appearanceStore.load().locale;const walk=rows=>rows.map(row=>({...row,...(row.label?{label:uiTranslate(row.label,locale)}:{}),...(row.submenu?{submenu:walk(row.submenu)}:{})}));Menu.setApplicationMenu(Menu.buildFromTemplate(walk(menuTemplate)));}
+function installMenu(){
+ if(!menuTemplate)return;
+ const locale=appearanceStore.load().locale;
+ const walk=rows=>rows.map(row=>({...row,...(row.label?{label:uiTranslate(row.label,locale)}:{}),...(row.submenu?{submenu:walk(row.submenu)}:{})}));
+ Menu.setApplicationMenu(Menu.buildFromTemplate(walk(menuTemplate)));
+ // Keep menu accelerators and Alt access without reserving a permanent toolbar.
+ if(process.platform!=='darwin'&&mainWindow&&!mainWindow.isDestroyed()){
+  mainWindow.setAutoHideMenuBar(true);
+  mainWindow.setMenuBarVisibility(false);
+ }
+}
 for(const action of ['load','save'])ipcMain.handle('appearance:'+action,(event,value)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame))throw Error('不允许的请求');if(action==='load')return appearanceStore.load();const result=appearanceStore.save(value);nativeTheme.themeSource=result.theme;mainWindow.setBackgroundColor(result.theme==='dark'?'#101f24':'#f1f2eb');installMenu();return result;});
 const {Personas}=require('./personas.cjs');
 const personas=new Personas(dataDir,path.join(__dirname,'state.seed.json'));
@@ -55,7 +65,8 @@ function createWindow() {
   nativeTheme.themeSource=appearanceStore.load().theme;
   mainWindow = new BrowserWindow({
     width: 1220, height: 880, minWidth: 940, minHeight: 660,
-    title: '温迪 公开版',
+    autoHideMenuBar: process.platform!=='darwin',
+    title: '温迪 Bot · 微信 AI 好友工作台',
     icon: path.join(__dirname, 'bot.ico'), backgroundColor: appearanceStore.load().theme==='dark'?'#101f24':'#f1f2eb', show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
   });

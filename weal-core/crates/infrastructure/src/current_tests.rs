@@ -8,39 +8,66 @@ fn v21_settings_upgrade_preserves_wal_and_creates_one_verified_backup() {
     let path = root.join("state.sqlite3");
     drop(SqliteRepository::open(&path).unwrap());
     let old = Connection::open(&path).unwrap();
-    old.execute_batch("DROP TABLE wechat_settings_changes; PRAGMA user_version=21; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; INSERT INTO accounts VALUES('owned-v21','settings WAL fixture','2026-11-14');").unwrap();
+    old.execute_batch("DROP TABLE receive_author_pending; DROP TABLE wechat_settings_changes; PRAGMA user_version=21; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; INSERT INTO accounts VALUES('owned-v21','settings WAL fixture','2026-11-14');").unwrap();
     let repo = SqliteRepository::open(&path).unwrap();
     assert_eq!(repo.accounts().unwrap()[0].label, "settings WAL fixture");
     assert_eq!(
-        old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(),
-        22
+        old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        CURRENT_SCHEMA_VERSION
     );
-    assert!(repo.page_settings_changes("owned-v21", None, 20).unwrap().is_empty());
-    let backups: Vec<_> = std::fs::read_dir(&root).unwrap().map(Result::unwrap)
-        .filter(|p| p.file_name().to_string_lossy().contains("pre-v22-")).collect();
+    assert!(
+        repo.page_settings_changes("owned-v21", None, 20)
+            .unwrap()
+            .is_empty()
+    );
+    let backups: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(Result::unwrap)
+        .filter(|p| p.file_name().to_string_lossy().contains("pre-v22-"))
+        .collect();
     assert_eq!(backups.len(), 1);
     let backup = Connection::open_with_flags(
-        backups[0].path(), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    ).unwrap();
+        backups[0].path(),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
     assert_eq!(
-        backup.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(),
+        backup
+            .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
         21
     );
     assert_eq!(
-        backup.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0)).unwrap(),
+        backup
+            .query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))
+            .unwrap(),
         "ok"
     );
     assert_eq!(
-        backup.query_row("SELECT label FROM accounts WHERE id='owned-v21'", [], |r| r.get::<_, String>(0)).unwrap(),
+        backup
+            .query_row("SELECT label FROM accounts WHERE id='owned-v21'", [], |r| r
+                .get::<_, String>(0))
+            .unwrap(),
         "settings WAL fixture"
     );
-    assert!(backup.prepare("SELECT * FROM wechat_settings_changes").is_err());
+    assert!(
+        backup
+            .prepare("SELECT * FROM wechat_settings_changes")
+            .is_err()
+    );
     drop(backup);
     drop(repo);
     drop(old);
     drop(SqliteRepository::open(&path).unwrap());
-    assert_eq!(std::fs::read_dir(&root).unwrap().map(Result::unwrap)
-        .filter(|p| p.file_name().to_string_lossy().contains("pre-v22-")).count(), 1);
+    assert_eq!(
+        std::fs::read_dir(&root)
+            .unwrap()
+            .map(Result::unwrap)
+            .filter(|p| p.file_name().to_string_lossy().contains("pre-v22-"))
+            .count(),
+        1
+    );
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -52,25 +79,82 @@ fn pending_task_check_is_not_truncated_by_completed_history() {
     {
         let c = repo.connection().unwrap();
         let operation = werc_domain::operation::Operation {
-            id:"old-pending".into(), account_id:account.clone(), creator_id:"owned".into(),
-            kind:"audio.inspect".into(), asset_id:"owned".into(), request_digest:"owned".into(),
-            state:werc_domain::operation::OperationState::Queued, created_at:Utc::now().to_rfc3339(),
-            updated_at:Utc::now().to_rfc3339(), result:None,error_code:None,
+            id: "old-pending".into(),
+            account_id: account.clone(),
+            creator_id: "owned".into(),
+            kind: "audio.inspect".into(),
+            asset_id: "owned".into(),
+            request_digest: "owned".into(),
+            state: werc_domain::operation::OperationState::Queued,
+            created_at: Utc::now().to_rfc3339(),
+            updated_at: Utc::now().to_rfc3339(),
+            result: None,
+            error_code: None,
         };
         for index in 0..202 {
-            let mut row=operation.clone();row.id=format!("owned-task-{index}");
-            if index>0 {row.state=werc_domain::operation::OperationState::Succeeded;}
+            let mut row = operation.clone();
+            row.id = format!("owned-task-{index}");
+            if index > 0 {
+                row.state = werc_domain::operation::OperationState::Succeeded;
+            }
             c.execute("INSERT INTO operations(id,account_id,creator_id,idempotency_key,state,record) VALUES(?1,?2,'owned',?1,?3,?4)",
                 params![row.id,account,if index==0 {"queued"} else {"succeeded"},serde_json::to_string(&row).unwrap()]).unwrap();
         }
     }
-    assert!(repo.operations(&account).unwrap().iter().all(|o|o.state==werc_domain::operation::OperationState::Succeeded));
+    assert!(
+        repo.operations(&account)
+            .unwrap()
+            .iter()
+            .all(|o| o.state == werc_domain::operation::OperationState::Succeeded)
+    );
     assert!(repo.has_pending_tasks(&account).unwrap());
     assert!(!repo.has_pending_tasks(&other).unwrap());
-    assert_eq!(repo.remove_account(&account).unwrap_err().code,"ACCOUNT_BUSY");
-    repo.connection().unwrap().execute("UPDATE operations SET state='canceled' WHERE account_id=?1 AND state='queued'",[&account]).unwrap();
+    assert_eq!(
+        repo.remove_account(&account).unwrap_err().code,
+        "ACCOUNT_BUSY"
+    );
+    repo.connection()
+        .unwrap()
+        .execute(
+            "UPDATE operations SET state='canceled' WHERE account_id=?1 AND state='queued'",
+            [&account],
+        )
+        .unwrap();
     assert!(!repo.has_pending_tasks(&account).unwrap());
     repo.remove_account(&account).unwrap();
+}
+
+#[test]
+fn update_waits_for_due_and_submitting_sends_but_not_future_schedules() {
+    let repo = SqliteRepository::in_memory().unwrap();
+    let account = repo.register_account("owned-update-timing").unwrap().id;
+    let now = Utc::now().timestamp();
+    {
+        let c = repo.connection().unwrap();
+        c.execute("INSERT INTO send_outbox(id,account_id,creator_id,idempotency_digest,metadata,state,wrapped_key,nonce,ciphertext,approval_expires_at,updated_at) VALUES('owned-timed',?1,'desktop','owned',?2,'queued',x'00',x'00',x'00',?3,?4)", params![account, serde_json::json!({"expires_at": now + 600}).to_string(), now + 300, now]).unwrap();
+        c.execute(
+            "INSERT INTO send_schedules VALUES('owned-timed',?1)",
+            [now + 240],
+        )
+        .unwrap();
+    }
+    assert!(!repo.has_active_update_tasks().unwrap());
+    assert!(repo.next_queued_send_store().unwrap().is_none());
+    repo.connection()
+        .unwrap()
+        .execute("UPDATE send_schedules SET scheduled_at=?1", [now - 1])
+        .unwrap();
+    assert!(repo.has_active_update_tasks().unwrap());
+    repo.connection()
+        .unwrap()
+        .execute("UPDATE send_outbox SET approval_expires_at=?1", [now - 1])
+        .unwrap();
+    assert!(!repo.has_active_update_tasks().unwrap());
+    repo.connection()
+        .unwrap()
+        .execute("UPDATE send_outbox SET state='submitting'", [])
+        .unwrap();
+    assert!(repo.has_active_update_tasks().unwrap());
 }
 
 #[test]
@@ -82,7 +166,7 @@ fn v16_received_voice_upgrade_preserves_encrypted_recovery_and_creates_verified_
     let account = repo.register_account("owned-v16").unwrap().id;
     drop(repo);
     let old = Connection::open(&path).unwrap();
-    old.execute_batch("DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; PRAGMA user_version=16; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
+    old.execute_batch("DROP TABLE receive_author_pending; DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; PRAGMA user_version=16; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
     old.execute("INSERT INTO receive_recovery_windows(account_id,id,summary,wrapped_key,nonce,ciphertext) VALUES(?1,'owned','opaque',x'0102',zeroblob(12),x'0304')",[&account]).unwrap();
     let repo = SqliteRepository::open(&path).unwrap();
     assert!(repo.files(&account).unwrap().is_empty());
@@ -98,7 +182,7 @@ fn v16_received_voice_upgrade_preserves_encrypted_recovery_and_creates_verified_
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     let backups: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
@@ -151,7 +235,7 @@ fn v15_received_image_upgrade_preserves_encrypted_recovery_and_creates_verified_
     let account = repo.register_account("owned-v15").unwrap().id;
     drop(repo);
     let old = Connection::open(&path).unwrap();
-    old.execute_batch("DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; DROP TABLE received_image_assets; PRAGMA user_version=15; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
+    old.execute_batch("DROP TABLE receive_author_pending; DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; DROP TABLE received_image_assets; PRAGMA user_version=15; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
     old.execute("INSERT INTO receive_recovery_windows(account_id,id,summary,wrapped_key,nonce,ciphertext) VALUES(?1,'owned','opaque',x'0102',zeroblob(12),x'0304')",[&account]).unwrap();
     let repo = SqliteRepository::open(&path).unwrap();
     assert!(repo.files(&account).unwrap().is_empty());
@@ -167,7 +251,7 @@ fn v15_received_image_upgrade_preserves_encrypted_recovery_and_creates_verified_
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     let backups: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
@@ -220,7 +304,7 @@ fn v14_file_upgrade_preserves_encrypted_recovery_and_creates_verified_backup() {
     let account = repo.register_account("owned-v14").unwrap().id;
     drop(repo);
     let old = Connection::open(&path).unwrap();
-    old.execute_batch("DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; DROP TABLE received_image_assets; DROP TABLE file_assets; PRAGMA user_version=14; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
+    old.execute_batch("DROP TABLE receive_author_pending; DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; DROP TABLE received_image_assets; DROP TABLE file_assets; PRAGMA user_version=14; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
     old.execute("INSERT INTO receive_recovery_windows(account_id,id,summary,wrapped_key,nonce,ciphertext) VALUES(?1,'owned','opaque',x'0102',zeroblob(12),x'0304')",[&account]).unwrap();
     let repo = SqliteRepository::open(&path).unwrap();
     assert!(repo.files(&account).unwrap().is_empty());
@@ -236,7 +320,7 @@ fn v14_file_upgrade_preserves_encrypted_recovery_and_creates_verified_backup() {
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     let backups: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
@@ -289,7 +373,7 @@ fn v13_image_upgrade_preserves_encrypted_recovery_and_creates_verified_backup() 
     let account = repo.register_account("owned-v13").unwrap().id;
     drop(repo);
     let old = Connection::open(&path).unwrap();
-    old.execute_batch("DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; DROP TABLE received_image_assets; DROP TABLE file_assets; DROP TABLE image_assets; PRAGMA user_version=13; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
+    old.execute_batch("DROP TABLE receive_author_pending; DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; DROP TABLE received_image_assets; DROP TABLE file_assets; DROP TABLE image_assets; PRAGMA user_version=13; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
     old.execute("INSERT INTO receive_recovery_windows(account_id,id,summary,wrapped_key,nonce,ciphertext) VALUES(?1,'owned','opaque',x'0102',zeroblob(12),x'0304')",[&account]).unwrap();
     let repo = SqliteRepository::open(&path).unwrap();
     assert!(repo.images(&account).unwrap().is_empty());
@@ -305,7 +389,7 @@ fn v13_image_upgrade_preserves_encrypted_recovery_and_creates_verified_backup() 
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     let backups: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
@@ -358,7 +442,7 @@ fn v12_recovery_upgrade_backs_up_wal_and_preserves_receive() {
     let account = repo.register_account("owned-v12").unwrap().id;
     drop(repo);
     let old = Connection::open(&path).unwrap();
-    old.execute_batch("DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; DROP TABLE received_image_assets; DROP TABLE file_assets; DROP TABLE image_assets; DROP TABLE receive_recovery_windows; PRAGMA user_version=12; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
+    old.execute_batch("DROP TABLE receive_author_pending; DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; DROP TABLE received_file_assets; DROP TABLE received_voice_assets; DROP TABLE received_image_assets; DROP TABLE file_assets; DROP TABLE image_assets; DROP TABLE receive_recovery_windows; PRAGMA user_version=12; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
     old.execute(
         "INSERT INTO receive_streams(account_id,cursor) VALUES(?1,'owned-encrypted-cursor')",
         [&account],
@@ -383,7 +467,7 @@ fn v12_recovery_upgrade_backs_up_wal_and_preserves_receive() {
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     assert!(upgraded.recovery_summaries(&account).unwrap().is_empty());
     let backups: Vec<_> = std::fs::read_dir(&root)
@@ -679,7 +763,7 @@ fn version_ten_upgrade_preserves_outbox_and_creates_verified_pre_v11_backup() {
     assert_eq!(
         c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     let saved: (String, Vec<u8>) = c
         .query_row(
@@ -789,7 +873,7 @@ fn version_nine_upgrade_preserves_wal_keys_current_scope_and_verifiable_backup()
             .unwrap()
             .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     drop(backup);
     drop(repo);
@@ -862,7 +946,7 @@ fn v17_received_file_upgrade_preserves_encrypted_recovery_and_creates_verified_b
     let account = repo.register_account("owned-v17").unwrap().id;
     drop(repo);
     let old = Connection::open(&path).unwrap();
-    old.execute_batch("DROP TABLE wechat_settings_changes; DROP TABLE received_file_assets; DROP TABLE received_video_assets; PRAGMA user_version=17; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
+    old.execute_batch("DROP TABLE receive_author_pending; DROP TABLE wechat_settings_changes; DROP TABLE received_file_assets; DROP TABLE received_video_assets; PRAGMA user_version=17; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
     old.execute("INSERT INTO receive_recovery_windows(account_id,id,summary,wrapped_key,nonce,ciphertext) VALUES(?1,'owned','opaque',x'0102',zeroblob(12),x'0304')",[&account]).unwrap();
     let repo = SqliteRepository::open(&path).unwrap();
     assert!(repo.files(&account).unwrap().is_empty());
@@ -878,7 +962,7 @@ fn v17_received_file_upgrade_preserves_encrypted_recovery_and_creates_verified_b
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     let backups: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
@@ -931,7 +1015,7 @@ fn v18_received_video_upgrade_preserves_encrypted_recovery_and_creates_verified_
     let account = repo.register_account("owned-v18").unwrap().id;
     drop(repo);
     let old = Connection::open(&path).unwrap();
-    old.execute_batch("DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; PRAGMA user_version=18; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
+    old.execute_batch("DROP TABLE receive_author_pending; DROP TABLE wechat_settings_changes; DROP TABLE received_video_assets; PRAGMA user_version=18; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;").unwrap();
     old.execute("INSERT INTO receive_recovery_windows(account_id,id,summary,wrapped_key,nonce,ciphertext) VALUES(?1,'owned','opaque',x'0102',zeroblob(12),x'0304')",[&account]).unwrap();
     let repo = SqliteRepository::open(&path).unwrap();
     assert!(repo.files(&account).unwrap().is_empty());
@@ -947,7 +1031,7 @@ fn v18_received_video_upgrade_preserves_encrypted_recovery_and_creates_verified_
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     let backups: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
@@ -1026,7 +1110,7 @@ fn real_v19_schema_upgrade_keeps_wal_records_and_creates_one_backup() {
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     let backups = std::fs::read_dir(&root)
         .unwrap()
@@ -1103,7 +1187,7 @@ fn v20_library_upgrade_preserves_committed_wal_and_creates_one_v21_backup() {
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        CURRENT_SCHEMA_VERSION
     );
     assert!(old.prepare("SELECT * FROM library_documents").is_ok());
     let backups = std::fs::read_dir(&root)

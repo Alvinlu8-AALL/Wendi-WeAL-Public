@@ -22,7 +22,9 @@
  function libraryRows(){
   const found=matches();
   return found.slice(0,page*30).map(r=>'<section data-example-row class="help-card" style="margin:14px 0;overflow-wrap:anywhere"><b>'+esc(r.title)+'</b> <span class="badge">'+(r.enabled?'启用':'草稿/停用')+'</span>'+
-   '<p class="hint">'+esc(r.source?.label||'我的语料')+(r.source?.license?' · '+esc(r.source.license):'')+'</p><p>'+esc(r.input)+'</p><p style="white-space:pre-wrap">'+esc(r.reply)+'</p>'+
+   '<p class="hint">'+esc(r.source?.label||'我的语料')+(r.source?.license?' · '+esc(r.source.license):'')+'</p>'+
+   (r.source?.record?'<details class="corpus-source"><summary>查看原文出处</summary><p data-no-i18n>'+esc(r.source.dataset+' / '+r.source.split+' / '+r.source.record)+'</p><p data-no-i18n>'+esc(r.source.url)+'</p><p>'+esc(r.source.normalization)+'</p></details>':'')+
+   '<div data-no-i18n><p>'+esc(r.input)+'</p><p style="white-space:pre-wrap">'+esc(r.reply)+'</p></div>'+
    '<div class="spaced-actions"><button class="button" data-example-edit="'+esc(r.id)+'">'+(r.builtin?'复制后修改':'编辑')+'</button><button class="button" data-example-toggle="'+esc(r.id)+'">'+(r.enabled?'停用':'启用')+'</button>'+
    (r.builtin?'':'<button class="button" data-example-delete="'+esc(r.id)+'">删除</button>')+'</div></section>').join('')+
    (found.length>page*30?'<button class="button" id="exampleMore">显示更多</button>':'')+(!found.length?'<p>没有符合条件的语料</p>':'');
@@ -32,10 +34,11 @@
    '<div class="spaced-actions">'+[['daily','日常表达'],['character','角色风格'],['custom','我的语料']].map(([key,label])=>'<label class="ai-check"><input type="checkbox" data-corpus-source="'+key+'" '+(settings[key]?'checked':'')+'>'+label+'</label>').join('')+'</div>'+
    '<p class="hint">内置日常 '+(counts.daily||0)+' 条，其中真人对话 '+(counts.human||0)+' 条；角色风格 '+(counts.character||0)+' 条；我的语料 '+(counts.custom||0)+' 条。</p>'+
    '<p class="hint">日常优先，单次最多参考 4 段日常与 1 段角色示例，总正文不超过 1400 字符；没有相关内容就不加入。参考内容会随消息发给当前模型，本地检索不额外调用模型。关闭后不再附加语料，独立的表达习惯学习保持原设置。</p>'+
-   '<details><summary>语料来源与导入格式</summary><p>真人对话来自 KdConv 的电影、音乐和旅行对话，Apache-2.0 授权。已筛去追问、明显身份信息和过强的角色经验。日常示范为原创，角色示范参考官方设定改写，不冒充官方台词；温迪专属示范只提供给默认温迪人格。</p>'+
-   '<p data-no-i18n>https://github.com/thu-coai/KdConv<br>https://genshin.hoyoverse.com/en/news/detail/9322</p>'+
-   '<p>支持 UTF-8 TXT 或 JSON，最大 4 MB、1000 条。TXT 每段两行，段落间空一行：</p><pre>用户：晚上好\n回复：晚上好呀</pre>'+
-   '<p>JSON 可用导出的格式，或对象数组：</p><pre>[{"input":"晚上好","reply":"晚上好呀","tags":"问候"}]</pre>'+
+   '<details><summary>语料来源与导入格式</summary><p>内置语料来自 LCCC 的真人社交对话，按数据集标注保留 MIT 授权。这里只还原逐字分词空格，没有让模型代写或润色回复。每条可查看来源索引；私人聊天原文没有混入内置库。</p>'+
+   '<p>参考的是说话节奏，不是事实或固定答案。人物经历、时间、偏好与笑话不能照搬；当前聊天和人格规则优先。</p>'+
+   '<p data-no-i18n>https://github.com/thu-coai/CDial-GPT<br>https://huggingface.co/datasets/thu-coai/lccc</p>'+
+   '<p>支持 UTF-8 TXT 或 JSON，最大 4 MB、1000 条。TXT 每段两行，段落间空一行：</p><pre>用户：早上好\n回复：早上好！</pre>'+
+   '<p>JSON 可用导出的格式，或对象数组：</p><pre>[{"input":"早上好","reply":"早上好！","tags":"问候"}]</pre>'+
    '<p>导入先预览，再确认为停用草稿。请去除私人信息，逐条确认允许共享后再启用。聊天数据库不会被自动复制进语料库。</p></details>');
  }
  function editorView(){
@@ -49,7 +52,7 @@
    '<label class="ai-check"><input type="checkbox" name="enabled" '+(draft.enabled?'checked':'')+'>启用这条语料</label><p class="hint">不勾选启用可先保存草稿，无需修改原人设。</p><button class="button primary">保存语料</button></form></div></section>'+
    '<section class="card"><div class="card-head"><h2>全部语料</h2><span class="badge">'+rows.length+'</span></div><div class="card-body">'+
    '<input id="exampleSearch" value="'+esc(query)+'" placeholder="搜索名称、场景或内容" aria-label="搜索语料"><select id="corpusFilter" style="margin-top:12px">'+
-   [['all','全部来源'],['human','真人对话'],['authored','原创日常示范'],['character','角色风格'],['custom','我的语料']].map(([v,l])=>'<option value="'+v+'" '+(filter===v?'selected':'')+'>'+l+'</option>').join('')+'</select>'+
+   [['all','全部来源'],['human','真人对话'],['character','角色风格'],['custom','我的语料']].filter(([v])=>v!=='character'||rows.some(r=>r.category==='character')).map(([v,l])=>'<option value="'+v+'" '+(filter===v?'selected':'')+'>'+l+'</option>').join('')+'</select>'+
    '<div class="spaced-actions" style="margin:16px 0"><button class="button" id="exampleExport">导出我的语料</button><button class="button" id="exampleImport">导入 TXT / JSON</button></div>'+
    '<p class="hint">内置语料可以停用或复制后修改。导出包含我的语料与设置；重新导入仍需确认启用。每次保存保留上一版本机备份。</p><div id="corpusRows">'+libraryRows()+'</div></div></section></div>';
  }
@@ -75,7 +78,7 @@
  renderExpression=function(){
   syncPersona();
   return heading('CORPUS','语料库','按语境参考表达，核心人设保持独立。')+
-   '<div class="note">当前人格：<b data-no-i18n>'+esc(config.name||'温迪')+'</b>。设置和我的语料按人格独立保存；只供这个人格在已授权聊天中参考。原来的表达范例完整保留。</div>'+
+   '<div class="note">当前人格：<b data-no-i18n>'+esc(config.name||'温迪')+'</b>。设置和我的语料按人格独立保存；只供这个人格在已授权聊天中参考。内置语料使用经过筛选的真人对话原文。</div>'+
    (!loaded?card('语料库',loadFailed?'<p>读取失败，参考已停用。原文件保留。</p><button class="button" id="corpusRetry">重新读取</button>':'<p>正在读取语料库…</p>'):
     settingsView()+previewView()+importView()+editorView()+comparisonView());
  };

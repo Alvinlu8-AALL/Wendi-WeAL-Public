@@ -13,8 +13,8 @@ pub(super) struct Preferences {
     close_behavior: String,
     launch_on_login: bool,
     model_directory: String,
-    asr_provider:String,
-    asr_threads:u32,
+    asr_provider: String,
+    asr_threads: u32,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -26,8 +26,8 @@ impl Default for Preferences {
             close_behavior: "tray".into(),
             launch_on_login: false,
             model_directory: "models".into(),
-            asr_provider:"cpu".into(),
-            asr_threads:2,
+            asr_provider: "cpu".into(),
+            asr_threads: 2,
         }
     }
 }
@@ -47,10 +47,12 @@ impl PreferencesStore {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Preferences::default(),
             Err(_) => return Err(AppError::new("SETTINGS_IO_FAILED", "无法读取本机设置")),
         };
-        werc_wechat_win::asr::configure_models_execution_with(resolve_models(
-            &directory,
-            &value.model_directory,
-        )?,&value.asr_provider,value.asr_threads,||Ok(()))?;
+        werc_wechat_win::asr::configure_models_execution_with(
+            resolve_models(&directory, &value.model_directory)?,
+            &value.asr_provider,
+            value.asr_threads,
+            || Ok(()),
+        )?;
         Ok(Self {
             directory,
             value: Mutex::new(value),
@@ -122,24 +124,31 @@ pub(super) fn save_desktop_preferences(
     }
     models.while_idle(|| {
         let directory = resolve_models(&state.directory, &value.model_directory)?;
-        if value.asr_provider=="cuda" { gpu::require_ready(&directory)?; }
+        if value.asr_provider == "cuda" {
+            gpu::require_ready(&directory)?;
+        }
         std::fs::create_dir_all(&directory)
             .map_err(|_| AppError::new("SETTINGS_IO_FAILED", "无法创建模型目录"))?;
-        werc_wechat_win::asr::configure_models_execution_with(directory, &value.asr_provider.clone(), value.asr_threads, || {
-            let mut guard = state.value.lock().map_err(|_| AppError::internal())?;
-            let previous = autostart_enabled()?;
-            if previous != value.launch_on_login {
-                set_autostart(value.launch_on_login)?;
-            }
-            if let Err(error) = save(&state.directory, &value) {
+        werc_wechat_win::asr::configure_models_execution_with(
+            directory,
+            &value.asr_provider.clone(),
+            value.asr_threads,
+            || {
+                let mut guard = state.value.lock().map_err(|_| AppError::internal())?;
+                let previous = autostart_enabled()?;
                 if previous != value.launch_on_login {
-                    let _ = set_autostart(previous);
+                    set_autostart(value.launch_on_login)?;
                 }
-                return Err(error);
-            }
-            *guard = value.clone();
-            Ok(value)
-        })
+                if let Err(error) = save(&state.directory, &value) {
+                    if previous != value.launch_on_login {
+                        let _ = set_autostart(previous);
+                    }
+                    return Err(error);
+                }
+                *guard = value.clone();
+                Ok(value)
+            },
+        )
     })
 }
 fn save(directory: &std::path::Path, value: &Preferences) -> AppResult<()> {
@@ -200,7 +209,7 @@ fn autostart_key() -> Vec<u16> {
 fn autostart_enabled() -> AppResult<bool> {
     use windows_sys::Win32::System::Registry::*;
     let key = autostart_key();
-    let name: Vec<_> = "WeAL_Public_Core\0".encode_utf16().collect();
+    let name: Vec<_> = "WeAL_Core\0".encode_utf16().collect();
     let mut bytes = 0;
     let code = unsafe {
         RegGetValueW(
@@ -226,9 +235,7 @@ fn set_autostart(enabled: bool) -> AppResult<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::System::Registry::*;
     let key = autostart_key();
-    let startup_profile = crate::profile_directory::selected(std::env::args_os().skip(1))
-        .map_err(|_| AppError::new("SETTINGS_IO_FAILED", "无法确定开机启动的资料目录"))?;
-    let name: Vec<_> = "WeAL_Public_Core\0".encode_utf16().collect();
+    let name: Vec<_> = "WeAL_Core\0".encode_utf16().collect();
     let mut handle = std::ptr::null_mut();
     if unsafe {
         RegCreateKeyExW(
@@ -252,13 +259,7 @@ fn set_autostart(enabled: bool) -> AppResult<()> {
             Ok(exe) => {
                 let mut value = vec![b'"' as u16];
                 value.extend(exe.as_os_str().encode_wide());
-                value.push(b'"' as u16);
-                if let Some(profile) = startup_profile {
-                    value.extend(" --data-directory \"".encode_utf16());
-                    value.extend(profile.as_os_str().encode_wide());
-                    value.push(b'"' as u16);
-                }
-                value.push(0);
+                value.extend([b'"' as u16, 0]);
                 unsafe {
                     RegSetValueExW(
                         handle,
@@ -304,8 +305,7 @@ pub(super) fn close_desktop(
     match action.as_str() {
         "tray" => window.hide().map_err(|_| AppError::internal()),
         "exit" => {
-            state.application.enable_api(false);
-            state.native_provider.disconnect(None)?;
+            state.shutdown()?;
             handle.exit(0);
             Ok(())
         }
@@ -317,8 +317,7 @@ pub(super) fn on_close(window: &tauri::Window) {
     match window.state::<PreferencesStore>().close_behavior().as_str() {
         "exit" => {
             let state = window.state::<DesktopState>();
-            state.application.enable_api(false);
-            let _ = state.native_provider.disconnect(None);
+            let _ = state.shutdown();
             window.app_handle().exit(0);
         }
         "ask" => {

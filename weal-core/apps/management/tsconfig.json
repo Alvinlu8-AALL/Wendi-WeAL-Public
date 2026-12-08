@@ -1,0 +1,1 @@
+{"extends":"../../tsconfig.json","include":["./*.ts","./*.tsx","../desktop/src/**/*.ts","../desktop/src/**/*.tsx"],"compilerOptions":{"baseUrl":"../..","paths":{"@tauri-apps/api/core":["apps/management/transport.ts"],"@tauri-apps/api/event":["apps/management/transport.ts"]}}}

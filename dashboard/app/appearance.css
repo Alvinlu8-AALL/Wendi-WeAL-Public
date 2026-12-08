@@ -199,6 +199,21 @@ html:lang(zh-TW) body{font-family:"Microsoft JhengHei UI","Microsoft JhengHei","
 }
 @keyframes wendi-activity{from{background-color:var(--sage-tint)}to{background-color:transparent}}
 
+/* Selection cards use the same directional fill as buttons; keep the checkmark. */
+.appearance-choice{isolation:isolate;overflow:hidden;--choice-fill:var(--sage-tint)}
+.appearance-choice[aria-pressed=true]{--choice-fill:color-mix(in srgb,var(--sage-tint) 82%,var(--sage-ink))}
+.appearance-choice::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:var(--choice-fill);transform:scaleX(0);transform-origin:left center}
+.appearance-choice[aria-pressed=true]::after{z-index:1;pointer-events:none}
+@media(any-hover:hover){
+ .appearance-choice:enabled:hover::before{transform:scaleX(1)}
+ .appearance-choice:enabled:hover{border-color:var(--sage-ink)}
+}
+.appearance-choice:enabled:is(:focus-visible,:active)::before{transform:scaleX(1)}
+@media(prefers-reduced-motion:no-preference){
+ .appearance-choice::before{transition:transform 320ms cubic-bezier(.4,0,.25,1)}
+ .appearance-choice{transition:border-color 320ms ease,box-shadow 320ms ease,scale 120ms ease}
+ .appearance-choice:enabled:active{scale:.98}
+}
 /* View density only: no changes to model prompts, connections or reply rules.
    Runtime messages, form labels, warnings and confirmations remain visible. */
 html[data-detail-mode="simple"] [data-ui-detail],

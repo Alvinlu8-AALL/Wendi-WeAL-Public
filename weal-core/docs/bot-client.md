@@ -12,6 +12,48 @@
 
 `GET /api/v1/connections` 返回本地当前资料槽位；其中 `identity_verified` 在契约中固定为 `false`，不是实时微信登录验证结果。不要据此判定原生通道一定未连接；具体操作仍由当前原生连接、能力与接口结果核验。
 
+## Windows 前端托管 WeRC
+
+WeRC v1.2.15 起支持从其他 Windows 前端启动官方桌面宿主。在登录微信的 Windows 用户会话里运行 `werc-desktop.exe --service-stdio --data-directory <资料目录>`，并为子进程重定向 stdin 和 stdout。每个前端应选择自己的资料目录，后续使用同一路径。首次在 WeRC 界面完成设置并授权 API，将签发的令牌保存到客户端。启用了应用锁的资料需要通过 WeRC 界面解锁。
+
+stdin 接受一行一个命令，stdout 返回一行一个 UTF-8 JSON。按顺序发送 `status` 查询状态，或用 `show` 打开官方窗口并查询状态。每个响应包含 `protocol: 1`、`version` 和 `state`。
+
+| 状态 | 含义 |
+| --- | --- |
+| `starting` | 正在初始化资料 |
+| `waiting_for_unlock` | 启动 API 前需解锁 |
+| `waiting_for_api` | 等待在 WeRC 界面完成设置或启动 API |
+| `ready` | 回环监听已开启，响应包含 `api_address` |
+| `failed` / `error` | 启动失败或命令失败，响应包含 `code` |
+| `stopping` | 已收到停止命令，请等待进程退出 |
+
+示例使用 .NET 8 或 PowerShell 7：
+
+```powershell
+$start = [System.Diagnostics.ProcessStartInfo]::new('C:\Apps\WeRC\werc-desktop.exe')
+$start.UseShellExecute = $false
+$start.RedirectStandardInput = $true
+$start.RedirectStandardOutput = $true
+$start.ArgumentList.Add('--service-stdio')
+$start.ArgumentList.Add('--data-directory')
+$start.ArgumentList.Add((Join-Path $env:LOCALAPPDATA 'MyFrontend\WeRC'))
+$werc = [System.Diagnostics.Process]::Start($start)
+
+$werc.StandardInput.WriteLine('status')
+$state = $werc.StandardOutput.ReadLine() | ConvertFrom-Json
+$state
+
+# 在客户端存续期间持有 $werc，并按需查询 status。
+# 退出客户端时执行以下命令。
+$werc.StandardInput.WriteLine('stop')
+$null = $werc.StandardOutput.ReadLine()
+$werc.WaitForExit()
+```
+
+子进程 stdin 关闭也会触发停止。同一资料目录只能由一个实例使用，重复启动返回 `INSTANCE_ALREADY_RUNNING`。受托管实例由启动它的前端负责更新，更新前先正常停止。
+
+`ready` 后可用 `GET /health` 检查 HTTP 服务，再用原有令牌查询 `GET /api/v1/capabilities`（需 `capabilities:read`），或用已配置的 MCP 能力查询。微信登录和原生能力以接口结果为准。生命周期管道只返回状态、版本、回环地址或错误码。
+
 ## 发送与结果
 
 `POST /api/v1/messages/send-text`，Authorization 使用 Bearer 令牌，Idempotency-Key 为16–128个可见ASCII字符。JSON为 `{"account_id":"配置中的账号ID","username":"精确微信账号或群ID","text":"消息内容","wait_seconds":0}`。username是精确标识，不根据昵称猜目标。Bot授权路径自动准备目标、持久保存并批准排队，桌面无需再点击。
@@ -20,9 +62,15 @@
 
 重试同一请求必须复用幂等键；同键不同内容或目标返回冲突。已存在任务在断连后也返回原状态，不因重新连接再发一遍。`GET /api/v1/outbox/{id}?account_id=...`读取状态；`POST /api/v1/outbox/{id}/submit`仅能提交本令牌自己的草稿。已经提交、结果未知或已完成时只返回原状态。收到200或原生受理不表示手机已送达。
 
-客户端可监听 `/api/v1/events/stream?account_id=...` 的 outbox.updated，再读取任务状态。排队由现有发送执行器处理；平台关闭时不会发送。撤销/过期的客户端令牌会阻止尚未提交的任务。
+客户端可监听 `/api/v1/events/stream?account_id=...` 的 outbox.updated，再读取任务状态。排队由现有发送执行器处理；平台关闭时不会发送。撤销/过期的客户端令牌会阻止尚未提交的任务。自动停止的任务可从状态或 `outbox.updated` 读取 `error_code`。
 
-`POST /api/v1/outbox/{id}/reconcile` 的JSON为 `{"account_id":"账号ID"}`，允许有 operations:read 的客户端主动回查。后台优先处理待发送的任务；发送空闲时逐条回查 Unknown/ServerAccepted，继续遍历历史。只有状态或证据变化才通知 outbox.updated。回查既不重新发送，也不续期批准。连接身份改变、原生回执丢失或提供方没有送达凭据时，结果仍可能未知。
+`POST /api/v1/outbox/{id}/reconcile` 的JSON为 `{"account_id":"账号ID"}`，允许有 operations:read 的客户端主动回查。后台优先回查刚提交的任务，也会遍历历史中的 `unknown` 和 `server_accepted`。状态或证据有变化时发出 `outbox.updated`。回查沿用原任务及原尝试。原生连接已变化且回执无法核对时，接口返回 HTTP 409，任务保留原状态。
+
+### 朋友圈互动
+
+使用 `POST /api/v1/moments/interact`，支持点赞、取消赞、评论、回复和删除本人动态。需要 `moments:publish` 与 `operations:create`；与其他操作一样提供幂等键。MCP 可通过同一路径调用。回复必须携带动态 ID、原评论 ID 和作者的精确标识。例如：
+
+    {"account_id":"账号ID","action":{"sns_id":"123456789012345","action":"reply","reply":{"username":"评论作者","id64":"987654321"}},"text":"回复内容"}
 
 ### 群成员提醒与引用
 
@@ -48,11 +96,13 @@ members为1至8个不同的精确账号，不接受昵称或@所有人。客户�
 {"account_id":"acct_example","message":{"username":"example_group@chatroom","position":4821,"server_id":"9007199254741999","text":"收到，谢谢。","idempotency_key":"quote-example-request-01"}}
 ```
 
-`account_id` 使用订阅时的账号，`username` 使用事件的 `payload.route.conversation`；私聊填对端 ID，群聊填群 ID。可省略 `server_id`；如提供，必须与 `payload.message.native_message_id` 完全相同，请保留字符串精度。`position` 和 `selection` 只能选择一个。
+`account_id` 使用 `payload.account_id`，`username` 使用 `payload.route.conversation`。位置方式支持已认证的私聊和群聊普通文字、私聊中的引用卡片（49/57，自 WeRC v1.2.14 起），以及群聊中的原生图片（3）、自定义表情（47）、引用卡片（49/57）、应用分享卡片 `app_share`（49/3、49/4、49/33、49/36）和网页链接卡片 `link`（49/5）。非文字来源必须提供 `server_id`，逐字符匹配 `payload.message.native_message_id`。请保留原始十进制字符串精度。卡片填自己的 ID，卡片内部引用的消息另见 `quote.target.server_id`。`position` 和 `selection` 只能选择一个。
 
-位置方式只支持留有已认证路由和有效服务器 ID 的私聊、群聊普通文字来信。服务端按位置精确读取，再按会话与完整服务器 ID 重新定位原文并校验原文哈希。群聊的微信传输前缀会在校验正文前去除，无需客户端处理。位置、账号、目标不符或消息类型不支持时拒绝，来源无效返回 `QUOTE_SOURCE_INVALID`；没有原生引用能力时返回 `NATIVE_FEATURE_UNAVAILABLE`。进入后台后若原文查不到、无法唯一确认或身份变化，任务会失败，不会按正文搜索或改发普通文字。可通过 `/api/v1/capabilities` 检查 `messages.send_quote`。
+群聊来源及私聊引用卡片必须在当前账号的本地微信消息库里唯一匹配。位置不存在或原消息不可用返回 `404 QUOTE_SOURCE_NOT_FOUND`。账号、会话或消息 ID 不符返回 `409 QUOTE_SOURCE_IDENTITY_MISMATCH`，多条匹配返回 `409 QUOTE_SOURCE_CONFLICT`，类型不支持返回 `422 QUOTE_SOURCE_TYPE_UNSUPPORTED`。令牌无账号访问权限返回 403。若当前账号的消息库尚无法核验，返回 `503 QUOTE_SOURCE_UNVERIFIED`。核验失败不会改发普通文字。已有任务的后台核验错误可从 `error_code` 读取。
 
-两种引用方式均需要 `messages:send`、`messages:read`、`operations:create`，`messages:execute` 决定是否自动排队。响应表示请求已进入发送流程；是否送达请以接收端为准。重试使用同一幂等键。
+两种引用方式均需要 `messages:send`、`messages:read`、`operations:create`，`messages:execute` 决定是否自动排队。`queued` 只表示入队。是否送达请以接收端为准。重试使用同一幂等键。
+
+在 Windows 微信 4.2.1.11 中，左键点击卡片引用会打开卡片内容。要跳到群里的原消息，在引用预览上右键选择「定位到原文位置」。
 
 ## 接收和续传
 
@@ -62,9 +112,39 @@ members为1至8个不同的精确账号，不接受昵称或@所有人。客户�
 
 短轮询可使用 `/api/v1/messages/native?account_id=...&after=0`，用返回的 next_cursor 继续。平台事件流的 event_id 与消息流的 position **是两个不同游标**，分别保存。不能用原生 sequence 代替跨重连位置。
 
+实时 HTTP、SSE 和 MCP 的消息行，以及补读 HTTP / SSE 的每一行，都提供 `author`。脱敏示例：
+
+```json
+{"author":{"id":"wxid_example_member","source":"wechat_message_database"}}
+```
+
+实时群消息按当前账号、群会话及完整服务器消息 ID 匹配已登记的只读消息库，由该行的 `real_sender_id → Name2Id.user_name` 确认发言人。ID 是同账号下私聊对端所用的微信用户名，跨群保持一致。实时入站私聊对端的来源为 `wechat_private_conversation`；补读作者直接来自对应库记录，来源为 `wechat_message_database`。群消息先保存并发出 `message.received`，初次读取可能是 `{"id":null,"source":"unknown"}`。后台对该位置有限次重试；确认后更新同一条记录，不重复投递 `message.received`。已保存且未排队的旧记录不会自动重新核验。不要使用 `payload.route.sender`、登录账号、昵称或正文猜测群成员。
+
+需要接收作者更新的客户端可订阅 `GET /api/v1/events/stream` 或轮询 `GET /api/v1/events`（`events:read` 和该账号权限）。`receive.author_updated` 的 `payload.position` 是被更新的消息位置，不是平台事件游标，也不含作者 ID；再用 `GET /api/v1/messages/native?account_id=...&after=<position-1>&limit=1`（`messages:read`）回读，并核对返回的 `position`。MCP 的 `get_messages` 从同一已更新记录读取。
+
+### 消息字段、精确回查和媒体
+
+- **会话内精确回查**：`GET /api/v1/messages/native/lookup?account_id=acct_example&conversation=example%40chatroom&server_id=18446744073709551615`。需 `messages:read`、账号权限和当前已认证的原生登录。返回的 `data` 与原生观测同形，包含 `position`、`message_type`、可解析的 `app_subtype`、`payload.account_id`、`payload.route.conversation` 和消息自身的 `payload.message.native_message_id`。没有这条观测返回 `404 MESSAGE_NOT_IN_OBSERVATIONS`。ID 始终为字符串，输入也接受数据库负数形式。MCP 用 `api_read` 转发。
+- **群 `@`**：实时原生和补读行返回 `mentions`。例如 `{"member_ids":["wxid_example_member"],"all":false,"source":"wechat_message_database"}`。只使用匹配会话和完整消息 ID 的 `msgsource/atuserlist`，不会从文本、昵称或群信封推断。`unknown` 下的空数组和 `false` **不代表没有提及**。`notify@all` 作为 `all` 返回，不混进成员 ID。实时消息可能在 `receive.author_updated` 后补齐作者与 `mentions`；客户端按原位置重读。
+- **附件**：当能提取结构化字段时，原生与补读行返回 `file`，例如 `{"name":"example.pdf","size_bytes":1234,"extension":"pdf"}`。未知大小或扩展名为 `null`；字段不含密钥、下载地址或缓存路径，也不保证本体仍可下载。普通文件本体继续用 `POST/GET /api/v1/messages/native/{position}/file`。
+- **短视频**：原生观测的普通视频（43）和会话短视频（62）用 `POST /api/v1/messages/native/{position}/video?account_id=...` 获取并加密缓存，再用同路径 `GET` 读 MP4。只支持完整原生描述符；不含视频号、网页分享或仅有封面的消息。获取需要 `messages:read` + `media:write`，读缓存需要 `messages:read` + `media:read`。
+- **合并转发**：在已认证的会话窗口选中外层消息，`POST /api/v1/messages/live/conversation/media` 传 `account_id`、`selection:{view_id,local_id,source}`、`forward_path:[1,0]`、`request_id`。`forward_path` 从 0 开始，逐层对应卡片 `entries`；合并窗口须带原 `source`。支持具备完整描述符的图片（2）、视频（4）、附件（8，仅读同账号微信本地缓存）。用返回的 `reference` 调 `POST /api/v1/messages/live/conversation/media/content` 读字节。保存需要 `messages:read` + `media:write`，读字节需要 `messages:read` + `media:read`；MCP 分别由 `api_call` 和 `api_read` 转发。不要把预览或缩略图当原媒体。
+
+私聊和群聊的原生引用使用同一个可选字段 `quote`，见 SSE `message.received`、原生观测列表和 MCP `get_messages`。权限为 `messages:read` 加当前账号范围。普通消息没有该字段。示例为脱敏数据：
+
+```json
+{"quote":{"reply_text":"收到，我来跟进。","target":{"conversation":"example-group@chatroom","server_id":"18446744073709551615","message_type":1,"text":"请确认时间。","preview":null,"author_id":"example-member"}}}
+```
+
+`reply_text` 是本条回复；`target.text` 是引用内携带的普通文字，`target.preview` 是可解析的卡片标题，二者都不是对当前原消息可用性的判断。`server_id` 是原消息完整服务器 ID，请保持字符串；本条回复的 `position` / `payload.message.native_message_id` 是另一条记录。`author_id` 只取能与认证会话对应的原生引用字段：私聊取匹配会话参与者的原作者，群聊须有匹配群 ID 和单独的原作者账号。证据不足为 `null`，勿从旧展示字段 `card.author`、昵称、群信封或回复者推断。`conversation` 或 `server_id` 缺失时不能精确回查。引用不提供缩略图或原媒体；旧 `payload.message.metadata` 仍是原始元数据，请勿写入日志。
+
 接收图片：`POST /api/v1/messages/native/{position}/image?account_id=...` 下载，成功后用同路径 `GET` 读取 PNG。若返回 HTTP 422、`error.code=RECEIVED_MEDIA_INVALID`、`error.retryable=false`，表示消息类型或元数据不受支持，不要对相同记录原样重试。HTTP 429 表示另一媒体下载正在进行。
 
 ## 历史补读与导出
+
+按引用回查：向 `POST /api/v1/messages/recovery` 发送 `{"action":"locate_message","account_id":"acct_example","id":"capture_example","username":"example-group@chatroom","server_id":"18446744073709551615","request_id":"quote-lookup-example-01"}`。`id` 为所选本地归档，`username`、`server_id` 对应 `quote.target`；权限为 `messages:read` 加当前账号范围。MCP 可用 `api_read` 转发同一请求。成功返回 `position.page` 和 `position.row`，用同路径 `"action":"page"`、`"index":position.page` 读取该行；读取时核对会话及完整 ID。归档没有该消息返回 `404 MESSAGE_NOT_IN_CAPTURE`，冲突副本返回 `409 MESSAGE_ID_AMBIGUOUS`。本地新增、修改或标记缺失的记录不作为原消息证据。它不搜索相似正文，也不从微信服务器恢复缺失记录。
+
+精确归档定位和分页不返回公开卡片 URL。若已另行在实时会话视图找到同一原消息，支持的卡片可能有显式 HTTP(S) 展示地址；引用标题、缩略图和媒体传输地址都不是替代。只有已经归档的媒体可用 `POST /api/v1/messages/recovery/media/content` 读取：传 `account_id`、归档 `id`、`index`、`row`、`request_id`，需要 `messages:read`、`media:read` 和账号范围。返回该消息关联的已保存内容，格式可能已转换；没有归档内容则返回 404，不保证拿到逐字节的微信原始文件。
 
 - 看自动补读进度：`GET /api/v1/messages/recovered/status?account_id=账号ID`。按位置取已保存记录用 `GET /api/v1/messages/recovered`，持续订阅用 `/api/v1/messages/recovered/stream`。补读仅覆盖本机微信已保存的数据，重叠结果按 `id` 和 `content_digest` 合并。
 - 建立可导出归档：向 `POST /api/v1/messages/recovery` 发送 `{"action":"start","account_id":"账号ID"}`，可加 Unix 秒级 `from`、`until`。省略 `view_id` 时使用当前登录已完成首轮后台扫描的本地分片；若返回 `RECOVERY_SOURCES_PENDING`，看自动补读状态再试。保留返回的 `id`，用 `action: status` 查看进度，用 `action: step` 携带 `id` 和唯一 `request_id` 逐页推进，直到 `complete_selected_sources` 为真。暂停时停止发 `step`，续跑使用原 `id`。若建任务后响应丢失，先用 `list` 查找之前建立的任务。
@@ -75,6 +155,8 @@ members为1至8个不同的精确账号，不接受昵称或@所有人。客户�
 Streamable HTTP入口 `/mcp`，只读入口 `/mcp/read`。支持协议2025-06-18；初始化、ping、tools/list、tools/call；无会话状态，不需要额外session配置。POST返回JSON，通知返回202；GET不提供MCP SSE（原生消息使用上面的专用流）。能力范围按令牌过滤，只读入口拒绝写工具。
 
 工具包含账号、连接、能力、消息、事件、发送列表/状态、取消/提交/回查、六类普通发送和 send_mention/send_quote。媒体先通过HTTP上传，工具引用asset_id；引用的首次会话读取使用已有HTTP接口。HTTP配置可由支持Streamable HTTP的客户端直接使用；随包提供独立 `werc-mcp-stdio` 可执行转接器。客户端通过环境变量 `WERC_MCP_URL` 和 `WERC_API_TOKEN` 指定当前回环地址和令牌；命令需位于客户端的可执行搜索路径中，或在客户端选择程序位置。转接器只用STDIO输出JSON消息，不在响应丢失时自动重试；无需Node/Python运行时。
+
+客户端应优先读取 `structuredContent`。较大的结果只在该字段提供完整数据。整帧超过上限时返回 `QUOTA_EXCEEDED`，请缩小查询或使用 HTTP 下载。
 
 ## 支持范围与结果含义
 

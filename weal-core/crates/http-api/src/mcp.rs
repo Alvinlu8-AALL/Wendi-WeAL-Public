@@ -1,7 +1,15 @@
 //! Stateless Streamable HTTP MCP. Business policy belongs to the client.
 use super::*;
 use serde_json::Value;
+use std::io::{self, Write};
+
+#[path = "mcp_transport.rs"]
+mod transport;
+use transport::{MAX_RESPONSE_FRAME_BYTES, RESPONSE_QUOTA_MESSAGE};
+
 const VERSION: &str = "2025-06-18";
+const MAX_INLINE_TEXT_BYTES: usize = 1024 * 1024;
+const STRUCTURED_RESULT_HINT: &str = "完整结果见 structuredContent";
 
 struct Tool {
     name: &'static str,
@@ -45,7 +53,7 @@ fn tools() -> Vec<Tool> {
         },
         Tool {
             name: "get_messages",
-            description: "读取持久化原生消息；不按会话或免打扰过滤。保存next_cursor用于续读",
+            description: "读取持久化原生消息和结构化引用；不按会话或免打扰过滤。保存next_cursor用于续读",
             scopes: &["messages:read"],
             write: false,
             schema: object(
@@ -125,16 +133,27 @@ fn tools() -> Vec<Tool> {
     mention.as_object_mut().unwrap().remove("members");
     mention["server_id"] = json!({"type":"string","description":"原消息完整服务器标识；selection 模式必填，position 模式可选核对"});
     mention["selection"] = selection;
-    mention["position"] = json!({"type":"integer","minimum":1,"description":"同一账号原生来信的 SSE 事件位置"});
+    mention["position"] =
+        json!({"type":"integer","minimum":1,"description":"同一账号原生来信的 SSE 事件位置"});
     let mut quote = object(mention, &["username", "text", "idempotency_key"]);
     quote["oneOf"] = json!([
         {"required":["position"],"not":{"required":["selection"]}},
         {"required":["selection","server_id"],"not":{"required":["position"]}}
     ]);
     items.push(Tool {
-        name: "send_quote", description: "原生引用普通文字：使用实时来信 position 或会话视图 selection 精确定位",
-        scopes: &["messages:send", "messages:read", "operations:create", "messages:execute"], write: true,
-        schema: object(json!({"account_id":{"type":"string"},"message":quote}), &["account_id","message"]),
+        name: "send_quote",
+        description: "原生引用回复。position 支持普通文字、私聊的 49/57 引用卡片，以及群聊的图片、自定义表情、引用、应用分享和链接卡片。非文字来源需要自身的完整 server_id；selection 支持普通文字。",
+        scopes: &[
+            "messages:send",
+            "messages:read",
+            "operations:create",
+            "messages:execute",
+        ],
+        write: true,
+        schema: object(
+            json!({"account_id":{"type":"string"},"message":quote}),
+            &["account_id", "message"],
+        ),
     });
     for (name, scope, text) in [
         ("send_text", "messages:send", true),
@@ -194,15 +213,66 @@ fn tools() -> Vec<Tool> {
     for (name, write) in [("api_read", false), ("api_call", true)] {
         items.push(Tool{name,write,scopes:&[],description:if write {"调用完整本机HTTP能力。先用api_read读取/api/v1/openapi.json获取参数与媒体上传格式；每个接口仍独立校验账号和权限。multipart等原始请求使用body_hex和content_type；不要在URL中放令牌。不会自动重试外发。"} else {"访问只读HTTP能力，包括在线聊天、搜索、联系人、群成员、朋友圈、媒体和归档。GET或列明的只读POST；不可执行发送、删除或上传。先GET /api/v1/openapi.json查看接口。"},schema:object(json!({"method":{"type":"string","enum":if write {vec!["GET","POST","DELETE"]}else{vec!["GET","POST"]}},"path":{"type":"string","description":"以/api/v1/开头的路径，可含查询参数；不支持无限SSE流"},"body":{"type":"object"},"body_hex":{"type":"string"},"content_type":{"type":"string"},"idempotency_key":{"type":"string","minLength":16,"maxLength":128}}),&["method","path"])});
     }
-    let target = object(json!({"key":{"type":"string","enum":["new_message_sound","call_sound","auto_download"]},"value":{"type":"boolean"},"expected_value":{"type":"boolean"}}), &["key","value"]);
-    for (name,description,write,properties,required) in [
-        ("wechat_settings_capabilities","当前精确构建已验证的后台原生设置；不采用前台操作",false,json!({"account_id":{"type":"string"}}),vec!["account_id"]),
-        ("wechat_settings_read","从微信原生设置来源读取当前值",false,json!({"account_id":{"type":"string"}}),vec!["account_id"]),
-        ("wechat_settings_plan","预览一个设置目标的差异；不修改微信",false,json!({"account_id":{"type":"string"},"target":target.clone()}),vec!["account_id","target"]),
-        ("wechat_settings_apply","后台原生设置并复读；unknown 先读取，不重新提交；幂等键持久保存",true,json!({"account_id":{"type":"string"},"target":target,"idempotency_key":{"type":"string","minLength":16,"maxLength":128}}),vec!["account_id","target","idempotency_key"]),
-        ("wechat_settings_changes","分页查看本账号设置变更记录",false,json!({"account_id":{"type":"string"},"before":{"type":"integer","minimum":1},"limit":{"type":"integer","minimum":1,"maximum":100,"default":20}}),vec!["account_id"]),
-        ("wechat_settings_restore","恢复已验证记录的原值；当前值或连接变化则拒绝覆盖",true,json!({"account_id":{"type":"string"},"id":{"type":"string"},"idempotency_key":{"type":"string","minLength":16,"maxLength":128}}),vec!["account_id","id","idempotency_key"]),
-    ] { items.push(Tool{name,description,write,scopes:if write {&["wechat:settings:write"]}else{&["wechat:settings:read"]},schema:object(properties,&required)}); }
+    let target = object(
+        json!({"key":{"type":"string","enum":["new_message_sound","call_sound","auto_download"]},"value":{"type":"boolean"},"expected_value":{"type":"boolean"}}),
+        &["key", "value"],
+    );
+    for (name, description, write, properties, required) in [
+        (
+            "wechat_settings_capabilities",
+            "当前精确构建已验证的后台原生设置；不采用前台操作",
+            false,
+            json!({"account_id":{"type":"string"}}),
+            vec!["account_id"],
+        ),
+        (
+            "wechat_settings_read",
+            "从微信原生设置来源读取当前值",
+            false,
+            json!({"account_id":{"type":"string"}}),
+            vec!["account_id"],
+        ),
+        (
+            "wechat_settings_plan",
+            "预览一个设置目标的差异；不修改微信",
+            false,
+            json!({"account_id":{"type":"string"},"target":target.clone()}),
+            vec!["account_id", "target"],
+        ),
+        (
+            "wechat_settings_apply",
+            "后台原生设置并复读；unknown 先读取，不重新提交；幂等键持久保存",
+            true,
+            json!({"account_id":{"type":"string"},"target":target,"idempotency_key":{"type":"string","minLength":16,"maxLength":128}}),
+            vec!["account_id", "target", "idempotency_key"],
+        ),
+        (
+            "wechat_settings_changes",
+            "分页查看本账号设置变更记录",
+            false,
+            json!({"account_id":{"type":"string"},"before":{"type":"integer","minimum":1},"limit":{"type":"integer","minimum":1,"maximum":100,"default":20}}),
+            vec!["account_id"],
+        ),
+        (
+            "wechat_settings_restore",
+            "恢复已验证记录的原值；当前值或连接变化则拒绝覆盖",
+            true,
+            json!({"account_id":{"type":"string"},"id":{"type":"string"},"idempotency_key":{"type":"string","minLength":16,"maxLength":128}}),
+            vec!["account_id", "id", "idempotency_key"],
+        ),
+    ] {
+        items.push(Tool {
+            name,
+            description,
+            write,
+            scopes: if write {
+                &["wechat:settings:write"]
+            } else {
+                &["wechat:settings:read"]
+            },
+            schema: object(properties, &required),
+        });
+    }
     items
 }
 fn allowed(tool: &Tool, p: &Principal, read_only: bool) -> bool {
@@ -218,6 +288,151 @@ fn rpc_error(id: Value, code: i32, message: &str) -> Response {
 fn rpc_result(id: Value, result: Value) -> Response {
     Json(json!({"jsonrpc":"2.0","id":id,"result":result})).into_response()
 }
+
+#[derive(serde::Serialize)]
+struct ToolReply<'a> {
+    jsonrpc: &'static str,
+    id: &'a Value,
+    result: ToolResult<'a>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ToolResult<'a> {
+    content: [TextContent<'a>; 1],
+    structured_content: &'a Value,
+    is_error: bool,
+}
+
+#[derive(serde::Serialize)]
+struct TextContent<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    text: &'a str,
+}
+
+fn bounded_json(value: &impl serde::Serialize, limit: usize) -> Option<Vec<u8>> {
+    struct Buffer {
+        bytes: Vec<u8>,
+        limit: usize,
+    }
+    impl Write for Buffer {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if bytes.len() > self.limit - self.bytes.len() {
+                return Err(io::ErrorKind::FileTooLarge.into());
+            }
+            self.bytes.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut buffer = Buffer {
+        bytes: Vec::new(),
+        limit,
+    };
+    serde_json::to_writer(&mut buffer, value).ok()?;
+    Some(buffer.bytes)
+}
+
+fn tool_reply(id: Value, value: Value, is_error: bool, max_frame_bytes: usize) -> Response {
+    let inline_text =
+        bounded_json(&value, MAX_INLINE_TEXT_BYTES).and_then(|bytes| String::from_utf8(bytes).ok());
+    let mut envelope = ToolReply {
+        jsonrpc: "2.0",
+        id: &id,
+        result: ToolResult {
+            content: [TextContent {
+                kind: "text",
+                text: inline_text.as_deref().unwrap_or(STRUCTURED_RESULT_HINT),
+            }],
+            structured_content: &value,
+            is_error,
+        },
+    };
+    // Count the encoded envelope including JSON escaping and the STDIO newline.
+    let limit = max_frame_bytes - 1;
+    let bytes = bounded_json(&envelope, limit).or_else(|| {
+        inline_text.as_ref()?;
+        envelope.result.content[0].text = STRUCTURED_RESULT_HINT;
+        bounded_json(&envelope, limit)
+    });
+    if let Some(bytes) = bytes {
+        return ([(header::CONTENT_TYPE, "application/json")], bytes).into_response();
+    }
+
+    let error = json!({"error": AppError::new("QUOTA_EXCEEDED", RESPONSE_QUOTA_MESSAGE)});
+    rpc_result(
+        id,
+        json!({"content":[{"type":"text","text":error.to_string()}],"structuredContent":error,"isError":true}),
+    )
+}
+
+#[cfg(test)]
+mod reply_tests {
+    use super::*;
+
+    async fn json_body(response: Response) -> (usize, Value) {
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+        let body = axum::body::to_bytes(response.into_body(), MAX_RESPONSE_FRAME_BYTES)
+            .await
+            .unwrap();
+        (body.len(), serde_json::from_slice(&body).unwrap())
+    }
+
+    #[tokio::test]
+    async fn small_tool_result_preserves_both_forms() {
+        let id = json!("call\n1");
+        let value = json!({"body": "plain\ntext"});
+        let (_, reply) = json_body(tool_reply(
+            id.clone(),
+            value.clone(),
+            false,
+            MAX_RESPONSE_FRAME_BYTES,
+        ))
+        .await;
+        assert_eq!(reply["id"], id);
+        assert_eq!(reply["result"]["content"][0]["text"], value.to_string());
+        assert_eq!(reply["result"]["structuredContent"], value);
+        assert_eq!(reply["result"]["isError"], false);
+    }
+
+    #[tokio::test]
+    async fn media_reply_carries_one_copy_and_accounts_for_json_escaping_and_newline() {
+        let id = json!("media\n1");
+        let value = json!({"body_hex": "ab".repeat(MAX_INLINE_TEXT_BYTES / 2)});
+        let (encoded_len, reply) = json_body(tool_reply(
+            id.clone(),
+            value.clone(),
+            false,
+            MAX_RESPONSE_FRAME_BYTES,
+        ))
+        .await;
+        assert_eq!(
+            reply["result"]["content"][0]["text"],
+            STRUCTURED_RESULT_HINT
+        );
+        assert_eq!(reply["result"]["structuredContent"], value);
+        let (exact_len, exact) = json_body(tool_reply(
+            id.clone(),
+            value.clone(),
+            false,
+            encoded_len + 1,
+        ))
+        .await;
+        assert_eq!(exact_len, encoded_len);
+        assert_eq!(exact, reply);
+        let (quota_len, quota) = json_body(tool_reply(id.clone(), value, false, encoded_len)).await;
+        assert_eq!(quota["id"], id);
+        assert_eq!(quota["result"]["isError"], true);
+        let error = &quota["result"]["structuredContent"]["error"];
+        assert_eq!(error["code"], "QUOTA_EXCEEDED");
+        assert_eq!(error["retryable"], false);
+        assert!(quota_len < encoded_len);
+    }
+}
+
 pub(super) async fn endpoint(
     State(state): State<ApiState>,
     headers: HeaderMap,
@@ -331,10 +546,7 @@ async fn handle(
                     }
                     Err(error) => (json!({"error":error.0}), true),
                 };
-                return rpc_result(
-                    id,
-                    json!({"content":[{"type":"text","text":value.to_string()}],"structuredContent":value,"isError":error}),
-                );
+                return tool_reply(id, value, error, MAX_RESPONSE_FRAME_BYTES);
             }
             let app = state.application.clone();
             let auth = secret.clone();
@@ -351,10 +563,7 @@ async fn handle(
                 Ok(v) => (v, false),
                 Err(e) => (json!({"error":e.0}), true),
             };
-            rpc_result(
-                id,
-                json!({"content":[{"type":"text","text":value.to_string()}],"structuredContent":value,"isError":error}),
-            )
+            tool_reply(id, value, error, MAX_RESPONSE_FRAME_BYTES)
         }
         _ => rpc_error(id, -32601, "Method not found"),
     }
@@ -438,7 +647,10 @@ async fn api_call(
     );
     let read_post = read_post
         || input.body.as_ref().is_some_and(|body| match route {
-            "/messages/preservation" => matches!(body.get("action").and_then(|v|v.as_str()), Some("status"|"list")),
+            "/messages/preservation" => matches!(
+                body.get("action").and_then(|v| v.as_str()),
+                Some("status" | "list")
+            ),
             "/messages/recovery" => matches!(
                 body.get("action").and_then(|v| v.as_str()),
                 Some(
@@ -455,8 +667,14 @@ async fn api_call(
                         | "transcript_progress"
                 )
             ),
-            "/articles" => matches!(body.pointer("/operation/action").and_then(|v|v.as_str()),Some("list"|"get"|"capture_links"|"history"|"images"|"image")),
-            "/articles/jobs" => matches!(body.pointer("/operation/action").and_then(|v|v.as_str()),Some("plans"|"runs"|"get_run")),
+            "/articles" => matches!(
+                body.pointer("/operation/action").and_then(|v| v.as_str()),
+                Some("list" | "get" | "capture_links" | "history" | "images" | "image")
+            ),
+            "/articles/jobs" => matches!(
+                body.pointer("/operation/action").and_then(|v| v.as_str()),
+                Some("plans" | "runs" | "get_run")
+            ),
             "/library/records" => body.get("action").and_then(|v| v.as_str()) == Some("list"),
             _ => false,
         });
@@ -506,12 +724,16 @@ async fn api_call(
     let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024 * 1024)
         .await
         .map_err(|_| AppError::new("QUOTA_EXCEEDED", "结果超过64MiB，请通过HTTP下载此媒体"))?;
-    let body = serde_json::from_slice::<Value>(&bytes).ok();
-    Ok(if let Some(body) = body {
-        json!({"status":status.as_u16(),"content_type":content_type,"body":body})
+    let mut result = json!({"status":status.as_u16(),"content_type":content_type});
+    if let Ok(body) = serde_json::from_slice::<Value>(&bytes) {
+        result["body"] = body;
     } else {
-        json!({"status":status.as_u16(),"content_type":content_type,"body_hex":hex::encode(bytes)})
-    })
+        if bytes.len() >= MAX_RESPONSE_FRAME_BYTES / 2 {
+            return Err(AppError::new("QUOTA_EXCEEDED", RESPONSE_QUOTA_MESSAGE).into());
+        }
+        result["body_hex"] = Value::String(hex::encode(bytes));
+    }
+    Ok(result)
 }
 fn decode<T: serde::de::DeserializeOwned>(value: Value) -> Result<T, AppError> {
     serde_json::from_value(value).map_err(|_| AppError::new("INVALID_ARGUMENT", "工具参数无效"))
@@ -575,15 +797,41 @@ struct MessageInput<T> {
 fn call_tool(app: &Application, p: &Principal, name: &str, args: Value) -> Result<Value, AppError> {
     match name {
         "wechat_settings_capabilities" | "wechat_settings_read" => {
-            let q:wechat_settings::AccountInput=decode(args)?;
-            if name=="wechat_settings_read" {Ok(json!({"data":app.wechat_settings_read(p,&q.account_id)?}))}else{Ok(json!({"data":app.wechat_settings_capabilities(p,&q.account_id)?}))}
+            let q: wechat_settings::AccountInput = decode(args)?;
+            if name == "wechat_settings_read" {
+                Ok(json!({"data":app.wechat_settings_read(p,&q.account_id)?}))
+            } else {
+                Ok(json!({"data":app.wechat_settings_capabilities(p,&q.account_id)?}))
+            }
         }
-        "wechat_settings_plan" => {let q:wechat_settings::TargetInput=decode(args)?;Ok(json!({"data":app.wechat_settings_plan(p,&q.account_id,&q.target)?}))}
-        "wechat_settings_apply" => {let q:wechat_settings::ApplyInput=decode(args)?;Ok(json!({"data":app.wechat_settings_apply(p,&q.account_id,&q.target,&q.idempotency_key)?}))}
-        "wechat_settings_changes" => {let q:wechat_settings::ChangesInput=decode(args)?;Ok(json!({"data":wechat_settings::changes_value(app.wechat_settings_changes(p,&q.account_id,q.before,q.limit)?)}))}
+        "wechat_settings_plan" => {
+            let q: wechat_settings::TargetInput = decode(args)?;
+            Ok(json!({"data":app.wechat_settings_plan(p,&q.account_id,&q.target)?}))
+        }
+        "wechat_settings_apply" => {
+            let q: wechat_settings::ApplyInput = decode(args)?;
+            Ok(
+                json!({"data":app.wechat_settings_apply(p,&q.account_id,&q.target,&q.idempotency_key)?}),
+            )
+        }
+        "wechat_settings_changes" => {
+            let q: wechat_settings::ChangesInput = decode(args)?;
+            Ok(
+                json!({"data":wechat_settings::changes_value(app.wechat_settings_changes(p,&q.account_id,q.before,q.limit)?)}),
+            )
+        }
         "wechat_settings_restore" => {
-            #[derive(Deserialize)] #[serde(deny_unknown_fields)] struct Restore {account_id:String,id:String,idempotency_key:String}
-            let q:Restore=decode(args)?;Ok(json!({"data":app.wechat_settings_restore(p,&q.account_id,&q.id,&q.idempotency_key)?}))
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct Restore {
+                account_id: String,
+                id: String,
+                idempotency_key: String,
+            }
+            let q: Restore = decode(args)?;
+            Ok(
+                json!({"data":app.wechat_settings_restore(p,&q.account_id,&q.id,&q.idempotency_key)?}),
+            )
         }
         "list_accounts" => {
             let _: Empty = decode(args)?;

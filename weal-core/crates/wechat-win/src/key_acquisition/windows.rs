@@ -7,14 +7,6 @@ use std::{
 };
 use werc_domain::connection::{AcquiredDatabaseKey, ClientInstallation};
 
-// IsWow64Process2 describes the host separately. An x64 PE running on ARM64
-// can report UNKNOWN (not WOW64) or AMD64; neither changes its 64-bit data ABI.
-// PE and process-path identity are checked independently before accepting this.
-fn x64_read_layout(machine: u16, native: u16, pe_arch: &str) -> bool {
-    pe_arch == "x86_64" && std::mem::size_of::<usize>() == 8
-        && matches!((machine,native),(0,0x8664)|(0,0xaa64)|(0x8664,0xaa64))
-}
-
 fn open_database(path: &str) -> AppResult<File> {
     crate::data_sources::checked(Path::new(path), false)?;
     let mut options = OpenOptions::new();
@@ -212,10 +204,13 @@ mod native {
             }
             let mut machine = 0;
             let mut native = 0;
-            if unsafe { IsWow64Process2(handle, &mut machine, &mut native) } == 0 {
+            if unsafe { IsWow64Process2(handle, &mut machine, &mut native) } == 0
+                || machine != 0
+                || native != 0x8664
+            {
                 return Err(AppError::new(
                     "PROCESS_ARCH_UNSUPPORTED",
-                    "无法核对目标进程架构",
+                    "取钥目前只支持Windows x64原生进程",
                 ));
             }
             let mut path = vec![0u16; 32768];
@@ -230,9 +225,6 @@ mod native {
                     "PROCESS_SOURCE_MISMATCH",
                     "该PID不属于绑定的安装文件",
                 ));
-            }
-            if !x64_read_layout(machine, native, crate::discovery::architecture(Path::new(&actual))?) {
-                return Err(AppError::new("PROCESS_ARCH_UNSUPPORTED", "取钥只支持已核对的x64微信进程"));
             }
             process.alive()?;
             Ok(process)
@@ -368,13 +360,29 @@ mod native {
         super::super::emoticon::check(cancel)?;
         Ok(bytes)
     }
-    pub(crate) fn acquire_image(installation:&ClientInstallation,pid:u32,sample:&[u8],cancel:&std::sync::atomic::AtomicBool)->AppResult<werc_domain::connection::ImageCacheKey>{
-        let current=crate::discovery::inspect(&installation.executable_path)?;
-        if current.sha256!=installation.sha256||current.id!=installation.id||current.version!="4.1.15.13"||current.architecture!="x86_64"{return Err(AppError::new("CONNECTION_CHANGED","当前微信构建与图片密钥适配不匹配"));}
-        let mut process=Process::open(pid,Path::new(&current.executable_path))?;
-        let regions=process.regions_kind(true)?;
-        let result=super::super::image::scan_image(&mut process,&regions,sample,cancel)?;
-        process.alive()?;crate::image_cache::check(cancel)?;Ok(result)
+    pub(crate) fn acquire_image(
+        installation: &ClientInstallation,
+        pid: u32,
+        sample: &[u8],
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> AppResult<werc_domain::connection::ImageCacheKey> {
+        let current = crate::discovery::inspect(&installation.executable_path)?;
+        if current.sha256 != installation.sha256
+            || current.id != installation.id
+            || current.version != "4.1.15.13"
+            || current.architecture != "x86_64"
+        {
+            return Err(AppError::new(
+                "CONNECTION_CHANGED",
+                "当前微信构建与图片密钥适配不匹配",
+            ));
+        }
+        let mut process = Process::open(pid, Path::new(&current.executable_path))?;
+        let regions = process.regions_kind(true)?;
+        let result = super::super::image::scan_image(&mut process, &regions, sample, cancel)?;
+        process.alive()?;
+        crate::image_cache::check(cancel)?;
+        Ok(result)
     }
     pub(crate) fn acquire(
         installation: &ClientInstallation,
@@ -382,11 +390,17 @@ mod native {
         database: &str,
     ) -> AppResult<AcquiredDatabaseKey> {
         let cancel = std::sync::atomic::AtomicBool::new(false);
-        let control = werc_application::ports::KeyScanControl { cancel: &cancel, deadline: Instant::now() + Duration::from_secs(30), progress: &|_| {} };
+        let control = werc_application::ports::KeyScanControl {
+            cancel: &cancel,
+            deadline: Instant::now() + Duration::from_secs(30),
+            progress: &|_| {},
+        };
         acquire_controlled(installation, pid, database, &control)
     }
     pub(crate) fn acquire_controlled(
-        installation: &ClientInstallation, pid: u32, database: &str,
+        installation: &ClientInstallation,
+        pid: u32,
+        database: &str,
         control: &werc_application::ports::KeyScanControl<'_>,
     ) -> AppResult<AcquiredDatabaseKey> {
         control.check()?;
@@ -408,9 +422,12 @@ mod native {
         let mut process = Process::open(pid, Path::new(&current.executable_path))?;
         control.check()?;
         let regions = process.regions()?;
-        let node_regions = prioritize_regions(&regions, &process.regions_kind(true)?);
-        let mut memory = ControlledMemory { memory: &mut process, control, bytes: 0 };
-        let key = scan_ordered(&mut memory, &regions, &node_regions, &page)?;
+        let mut memory = ControlledMemory {
+            memory: &mut process,
+            control,
+            bytes: 0,
+        };
+        let key = scan(&mut memory, &regions, &page)?;
         control.check()?;
         process.alive()?;
         let after_page = first_page(&mut file)?;
@@ -432,16 +449,6 @@ mod native {
     #[cfg(test)]
     mod tests {
         use super::*;
-
-        #[test]
-        fn x64_reader_accepts_emulation_only_with_independent_pe_identity() {
-            assert!(x64_read_layout(0,0x8664,"x86_64"));
-            assert!(x64_read_layout(0,0xaa64,"x86_64"));
-            assert!(x64_read_layout(0x8664,0xaa64,"x86_64"));
-            for (process,host,pe) in [(0,0xaa64,"arm64"),(0x14c,0xaa64,"x86"),(0x14c,0x8664,"x86_64"),(0,0,"x86_64"),(0xaa64,0xaa64,"x86_64")] {
-                assert!(!x64_read_layout(process,host,pe));
-            }
-        }
         use std::io::{BufRead, BufReader, Write};
         use std::process::{Command, Stdio};
         #[test]
@@ -481,7 +488,12 @@ pub(super) use native::acquire;
 #[cfg(windows)]
 pub(super) use native::acquire_controlled;
 #[cfg(not(windows))]
-pub(super) fn acquire_controlled(_: &ClientInstallation, _: u32, _: &str, control: &werc_application::ports::KeyScanControl<'_>) -> AppResult<AcquiredDatabaseKey> {
+pub(super) fn acquire_controlled(
+    _: &ClientInstallation,
+    _: u32,
+    _: &str,
+    control: &werc_application::ports::KeyScanControl<'_>,
+) -> AppResult<AcquiredDatabaseKey> {
     control.check()?;
     Err(AppError::new("PLATFORM_UNSUPPORTED", "只读取钥需要Windows"))
 }
@@ -491,6 +503,6 @@ pub(super) fn acquire(_: &ClientInstallation, _: u32, _: &str) -> AppResult<Acqu
 }
 
 #[cfg(windows)]
-pub(crate) use native::read_emoticon;
-#[cfg(windows)]
 pub(crate) use native::acquire_image;
+#[cfg(windows)]
+pub(crate) use native::read_emoticon;

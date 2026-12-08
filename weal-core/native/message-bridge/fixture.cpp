@@ -13,39 +13,33 @@ static void check(bool value,const char* name) {
 #include "fixture-article.inc"
 #include "fixture-profile52.inc"
 #include "fixture-profile53.inc"
+static void check_profile42111() {
+    const auto saved=core_profile_id; core_profile_id=15;
+    check(core_rva(0x51420)==0x29160,"profile42111 settings config");
+    check(core_rva(0x2ba5330)==0x2bb07f0,"profile42111 download task");
+    check(core_rva(0x5240720)==0x53eb580,"profile42111 image factory");
+    check(core_rva(0x8e53588)==0x91e0778,"profile42111 text vtable");
+    check(core_rva(0x74ab89c)==0x7721078,"profile42111 allocation");
+    check(core_rva(0x74ab8e0)==0x77210bc,"profile42111 deallocation");
+    check(core_rva(0xdeadbeef)==0,"profile42111 unknown address rejected");
+    check(core_operation_supported(3)&&core_operation_supported(4)&&core_operation_supported(49),"profile42111 messaging operations");
+    check(core_operation_supported(50)&&core_operation_supported(53)&&core_operation_supported(56)&&core_operation_supported(60)&&core_operation_supported(62),"profile42111 moments publishing operations");
+    check(core_operation_supported(57)&&core_operation_supported(70)&&core_operation_supported(71)&&!core_operation_supported(69),"profile42111 favorites, settings and unsupported feature gates");
+    check(core_operation_supported(58)&&core_operation_supported(59),"profile42111 moments interaction operations");
+    check(core_rva(0x2ff76c0)==0x30046f0&&core_rva(0x2ff9090)==0x30060c0,"profile42111 like and comment entries");
+    check(core_rva(0x2ffb740)==0x3008690,"profile42111 moments delete entry");
+    core_profile_id=saved;
+}
 int main(int argc,char**) {
     if(argc>1) return 0; // Owned short-lived controller for orphan recovery tests.
-    check(factory_message_layout().recipient==0xb0 && factory_message_layout().type==0x118 && factory_message_layout().body==0x758 && factory_message_layout().server_id==0x148,"factory layout preserves existing supported clients");
-    check(task_value_layout().local_id==0x144 && task_value_layout().server_id==0x148 && task_value_layout().milliseconds==0x150 && task_value_layout().client_id==0x158 && task_value_layout().seconds==0x164,"task value layout is independent of factory layout");
-    core_profile_id=15;
-    for(uint32_t operation=1;operation<=72;++operation)check(core_operation_supported(operation)==((operation>=22&&operation<=25)||operation==1||operation==2||operation==3||operation==4||operation==5||operation==7||operation==21||operation==26||operation==37||(operation>=41&&operation<=48)||operation==72),"42111 capability gate matches reviewed text and lifecycle operations");
-    check(factory_message_layout().body==0x6e8 && task_value_layout().server_id==0x118,"new factory and task layouts stay separate");
-    check(core_operation_supported(3)&&core_operation_supported(43)&&core_operation_supported(47)&&!core_operation_supported(16),"isolated quote candidate enabled while media sends remain blocked");
-    check(quote_message_layout().ready==0x2b8 && quote_message_layout().source_size==0x3d0,"new quote construction layout");
-    check(core_rva(0x17c5260)==0x173ee50 && core_rva(0x1c50f0)==0xa7d550,"query and destructor addresses");
-    check(core_rva(0x54b07e5)==0x5638c25 && core_rva(0x6f4d90)==0x6ce890,"42111 quote service return maps to the actual builder call");
-    check(core_rva(0x7a60)==0x7510,"42111 image download exact-build address");
-    check(core_rva(0x8edb0)==0x85600,"42111 image download exact-build address");
-    check(core_rva(0x10e390)==0x108bd0,"42111 image download exact-build address");
-    check(core_rva(0x356dd0)==0x3215f0,"42111 image download exact-build address");
-    check(core_rva(0xe5c720)==0xe01fa0,"42111 image download exact-build address");
-    check(core_rva(0x2ba5330)==0x2bb07f0,"42111 image download exact-build address");
-    check(core_rva(0x2ba7940)==0x2bb2d40,"42111 image download exact-build address");
-    check(core_rva(0x5240720)==0x53eb580,"42111 image download exact-build address");
-    check(core_rva(0x8dfb4b8)==0x91887e0,"42111 image download exact-build address");
-    check(core_rva(0x97ca198)==0x9bbfb38,"42111 image download exact-build address");
-    check(download_begin_supported(15,22) && !download_begin_supported(15,27) && !download_begin_supported(15,28) && !download_begin_supported(15,49) && !download_begin_supported(15,57),"42111 image receive does not enable other media operations");
-    check(download_begin_supported(1,27) && download_begin_supported(5,49) && download_begin_supported(14,28) && !download_begin_supported(0,22),"old download profiles preserved and unknown rejected");
-    core_profile_id=5;
-    check(quote_message_layout().ready==0x2e8 && quote_message_layout().source_size==0x440,"old quote layout preserved");
-    core_profile_id=0;
     check_articles();
     check_profile52();
     check_profile53();
+    check_profile42111();
     for(const auto& build:core_builds){
         check(core_select_build(build.bytes,build.sha256,build.timestamp,build.image_size),"settings build exact selection");
         check(core_settings_mask==build.settings_mask,"settings feature selected independently");
-        check((build.settings_mask==7)==(build.id==5||build.id==14||(build.sha256[0]==0x10&&build.sha256[1]==0xf8)),"settings research and verified images explicitly selected");
+        check((build.settings_mask==7)==(build.id==5||build.id==14||build.id==15||(build.sha256[0]==0x10&&build.sha256[1]==0xf8)),"settings research and verified images explicitly selected");
     }
     core_profile_id=0;core_settings_mask=0;
     check(native_settings::validate()==ERROR_NOT_SUPPORTED,"unknown settings build refused");
@@ -224,36 +218,6 @@ int main(int argc,char**) {
     check(poll_packet(routed)==0 && routed.present==1 && !std::strcmp(routed.target,"123@chatroom") && !std::strcmp(routed.text,"123@chatroom") && !std::strcmp(routed.text+128,"fixture"),"hook and poll preserve real conversation envelope");
     WercPacket route_retry{};check(poll_packet(route_retry)==0 && route_retry.sequence==routed.sequence && !std::memcmp(route_retry.text,routed.text,256),"poll retry retains envelope until ACK");
     check(ack_received(routed.sequence)==0,"routed event ACK");
-    // A real mention lives in native msgsource, independent of displayed name/body.
-    {
-    SmallString source{};std::string source_xml="<msgsource><atuserlist><![CDATA[fixture,other]]></atuserlist><note>"+std::string(2100,'x')+"</note></msgsource>";
-    source.length=source.capacity=source_xml.size();*reinterpret_cast<const char**>(source.data)=source_xml.c_str();
-    *reinterpret_cast<void**>(owned_message+0x38)=&source;
-    sample_receive(batch);WercPacket mentioned{};poll_packet(mentioned);
-    check(mentioned.reserved==source_xml.size() && mentioned.receipt==1,"poll carries source size for text only");
-    WercPacket mc{};mc.sequence=mentioned.sequence;std::string assembled;
-    while(assembled.size()<source_xml.size()) {
-        mc.dropped=static_cast<uint32_t>(assembled.size());
-        check(receive_source_chunk(mc)==0 && mc.present>0 && mc.present<=1024 && mc.receipt==1 && mc.message_id==991 && mc.deadline==source_xml.size(),"source chunks bound to native message");
-        assembled.append(mc.text,mc.present);
-    }
-    check(assembled==source_xml,"full source retained independently of text");
-    mc.dropped=static_cast<uint32_t>(source_xml.size());check(receive_source_chunk(mc)==ERROR_INVALID_STATE,"source boundary rejected");
-    mc.dropped=0;mc.sequence++;check(receive_source_chunk(mc)==ERROR_INVALID_STATE,"source cross-sequence rejected");mc.sequence--;
-    check(ack_received(mentioned.sequence)==0 && receive_source_chunk(mc)==ERROR_INVALID_STATE && !receive_inflight.mention_source[0],"ACK clears source");
-    for(unsigned mode=0;mode<5;++mode) {
-        *reinterpret_cast<void**>(owned_message+0x38)=&source;source.length=source.capacity=source_xml.size();
-        if(mode==0)*reinterpret_cast<void**>(owned_message+0x38)=nullptr;
-        if(mode==1)*reinterpret_cast<void**>(owned_message+0x38)=reinterpret_cast<void*>(1);
-        if(mode==2)source.length=source.capacity=32768;
-        if(mode==3)source.capacity=15;
-        if(mode==4)source_xml[10]=0;
-        sample_receive(batch);poll_received(&first);
-        check(first.present && first.type==1 && !first.mention_source[0] && !std::strcmp(first.text,utf8.c_str()),"invalid or absent source cannot become mention; text survives");
-        ack_received(first.sequence);source_xml[10]='>';
-    }
-    *reinterpret_cast<void**>(owned_message+0x38)=nullptr;
-    }
     const auto route_drops=receive_dropped;strcpy_s(to.data,"other");to.length=5;sample_receive(batch);
     check(receive_count==0 && receive_dropped==route_drops+1,"unrelated hook envelope records gap without misattribution");
     receive_queue_mode=false;

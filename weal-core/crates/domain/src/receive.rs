@@ -28,14 +28,15 @@ fn is_text_type(v: &u32) -> bool {
     *v == 1
 }
 pub fn observed_type(v: u32) -> bool {
-    matches!(v, 1 | 3 | 34 | 37 | 42 | 43 | 47 | 48 | 49 | 50 | 62 | 10000 | 10002)
+    matches!(
+        v,
+        1 | 3 | 34 | 37 | 42 | 43 | 47 | 48 | 49 | 50 | 62 | 10000 | 10002
+    )
 }
 impl ReceivedText {
     pub fn valid_content(&self) -> bool {
         let content = if self.message_type == 1 {
-            // Native msgsource is separate, bounded metadata for ordinary text.
-            // It is not body text and does not itself grant an @ trigger.
-            if self.metadata.as_ref().is_some_and(|s| s.is_empty() || s.len()>32767 || s.contains('\0')) {
+            if self.metadata.is_some() {
                 return false;
             }
             &self.text
@@ -93,6 +94,7 @@ pub struct ProtectedReceivedVoice {
 }
 pub struct ReceiveCommit<'a> {
     pub voice: Option<&'a ProtectedReceivedVoice>,
+    pub resolve_author: bool,
     pub account_id: &'a str,
     pub connection_revision: i64,
     pub expected: Option<&'a ReceiveCursor>,
@@ -112,6 +114,10 @@ pub struct ReceivedTextPayload {
     pub route: Option<ReceivedRoute>,
     pub observed_at: String,
     pub message: ReceivedText,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_author_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_at_user_list: Option<Vec<String>>,
 }
 
 /// A group envelope identifies the group, not the individual member author.
@@ -122,19 +128,19 @@ pub struct ReceivedRoute {
     pub receiver: String,
     pub conversation: String,
 }
+pub(crate) fn routed_identity(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() < 128
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'@'))
+}
 impl ReceivedRoute {
     pub fn valid_for(&self, login: &str) -> bool {
-        fn id(value: &str) -> bool {
-            !value.is_empty()
-                && value.len() < 128
-                && value
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'@'))
-        }
-        id(login)
-            && id(&self.sender)
-            && id(&self.receiver)
-            && id(&self.conversation)
+        routed_identity(login)
+            && routed_identity(&self.sender)
+            && routed_identity(&self.receiver)
+            && routed_identity(&self.conversation)
             && if self.sender == login {
                 self.conversation == self.receiver
             } else {
@@ -149,13 +155,126 @@ impl Drop for ReceivedRoute {
         self.conversation.zeroize();
     }
 }
+#[derive(Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MessageAuthorSource {
+    #[default]
+    Unknown,
+    WechatPrivateConversation,
+    WechatMessageDatabase,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MessageAuthor {
+    pub id: Option<String>,
+    pub source: MessageAuthorSource,
+}
+impl MessageAuthor {
+    pub fn from_database(sender: Option<&str>) -> Self {
+        sender
+            .filter(|id| author_username(id))
+            .map_or_else(Self::default, |id| Self {
+                id: Some(id.to_owned()),
+                source: MessageAuthorSource::WechatMessageDatabase,
+            })
+    }
+    pub fn from_received(payload: &ReceivedTextPayload) -> Self {
+        let Some(route) = payload.route.as_ref().filter(|route| {
+            route.valid_for(&payload.sender_id)
+                && route.conversation == payload.target_id
+                && route.receiver == payload.sender_id
+                && route.conversation != payload.sender_id
+        }) else {
+            return Self::default();
+        };
+        if crate::live::is_group_account(&route.conversation) {
+            Self::from_database(
+                payload
+                    .group_author_id
+                    .as_deref()
+                    .filter(|id| *id != payload.sender_id),
+            )
+        } else if author_username(&route.conversation)
+            && !matches!(
+                route.conversation.as_str(),
+                "weixin" | "fmessage" | "filehelper"
+            )
+        {
+            Self {
+                id: Some(route.conversation.clone()),
+                source: MessageAuthorSource::WechatPrivateConversation,
+            }
+        } else {
+            Self::default()
+        }
+    }
+}
+impl Drop for MessageAuthor {
+    fn drop(&mut self) {
+        self.id.zeroize();
+    }
+}
+pub fn author_username(id: &str) -> bool {
+    routed_identity(id) && !id.contains('@')
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct MessageMentions {
+    pub member_ids: Vec<String>,
+    pub all: bool,
+    pub source: MentionSource,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MentionSource {
+    WechatMessageDatabase,
+    Unknown,
+}
+impl MessageMentions {
+    pub fn from_database(users: Option<&[String]>) -> Self {
+        let users = users.filter(|ids| {
+            ids.len() <= 256
+                && ids
+                    .iter()
+                    .all(|id| id == "notify@all" || author_username(id))
+        });
+        let Some(users) = users else {
+            return Self {
+                member_ids: Vec::new(),
+                all: false,
+                source: MentionSource::Unknown,
+            };
+        };
+        let mut seen = std::collections::HashSet::new();
+        Self {
+            member_ids: users
+                .iter()
+                .filter(|id| *id != "notify@all" && seen.insert(id.as_str()))
+                .cloned()
+                .collect(),
+            all: users.iter().any(|id| id == "notify@all"),
+            source: MentionSource::WechatMessageDatabase,
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct ReceivedTextRow {
     /// Product-local page position, not a Weixin server sequence.
     pub position: i64,
+    pub message_type: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub app_subtype: Option<u32>,
+    pub author: MessageAuthor,
+    pub mentions: MessageMentions,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<crate::message_card::FileDisplay>,
     pub payload: ReceivedTextPayload,
-    #[serde(skip_serializing_if="Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub card: Option<crate::message_card::DisplayContent>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quote: Option<crate::message_card::InboundQuote>,
 }
 #[derive(Serialize)]
 pub struct ReceiveProgress {

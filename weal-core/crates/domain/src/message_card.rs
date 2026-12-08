@@ -4,6 +4,8 @@ use serde::Serialize;
 use zeroize::{Zeroize, Zeroizing};
 pub mod forward_file;
 pub mod forward_media;
+mod inbound_quote;
+pub use inbound_quote::{InboundQuote, QuoteTarget, display_received, received_xml};
 mod record_detail;
 mod record_tree;
 pub mod records;
@@ -12,15 +14,64 @@ pub mod records;
 #[serde(untagged)]
 pub enum DisplayContent {
     Card(MessageCard),
-    Record { kind: &'static str, detail: records::RecordDetail },
+    Record {
+        kind: &'static str,
+        detail: records::RecordDetail,
+    },
 }
 /// Shared display projection for source conversations and persisted observations.
-pub fn display(kind:u32,body:&str) -> Option<DisplayContent> {
-    if !matches!(kind,37|42|48|49|50|10000|10002) {return None;}
-    match parse_for_type(kind,body).ok()? {
-        Some(card)=>Some(DisplayContent::Card(card)),
-        None=>Some(DisplayContent::Record{kind:"record",detail:records::extract(kind,body).ok()??}),
+pub fn display(kind: u32, body: &str) -> Option<DisplayContent> {
+    if !matches!(kind, 37 | 42 | 48 | 49 | 50 | 10000 | 10002) {
+        return None;
     }
+    match parse_for_type(kind, body).ok()? {
+        Some(card) => Some(DisplayContent::Card(card)),
+        None => Some(DisplayContent::Record {
+            kind: "record",
+            detail: records::extract(kind, body).ok()??,
+        }),
+    }
+}
+
+/// Attachment display fields only; transport credentials and cache paths are never projected.
+#[derive(Debug, Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct FileDisplay {
+    pub name: String,
+    pub size_bytes: Option<u64>,
+    pub extension: Option<String>,
+}
+fn file_display(name: &str, size: &str) -> Option<FileDisplay> {
+    crate::file::validate_file_name(name).ok()?;
+    let size_bytes = size
+        .parse::<u64>()
+        .ok()
+        .filter(|n| *n <= 9_007_199_254_740_991 && n.to_string() == size);
+    let extension = name.rsplit_once('.').and_then(|(base, extension)| {
+        (!base.is_empty()
+            && (1..=24).contains(&extension.len())
+            && extension.bytes().all(|b| b.is_ascii_alphanumeric()))
+        .then(|| extension.to_ascii_lowercase())
+    });
+    Some(FileDisplay {
+        name: name.into(),
+        size_bytes,
+        extension,
+    })
+}
+pub fn display_file(kind: u32, xml: &str) -> Option<FileDisplay> {
+    if kind != 49 {
+        return None;
+    }
+    let root = document(xml).ok()?;
+    let (app, kind) = app_node(&root).ok()?;
+    if kind != 6 {
+        return None;
+    }
+    let size = match app.child("appattach").ok()? {
+        Some(node) => node.value("totallen").ok()?.trim(),
+        None => "",
+    };
+    file_display(app.value("title").ok()?, size)
 }
 
 const INVALID: &str = "MESSAGE_CARD_INVALID";
@@ -79,6 +130,9 @@ pub struct RecordEntry {
     /// Only a capability hint. Credentials remain in the authenticated source.
     pub image_available: bool,
     pub file_available: bool,
+    pub video_available: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<FileDisplay>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<Box<MessageCard>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -193,6 +247,8 @@ fn keep_text(name: &str) -> bool {
             | "replacemsg"
             | "newmsgid"
             | "svrid"
+            | "fromusr"
+            | "chatusr"
             | "session"
             | "voipmsg"
             | "title"
@@ -211,6 +267,7 @@ fn keep_text(name: &str) -> bool {
             | "datasize"
             | "fullmd5"
             | "datatitle"
+            | "totallen"
             | "link"
             | "desc"
             | "lat"
@@ -357,14 +414,25 @@ fn display_url(raw: &str) -> Option<String> {
     Some(value.into())
 }
 /// Message type comes from the authenticated row, never from untrusted XML hints.
-pub fn app_subtype(message_type:u64,xml:&str)->Result<Option<u32>,&'static str>{
-    if message_type&0xffffffff!=49{return Ok(None);}
-    let encoded=(message_type>>32) as u32;
-    if encoded!=0{return Ok(Some(encoded));}
-    let root=document(xml)?;
-    if root.name!="msg"{return Err(INVALID);}
-    let app=root.child("appmsg")?.ok_or(INVALID)?;
-    Ok(Some(app.value("type")?.trim().parse::<u32>().map_err(|_|INVALID)?))
+pub fn app_subtype(message_type: u64, xml: &str) -> Result<Option<u32>, &'static str> {
+    if message_type & 0xffffffff != 49 {
+        return Ok(None);
+    }
+    let encoded = (message_type >> 32) as u32;
+    if encoded != 0 {
+        return Ok(Some(encoded));
+    }
+    let root = document(xml)?;
+    if root.name != "msg" {
+        return Err(INVALID);
+    }
+    let app = root.child("appmsg")?.ok_or(INVALID)?;
+    Ok(Some(
+        app.value("type")?
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| INVALID)?,
+    ))
 }
 
 pub fn parse_for_type(message_type: u32, xml: &str) -> Result<Option<MessageCard>, &'static str> {
@@ -410,6 +478,7 @@ pub fn quote_matches(
     xml: &str,
     text: &str,
     server: &str,
+    source_type: u64,
     source_text: &str,
 ) -> Result<bool, &'static str> {
     let root = document(xml)?;
@@ -418,15 +487,32 @@ pub fn quote_matches(
     }
     let app = root.child("appmsg")?.ok_or(INVALID)?;
     let quote = app.child("refermsg")?.ok_or(INVALID)?;
+    let quoted_type = quote
+        .value("type")?
+        .trim()
+        .parse::<u64>()
+        .map_err(|_| INVALID)?;
+    let source_matches = match source_type {
+        1 => quoted_type == 1 && quote.value("content")? == source_text,
+        3 | 47 => quoted_type == source_type,
+        kind if crate::outbox::quote_app_message_type((kind >> 32) as u32) == Some(kind) => {
+            quoted_type == 49 || quoted_type == kind
+        }
+        _ => false,
+    };
     Ok(app.value("type")?.trim() == "57"
         && app.value("title")? == text
         && quote.value("svrid")? == server
-        && quote.value("type")?.trim() == "1"
-        && quote.value("content")? == source_text)
+        && source_matches)
 }
 
 pub fn parse(xml: &str) -> Result<Option<MessageCard>, &'static str> {
     let root = document(xml)?;
+    let (app, kind) = app_node(&root)?;
+    parse_app(app, kind)
+}
+
+fn app_node(root: &Node) -> Result<(&Node, u32), &'static str> {
     if root.name != "msg" {
         return Err(INVALID);
     }
@@ -436,6 +522,10 @@ pub fn parse(xml: &str) -> Result<Option<MessageCard>, &'static str> {
         .trim()
         .parse::<u32>()
         .map_err(|_| INVALID)?;
+    Ok((app, kind))
+}
+
+fn parse_app(app: &Node, kind: u32) -> Result<Option<MessageCard>, &'static str> {
     Ok(Some(match kind {
         3 | 4 | 33 | 36 => MessageCard::AppShare {
             category: match kind {
@@ -489,23 +579,60 @@ mod tests {
     #[test]
     fn exact_quote_receipt_checks_original_identity_and_rejects_duplicate_fields() {
         let xml = "<msg><appmsg><type>57</type><title>reply &amp; text</title><refermsg><type>1</type><svrid>123</svrid><content>source</content></refermsg></appmsg></msg>";
-        assert!(super::quote_matches(xml, "reply & text", "123", "source").unwrap());
+        assert!(super::quote_matches(xml, "reply & text", "123", 1, "source").unwrap());
         for (body, id, source) in [
             ("different", "123", "source"),
             ("reply & text", "124", "source"),
             ("reply & text", "123", "different"),
         ] {
-            assert!(!super::quote_matches(xml, body, id, source).unwrap());
+            assert!(!super::quote_matches(xml, body, id, 1, source).unwrap());
         }
         assert!(
             super::quote_matches(
                 &xml.replace("<svrid>123</svrid>", "<svrid>123</svrid><svrid>124</svrid>"),
                 "reply & text",
                 "123",
+                1,
                 "source"
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn exact_quote_receipt_keeps_media_source_type_and_full_card_identity() {
+        use crate::outbox::{QUOTE_CARD_TYPE, quote_app_message_type};
+        let id = "9007199254740993";
+        let share = quote_app_message_type(4).unwrap();
+        let link = quote_app_message_type(5).unwrap();
+        for (source_type, quoted_type) in [
+            (3, 3),
+            (47, 47),
+            (QUOTE_CARD_TYPE, 49),
+            (QUOTE_CARD_TYPE, QUOTE_CARD_TYPE),
+            (share, 49),
+            (share, share),
+            (link, 49),
+            (link, link),
+        ] {
+            let xml = app(&format!(
+                "<type>57</type><title>reply</title><refermsg><type>{quoted_type}</type><svrid>{id}</svrid><content><![CDATA[<refermsg><svrid>9007199254740992</svrid></refermsg>]]></content></refermsg>"
+            ));
+            assert!(quote_matches(&xml, "reply", id, source_type, "").unwrap());
+            assert!(!quote_matches(&xml, "reply", "9007199254740992", source_type, "").unwrap());
+            assert!(!quote_matches(&xml, "different reply", id, source_type, "").unwrap());
+            assert!(!quote_matches(&xml, "reply", id, 1, "").unwrap());
+            let wrong_subtype = xml.replace(
+                &format!("<type>{quoted_type}</type>"),
+                &format!("<type>{}</type>", quote_app_message_type(36).unwrap()),
+            );
+            assert!(!quote_matches(&wrong_subtype, "reply", id, source_type, "").unwrap());
+            let duplicate = xml.replace(
+                &format!("<type>{quoted_type}</type>"),
+                "<type>3</type><type>47</type>",
+            );
+            assert!(quote_matches(&duplicate, "reply", id, source_type, "").is_err());
+        }
     }
     use super::*;
     fn app(body: &str) -> String {

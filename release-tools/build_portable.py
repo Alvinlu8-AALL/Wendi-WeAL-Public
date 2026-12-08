@@ -19,7 +19,7 @@ def main():
  root=a.public_root.resolve();out=a.output.resolve()
  if out.exists() or root not in out.parents:raise ValueError('Output must be a new folder under public root')
  core=a.core.resolve();manifest=json.loads((core/'weal-build.json').read_text(encoding='utf-8-sig'))
- if manifest.get('native_components')!='compiled_from_weal_source':raise ValueError('Need source-built native components')
+ if manifest.get('native_components') not in ('compiled_from_weal_source','unmodified_official_release'):raise ValueError('Need a verified WeAL core manifest')
  for e in manifest['files']:
   q=(core/e['path']).resolve()
   if core not in q.parents or sha(q)!=e['sha256']:raise ValueError('Core manifest mismatch')
@@ -45,7 +45,7 @@ def main():
    (dest/'native-core/weal-build.json').write_text(json.dumps(packaged,ensure_ascii=False,indent=2),encoding='utf-8')
    # Rebuild input for the companion source tree. These are WeAL's verified
    # packaged components, not a claim that the modified bridge is upstream-original.
-   build_inputs={'version':'1.2.6','origin':'WeAL packaged components; see weal-build.json and WEAL-MODIFICATIONS.md','files':[e for e in packaged['files'] if e['path'] not in ('WeALService.exe','WEAL-MODIFICATIONS.md')]}
+   build_inputs={'version':str(packaged.get('upstream','WeRC 1.2.16')).removeprefix('WeRC '),'origin':'WeAL packaged components; see weal-build.json and WEAL-MODIFICATIONS.md','files':[e for e in packaged['files'] if e['path'] not in ('WeALService.exe','WEAL-MODIFICATIONS.md')]}
    (dest/'native-core/manifest.json').write_text(json.dumps(build_inputs,ensure_ascii=False,indent=2),encoding='utf-8')
  docs=a.docs_root or root
  for name in ('README.md','NOTICE.md','LICENSE'):

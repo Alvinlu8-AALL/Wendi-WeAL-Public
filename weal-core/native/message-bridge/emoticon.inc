@@ -54,11 +54,11 @@ static void emoticon_on_task(const FileLease* lease){
         reinterpret_cast<Factory>(core_address(core_base,0x1bfb1c0))(&message);
         if(!message.object || !message.control || *static_cast<const uintptr_t*>(message.object)!=core_address(core_base,0x90daff8))__leave;
         auto object=static_cast<unsigned char*>(message.object);
-        *reinterpret_cast<uint64_t*>(object+factory_message_layout().type)=47ull;
+        *reinterpret_cast<uint64_t*>(object+0x118)=47ull;
         using CopyWide=void*(__fastcall*)(void*,const ImageWideString*);
         reinterpret_cast<CopyWide>(core_address(core_base,0x9b5d0))(object+0x120,&prepared);
         if(!image_wide_equals(reinterpret_cast<ImageWideString*>(object+0x120),destination) ||
-           !set_native_string(reinterpret_cast<SmallString*>(object+factory_message_layout().recipient),p.target))__leave;
+           !set_native_string(reinterpret_cast<SmallString*>(object+0xb0),p.target))__leave;
         if(!file_live(p))__leave;
         
         reinterpret_cast<GetShared>(core_address(core_base,0x36c740))(app.object,&provider);
@@ -79,7 +79,7 @@ static void emoticon_on_task(const FileLease* lease){
         using Probe=GifNativeProbe*(__fastcall*)(GifNativeProbe*,const ImageWideString*);
         probe_initialized=true;reinterpret_cast<Probe>(core_address(core_base,0x5309c0))(&info,&prepared);
         if(!info.valid || info.width!=(p.dropped&0xffff) || info.height!=(p.dropped>>16) || !file_live(p))__leave;
-        *reinterpret_cast<uint64_t*>(object+0x778)=uint64_t(info.width)|(uint64_t(info.height)<<32);
+        *reinterpret_cast<uint64_t*>(object+(core_profile_id==15?0x708:0x778))=uint64_t(info.width)|(uint64_t(info.height)<<32);
         if(lease->probe){evidence=14;__leave;}
         SharedMessage transferred=message;
         _InterlockedIncrement(reinterpret_cast<volatile LONG*>(static_cast<unsigned char*>(message.control)+8));

@@ -355,7 +355,7 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
    }
    const speaker=item.kind==='group'?crypto.createHash('sha256').update(item.chatId+'\0'+item.senderId).digest('hex').slice(0,8):undefined;
    let offeredPictures=[],requestedPictures=[],musicEvidence;const musicRequest=!incidental&&!item.mediaType&&!item.imagePurposeCandidate?requestedMusic(item.text):null;
-   let stickerCue,stickerFacts;
+   let stickerCue,stickerFacts,stickerUnavailable=false;
    const consumeSticker=async(silent=false)=>{
     if(item.mediaType!=='emoticon')return false;
     const words=observeOnly||accent?.answered?null:stickerNeighbour(item);
@@ -419,16 +419,25 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
       if(item.mediaType==='emoticon'){stickerPhase='vision';update({emoticonStage:stickerPhase});}
       if(item.mediaType==='emoticon'){
        const motion=frames.totalFrames>1?'这是按顺序从 '+frames.totalFrames+' 帧中抽出的 '+frames.frames+' 帧，注意前后动作、字幕变化和反转，只说能看到的变化。':'原文件只有一帧，不推断动作过程。';
-       const reading=stickerReading(await client.describeImage(bytes,stickerVision+motion,true));stickerFacts=reading.observed;imageDescription=reading.cue;
+       const reading=stickerReading(await client.describeImage(bytes,stickerVision+motion,true));
+       update({emoticonReading:{format:reading.format,hasVisible:reading.available}});
+       if(!reading.available)throw error('sticker_observation_empty');
+       stickerFacts=reading.observed;imageDescription=reading.cue;
       }else imageDescription=await client.describeImage(bytes,item.text);
       active(g);
       if(replyPermit(item)!==permit){clientDiscard(item);return;}
       if(item.mediaType==='emoticon')update({emoticonStage:'recognized'});
-     }catch(e){if(item.mediaType!=='emoticon')throw e;active(g);if(replyPermit(item)!==permit){clientDiscard(item);return;}imageDescription='程序确认收到一个表情包，但资源获取或识别未完成。不能判断画面、文字、动作或梗。对方明确问图里是什么时，简短说明暂时看不到；随手发表情时，结合眼前的话题自然接话，没有足够线索时不猜含义。';update({imageError:'emoticon_unavailable',emoticonFailurePhase:stickerPhase,emoticonStage:'failed'});}
+     }catch(e){if(item.mediaType!=='emoticon')throw e;stickerUnavailable=true;active(g);if(replyPermit(item)!==permit){clientDiscard(item);return;}imageDescription='程序确认收到一个表情包，但资源获取或识别未完成。不能判断画面、文字、动作或梗。对方明确问图里是什么时，简短说明暂时看不到；随手发表情时，结合眼前的话题自然接话，没有足够线索时不猜含义。';update({imageError:'emoticon_unavailable',emoticonFailurePhase:stickerPhase,emoticonStage:'failed'});}
      finally{await worker.request(item.mediaType==='emoticon'?'release-emoticon':'release-image',{messageId:item.messageId}).catch(()=>{});}
     }
     if(imageDescription){await getMemory()?.image(memorySession,stickerFacts||(item.mediaType==='emoticon'?'[表情画面未读到]':imageDescription));active(g);update({imageStage:'reply'});}
-    if(item.mediaType==='emoticon'){stickerCue=imageDescription;if(await consumeSticker())return stickerCue;}
+    if(item.mediaType==='emoticon'){
+     stickerCue=imageDescription;
+     // An unread casual reaction is not a request for a failure announcement
+     // or a guessed emotion. Nearby text still receives its own ordinary reply.
+     const unread=stickerUnavailable;
+     if(await consumeSticker(unread&&item.mediaPurposeKnown===false))return stickerCue;
+    }
     let speakerName,conversationName;
     if(item.kind==='group'||item.kind==='private'){
      active(g);if(replyPermit(item)!==permit){clientDiscard(item);return;}

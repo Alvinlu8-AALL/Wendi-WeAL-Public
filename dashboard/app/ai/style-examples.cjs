@@ -24,7 +24,13 @@ function rankExamples(rows,input){
  return rows.filter(r=>r.enabled&&r.shared).map(row=>{
   const f=features(row.input+' '+row.tags);let common=0;
   for(const k of query)if(f.has(k))common+=k.startsWith('intent:')?3:1;
-  return {row,score:common/Math.sqrt(Math.max(1,query.size*f.size))};
+  const score=common/Math.sqrt(Math.max(1,query.size*f.size));
+  // Public dialogue pairs have no current-chat context. A single shared bigram
+  // (e.g. the suffix of two different greetings) is not enough for a long query.
+  // Tiny queries also must not retrieve a longer sentence with a different intent.
+  if(row.builtin&&row.source?.kind==='human'&&
+    (common<Math.min(2,query.size)||score<0.24||(query.size<=2&&f.size>query.size*2)))return {row,score:0};
+  return {row,score};
  }).filter(r=>r.score>=0.14).sort((a,b)=>b.score-a.score);
 }
 function reference(row){return {context:row.context,input:row.input,reply:row.reply};}

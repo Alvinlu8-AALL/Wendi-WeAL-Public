@@ -50,9 +50,16 @@ impl NativeProfile {
                         | NativeFeature::ArticleHistory
                 ),
                 11 => true,
-                // Exact-build quote construction, callback and clean unload
-                // verified on 2026-12-01; unrelated feature families stay gated.
-                15 => matches!(feature, NativeFeature::Messaging | NativeFeature::Quotes),
+                15 => matches!(
+                    feature,
+                    NativeFeature::Messaging
+                        | NativeFeature::Quotes
+                        | NativeFeature::Mentions
+                        | NativeFeature::MomentsPublish
+                        | NativeFeature::FavoriteDownload
+                        | NativeFeature::MomentsActions
+                        | NativeFeature::MomentsReply
+                ),
                 _ => false,
             }
     }
@@ -166,6 +173,7 @@ pub const PROFILES: &[NativeProfile] = &[
         layout: 14,
         enabled: true,
     },
+    // Messaging layout is selected only for this exact core fingerprint.
     NativeProfile {
         version: "4.2.1.11",
         sha256: "e1d01a986b4f23288847b684e9fceb3e1bda873231ae856bb365db5d0bd02bd5",
@@ -180,7 +188,7 @@ pub fn settings_mask(version: &str, architecture: &str, sha256: &str) -> u32 {
         && PROFILES.iter().any(|p| {
             p.version == version
                 && p.sha256 == sha256
-                && (matches!(p.layout, 5 | 14) || p.sha256 == PROFILES[0].sha256)
+                && (matches!(p.layout, 5 | 14 | 15) || p.sha256 == PROFILES[0].sha256)
         })
     {
         7
@@ -326,16 +334,6 @@ pub(crate) fn check_process(pid: u32) -> AppResult<&'static NativeProfile> {
 mod tests {
     use super::*;
     #[test]
-    fn new_client_opens_verified_messaging_and_quotes_without_other_features() {
-        let p=select("4.2.1.11", "x86_64", "e1d01a986b4f23288847b684e9fceb3e1bda873231ae856bb365db5d0bd02bd5").unwrap();
-        assert_eq!(p.layout,15);
-        assert!(p.supports(NativeFeature::Messaging));
-        assert!(p.supports(NativeFeature::Quotes));
-        assert!(!p.supports(NativeFeature::Mentions));
-        assert!(!p.supports(NativeFeature::FavoriteDownload));
-        assert_eq!(version_status("4.2.1.11","x86_64").0,"native_check_required");
-    }
-    #[test]
     fn exact_builds_expose_only_their_verified_features() {
         let current = &PROFILES[5];
         for feature in [
@@ -349,7 +347,14 @@ mod tests {
             NativeFeature::FavoriteDownload,
         ] {
             assert!(current.require(feature).is_ok());
-            assert!(PROFILES.iter().find(|p| p.layout == 14).unwrap().require(feature).is_ok());
+            assert!(
+                PROFILES
+                    .iter()
+                    .find(|profile| profile.layout == 14)
+                    .unwrap()
+                    .require(feature)
+                    .is_ok()
+            );
             assert!(PROFILES[0].require(feature).is_ok());
             assert!(PROFILES[1].require(feature).is_ok());
         }
@@ -362,17 +367,33 @@ mod tests {
         let caps = current.capabilities();
         assert!(caps.iter().all(|c| !c.requires_foreground));
         assert_eq!(caps.len(), 8);
-        assert!(caps.iter().all(|c| matches!(
-            c.availability,
-            werc_domain::capability::Availability::Ready
-        )));
+        assert!(
+            caps.iter()
+                .all(|c| matches!(c.availability, werc_domain::capability::Availability::Ready))
+        );
+    }
+    #[test]
+    fn profile_42111_only_exposes_mapped_features() {
+        let profile = PROFILES.iter().find(|p| p.layout == 15).unwrap();
+        for feature in [
+            NativeFeature::Messaging,
+            NativeFeature::Quotes,
+            NativeFeature::Mentions,
+            NativeFeature::MomentsPublish,
+            NativeFeature::FavoriteDownload,
+            NativeFeature::MomentsActions,
+            NativeFeature::MomentsReply,
+        ] {
+            assert!(profile.supports(feature));
+        }
+        assert!(!profile.supports(NativeFeature::ArticleHistory));
     }
     #[test]
     fn settings_are_selected_per_exact_build_independently_of_message_support() {
         for p in PROFILES {
             assert_eq!(
                 settings_mask(p.version, "x86_64", p.sha256),
-                if matches!(p.layout, 5 | 14) || p.sha256 == PROFILES[0].sha256 {
+                if matches!(p.layout, 5 | 14 | 15) || p.sha256 == PROFILES[0].sha256 {
                     7
                 } else {
                     0
@@ -438,6 +459,3 @@ mod tests {
         assert_eq!(version_status("0.0.0.1", "x86_64").0, "unsupported");
     }
 }
-
-
-

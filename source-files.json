@@ -9,11 +9,11 @@
   },
   {
     "path": "NOTICE.md",
-    "sha256": "ab1356db0b041dad57aa8aa264fa7c0d84b4b8e476cdf3c1d579f8b42ba6e183"
+    "sha256": "9cc89154e216216f46b7f41cad77ab19bbe6d67dc1df192fa54d01f0112b19ee"
   },
   {
     "path": "README.md",
-    "sha256": "8475180a2757a2c09900466b505e3ce5f53a66b86d04e0a65843b72b68eb8b46"
+    "sha256": "70790668bc389491a19fd9a90fb608b9bdc10d46c3236ff804749dbfaa819a8a"
   },
   {
     "path": "dashboard/app/agent/context-pictures.cjs",
@@ -76,8 +76,12 @@
     "sha256": "16c2795c3bfe6c4094ca2cd80b6d7c46f400570942ebc6e42f658510c3a9bc74"
   },
   {
+    "path": "dashboard/app/ai/chat-expression.cjs",
+    "sha256": "b2f55abd6378efd97a99b53758a36d9f44df86877f8125f328db6261947c829b"
+  },
+  {
     "path": "dashboard/app/ai/client.cjs",
-    "sha256": "6fb798336df2222aaec4e39313655c0a4f620978ee382be046e5639807affca1"
+    "sha256": "887b843aabedd86527cf2a6c01b8519215d8241356037bfdd3976ae7fea2b57b"
   },
   {
     "path": "dashboard/app/ai/comeback.cjs",
@@ -92,12 +96,16 @@
     "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
   },
   {
+    "path": "dashboard/app/ai/corpus/LICENSE-LCCC.txt",
+    "sha256": "ab59f149a48ef5131b6278cbba9d8caf25ade936ac7ed619853e4f96dc7a30d3"
+  },
+  {
     "path": "dashboard/app/ai/corpus/SOURCES.md",
-    "sha256": "c0e04b886804645144275da27ab3b2c2ccfe579dde75b036ffe1c204f76d7eeb"
+    "sha256": "0e256b5e401d784d1c05ae396f30e966bfda6dd9b2ca20844213b7c343c4e74f"
   },
   {
     "path": "dashboard/app/ai/corpus/starter.json",
-    "sha256": "b83672b53254fd037dfc0da109028308d76ac831d097808cabda0d82eaf988f4"
+    "sha256": "82b14f369c57cefb4934a49e046f0235f0254016a8358c9479b0698fcd8cb9f0"
   },
   {
     "path": "dashboard/app/ai/evidence-age.cjs",
@@ -141,11 +149,11 @@
   },
   {
     "path": "dashboard/app/ai/punctuation.cjs",
-    "sha256": "4dc731d281128df87999f4ce7217b3a9005859363105e476060e4bf989dec18b"
+    "sha256": "e2146c946d6ebfa914da0b53fe8fb6beebb8e8757ced52747e5e1032dcf5e65d"
   },
   {
     "path": "dashboard/app/ai/quality-gate.cjs",
-    "sha256": "eb1a3ea70ca53a5739fab3272cd78c413de8f1e72ed44ac591287ff25012edf4"
+    "sha256": "72560ef28ed568f569928880e96460a1e6d344dc62640c5f0232852052d649bf"
   },
   {
     "path": "dashboard/app/ai/quick-switch.cjs",
@@ -173,7 +181,7 @@
   },
   {
     "path": "dashboard/app/ai/sentence-parts.cjs",
-    "sha256": "305bc7dd5d2d4089a6fe175c89b5fa140a3be500fea932b6d67907051ba4c1c8"
+    "sha256": "cc918495136d066c67175d2a3855bbad3598b29cee8c063925a55338d3eb5786"
   },
   {
     "path": "dashboard/app/ai/small-bubbles.cjs",
@@ -189,7 +197,7 @@
   },
   {
     "path": "dashboard/app/ai/style-examples.cjs",
-    "sha256": "f9c439622ea1cf6eef7064564f34ead8d5c28b24c6087a16a74e1da71c90a3c8"
+    "sha256": "bd1f995aece1aa632815918c549c35e00a509e42dbe4500a827c55ee1bdd45d5"
   },
   {
     "path": "dashboard/app/ai/time-context.cjs",
@@ -209,7 +217,7 @@
   },
   {
     "path": "dashboard/app/ai/vision.cjs",
-    "sha256": "5c556f29a3a4b40b094bcdd50bd3089bf9511ead26ef34b9e5ff2cd02716a033"
+    "sha256": "befb1d623753c02b81b982fc996c3405dcd228e9aeb1ae386b358fa673eca28c"
   },
   {
     "path": "dashboard/app/app.js",
@@ -245,7 +253,7 @@
   },
   {
     "path": "dashboard/app/appearance.css",
-    "sha256": "c7f4ed7155548257694fa1a65522ab645524474547ba28d950606a838ea79ea5"
+    "sha256": "e463d0dc8ce9b3fd13969e30200fe04ae45f4dd225977ad56515394d24ada100"
   },
   {
     "path": "dashboard/app/appearance.js",
@@ -537,15 +545,15 @@
   },
   {
     "path": "dashboard/app/expression-ui.js",
-    "sha256": "e536bc0ec220b52fd0ee8216949fedcbbf5f2acc7a5758f4bcb8327cb062459a"
+    "sha256": "bd3143b154d85cad2765982b65d276c22acfb561aa390d5607be3dea98262a9d"
   },
   {
     "path": "dashboard/app/index.html",
-    "sha256": "1522c2b0eb6b1cfe617d1929e85554a3a7115c8f4f347e8e0cc38c2c4a3382f8"
+    "sha256": "957abbf8629a964ece45fd6f0775cef8fcc1cf4946990d353845806abce2537a"
   },
   {
     "path": "dashboard/app/main.cjs",
-    "sha256": "20c88f515da7a8067eeb37f8166a44d2f64d1282c0a9a3431c0349976b0bb8c3"
+    "sha256": "155c2b24e8b689f56647ce8a2305506a140a76f71dbf8357a6e81b97125ccecf"
   },
   {
     "path": "dashboard/app/media-library-ui.js",
@@ -745,7 +753,7 @@
   },
   {
     "path": "dashboard/app/package.json",
-    "sha256": "cef947f08e9f0feeea2337a6a57ce0e21134ab20b821f4a4ba29404e058b3696"
+    "sha256": "5edf781832b5a1d98dee0b456e2bbbb3c583a87130d2f9d48b4243816a92ac3e"
   },
   {
     "path": "dashboard/app/persona-runtime.cjs",
@@ -801,7 +809,7 @@
   },
   {
     "path": "dashboard/app/ui-locales.js",
-    "sha256": "72f2d7671c4cf91f6580edf6bd45c807ea49b78f383fb3ec27c7c24e3e94a9e1"
+    "sha256": "427e587186944724b153f88b0648965093bdb95b91bceac620c7c2bb6d530e2e"
   },
   {
     "path": "dashboard/app/venti-prompt.txt",
@@ -1317,7 +1325,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/group-card.cjs",
-    "sha256": "d84304630d4192eb04fd86815d0611d1addbc65a0cc1ce967bc1b984649fa2e2"
+    "sha256": "89b679ace66aba9d8ed2dfb53b3fde31878a80616ec32117f6a23ec91a4a79c9"
   },
   {
     "path": "dashboard/app/wechat-native/group-scene.cjs",
@@ -1337,7 +1345,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/manager.cjs",
-    "sha256": "dc271c31b8849ae978489bf197704bf179b675108f8b799e16c2bb369070987e"
+    "sha256": "7b3643a8b4e21fcb0e6a576b94ed36e9e74ccf28455b7274be9de558803c01c8"
   },
   {
     "path": "dashboard/app/wechat-native/notice.cjs",
@@ -1889,7 +1897,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/werc-incoming-media.cjs",
-    "sha256": "6efabebe3ee7622aa857eafa60ada5ee20f7f9fe8e72b4bd7e737f78c4b3f69f"
+    "sha256": "0f4508fbcbed42f306d786653860361bbea6ffe6a324a33f47b3329ef6fea6bd"
   },
   {
     "path": "dashboard/app/wechat-native/werc-media-reader.cjs",
@@ -1901,7 +1909,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/werc-transport.cjs",
-    "sha256": "9d98ad62bdfaeb92d155c936e95c79215279259fdf2517488257a929e589f705"
+    "sha256": "1e92ba25550de51f98a17d9b2d650a0457dc62fa34b4c551bd7970bb8d2005db"
   },
   {
     "path": "dashboard/app/wechat-native/worker.py",
@@ -1920,12 +1928,16 @@
     "sha256": "8b5e00cb6b4c949e7920061954296c3cab94ed0f7bd81c5346ac4abde3dc31e0"
   },
   {
+    "path": "dashboard/tests/chat-expression.test.cjs",
+    "sha256": "d2f564f1e0cd52eb8b78821f8ec0add78f12964686b051b5843305e7a98b6678"
+  },
+  {
     "path": "dashboard/tests/contact-names.test.cjs",
     "sha256": "0b0c6e08e112c2d33602b253be94e40929a25a664d92ac2c36c5b8f49c3ec058"
   },
   {
     "path": "dashboard/tests/corpus.test.cjs",
-    "sha256": "b55caa1dd37672e254c072386d41279d61fbf94ac110da0871b2a2c2cd7894f7"
+    "sha256": "146ccaf5a100be9b23918a6adcf39c671ad38f039a8b9cf35c2bad37b0bca8e6"
   },
   {
     "path": "dashboard/tests/current-web.test.cjs",
@@ -2013,7 +2025,7 @@
   },
   {
     "path": "dashboard/tests/style-examples.test.cjs",
-    "sha256": "2d3a81bf053b82ab446d64c3b90511be4dd0c4b0f5c17b2fd0721278d459dc87"
+    "sha256": "c9719f90cdba66d6c73bf6af0fbda81e5352052beecf3b1dff03607bca0db716"
   },
   {
     "path": "dashboard/tests/time-context.test.cjs",
@@ -2040,8 +2052,16 @@
     "sha256": "05ca7af140ed63f22f1e43ee6dfd54d21f8d380dc2928251fd6915ea5ea62844"
   },
   {
+    "path": "dashboard/tests/werc-sticker-original.test.cjs",
+    "sha256": "6c63ae75ea27e9aa6ce91b3757d5019611fbc9fbe479440d804281ee30ab3ece"
+  },
+  {
+    "path": "dashboard/tests/werc-stickers.test.cjs",
+    "sha256": "5aeda7e70aa7d155c0eab30aea8a2561c760c1c0daa7f1f2fb57c2f83b2f1839"
+  },
+  {
     "path": "dashboard/tests/werc-structured-inbound.test.cjs",
-    "sha256": "69ec07cec79b7e9c3ca97612448b335a17b6ac7089a7856cbad59b9246e3e164"
+    "sha256": "1b8af8cc28ca8fd74bb3cea51f048d25e6887c234427c785f47f6ab11fd82c22"
   },
   {
     "path": "dashboard/tests/werc-transport.test.cjs",
@@ -2049,7 +2069,7 @@
   },
   {
     "path": "docs/BUILD.md",
-    "sha256": "4017f743941a82c94ba1df5334c21d7e49705003ed739841365d06bcc793e038"
+    "sha256": "55b0c941c249eda36b2f0902a6a732b09dc035b0038036541acae2668b5222c0"
   },
   {
     "path": "docs/DISTRIBUTION-AUDIT.md",
@@ -2072,6 +2092,10 @@
     "sha256": "66bf62bb80aa3771f7387aa849a2ca5ea95267ddb0181a48d59cfecdc77385f5"
   },
   {
+    "path": "docs/UPDATE-20261208-r3.md",
+    "sha256": "b526497bd781bf7c85295848ac052e5397496fc6188893f35e2d5efa413c7635"
+  },
+  {
     "path": "docs/UPDATE-20261208.md",
     "sha256": "257c1fe877385e587e138163b313cf9dec5e116af17859088416e96038724823"
   },
@@ -2089,7 +2113,7 @@
   },
   {
     "path": "release-tools/build_portable.py",
-    "sha256": "a635c2f5053f022b6a3bfc3f1f84bf2da7e113f13142b171fdcabe6f2c4fdde1"
+    "sha256": "0a6eef3b7a9ff71656c66efabefffc93c48d3dd2f024c42890e9b43ba4c9dae1"
   },
   {
     "path": "release-tools/build_update.py",
@@ -2129,15 +2153,15 @@
   },
   {
     "path": "weal-core/.gitignore",
-    "sha256": "f917524961b6b708153c6ac4f899b307917f2e7b7416604968144fd2c4b357b8"
+    "sha256": "4215d543df50d23e3b0ac09263cb58e92ccbdb731635f898a73261ab42cba3d8"
   },
   {
     "path": "weal-core/Cargo.lock",
-    "sha256": "cc055a1bfcf44f9cf1bc043312d82c0af37666d8e791821a8b765b76ffc31b75"
+    "sha256": "4e984c36128d1543e9e5d1fbd81946bc0ba720c5900fcfd7d774181e8a5921e6"
   },
   {
     "path": "weal-core/Cargo.toml",
-    "sha256": "e9f10bbdbee40072288ee139d8aa9fc4d4760e40c8ee4f6f053831247353d183"
+    "sha256": "93daa8a9c9af47cee252f2e280799bb98b7015594e981e4be7e1fb93a93a2133"
   },
   {
     "path": "weal-core/LICENSE",
@@ -2145,11 +2169,11 @@
   },
   {
     "path": "weal-core/README.md",
-    "sha256": "800089ca0d9e3cd78fcc24615d197cfc88ca4d4f62a908d7805495100ed5d46b"
+    "sha256": "49e3e3e59d35a487e819d9c40fb0a52c181bfce2e9276343ed4718b5da336566"
   },
   {
     "path": "weal-core/WEAL-MODIFICATIONS.md",
-    "sha256": "449c651bc606a70ae378b0fc66a718293fbd25cd507fa5d64eea1e82c2287185"
+    "sha256": "8f478204a2dbdd6a0c3dff590dbcaa2834886309d25c28189ae347b5204ffc38"
   },
   {
     "path": "weal-core/apps/desktop/index.html",
@@ -2157,7 +2181,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/Cargo.toml",
-    "sha256": "01767ba4719263ed73cdaaaff455c2bb44b6309a2601974da817f14b07dd7c32"
+    "sha256": "93e938ac8a5691380aa0b2b5d17e9125416b1c14d206e77d3ce6e6ddb5017103"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/build.rs",
@@ -2401,11 +2425,11 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/apply_portable_update.ps1",
-    "sha256": "a6b9d3059a55c0b86f7c7082b041dee1e4b28af77855286f7285afc2075a4ec2"
+    "sha256": "0d69bcee5961bab04b2776b6d1d40277dd698e3770411c47c3c22f45fe6f16fa"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/article_jobs.rs",
-    "sha256": "471e41202a0892db30d0907aa5ba0e81b68269b3ac619f7118120cffeb8a9028"
+    "sha256": "ef28349aee83de2305037f63236af4fb5b75f40f88ec388c0a8ffae9e91c9832"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/articles.rs",
@@ -2413,7 +2437,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/diagnostics.rs",
-    "sha256": "fff5180a25aaeafa3d132724539504acb3ca415e472cfc1be048359ffb46db36"
+    "sha256": "defe6bb915033f9251b63bf59f3c68f84a3f6eb23c40a966ae42bcfdaf68998d"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/directory.rs",
@@ -2425,7 +2449,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/export_jobs.rs",
-    "sha256": "6f66c88f01207afa520a28a44e88b6759779103c1c2a46edeb7ce44f70943cff"
+    "sha256": "d732309bd773ad1f61afb2c9ad4bbf7b9837b40a56c2ca72007700c764644b8b"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/favorites.rs",
@@ -2433,19 +2457,19 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/gpu.rs",
-    "sha256": "ba3ca4f5029d062b2ac6d74576ed1ee020def7b3a6873e206cd4748efa6d02a7"
+    "sha256": "288460cc682974dd3437e397d6e7d4b28fd7c965453a1e46af49734cc937b74f"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/image_keys.rs",
-    "sha256": "6fa2f260c3fab25b0053e52cfcdb5d601b2550e7888248c21b6ec16632cd31db"
+    "sha256": "a7038aaadff523e4d44025e4cec9edf3a9e04b287a326fdf90564dd15acc4867"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/lib.rs",
-    "sha256": "016155d246be76e4e173ce985f39cedaac583adb9629bcddbe4c58909bd53d4b"
+    "sha256": "caf139d0a79436e5515065cc5b969e0b1cf00a2f8407860f396a631105212706"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/library.rs",
-    "sha256": "3baee8337997e21fcca61edcf6fec83ff34a9688ab6f3cbcf7dacaacf55b6853"
+    "sha256": "8569d0e661f965970736860456f410f3665b40de3a55c76e5586273852a597b4"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/main.rs",
@@ -2457,7 +2481,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/models.rs",
-    "sha256": "ccc95489c62b920a3a24e6db45ef23b7e98f301bd5c6e726370a1d6f5420a516"
+    "sha256": "95510bc0eab5ac362ee4e57fe76c7a6f4c63d4bae615c33eb60c875bba2671b4"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/models_sherpa.rs",
@@ -2469,11 +2493,11 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/native.rs",
-    "sha256": "5a0e62694ec41d206af3527f69ee0879b6c19bebf70125a3c12d6a272744afd8"
+    "sha256": "ef39b5d1870cba8049113a3bf1766bbd03ddddefc21fce87dcc8002de58ed52a"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/notifications.rs",
-    "sha256": "49aeb4a6266a12a2d4630580a187d39dfccf81c4bee0024c19a70f0d5fdb9a5b"
+    "sha256": "84ecd85f821ec6fb651a7b7dd432440da181b968912e60d85aa01d847481f714"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/onboarding.rs",
@@ -2481,23 +2505,27 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/outbox.rs",
-    "sha256": "aefb803fd6c4cb0f0917d72415ad465a5ccaf23393f8cc536b3ae5a8925c5ebd"
+    "sha256": "390332103b535728106962353efe09f7353855ea25de6f4d0e9e90bb584b32b8"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/portable_update.rs",
-    "sha256": "1cfadaae248e5ea35bc6da9b62d634127c5276ad2fc440c39d530f059b1cf311"
+    "sha256": "dee89fdce710c139084c8d053b694279a334f65150889cf1b4122deac250d23b"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/preferences.rs",
-    "sha256": "f3a91cb13d287d238b7bfb01df5a79b6eb19f63e2f09e3758d6d1c8d904aa795"
+    "sha256": "6e82ecd289ef65e243fc5e71e0216cebb93d1cbab5997293c9dd1f37a0be4a60"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/profile_directory.rs",
-    "sha256": "5bd946b71e66e14b1de3e830aa673cb5d315f2a588ccc8ce71964b50beb51623"
+    "sha256": "82a6cbfc26083e247ef090e0eacf916e1dbd3d6e0c7e5e3c23130c447018373e"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/save_dialog.rs",
-    "sha256": "60d8b4baa19a7236d275937a0bd0f211fc47248aae2b377ab0c6db731fe3c605"
+    "sha256": "f54e82bb2bd7924f464ddad731f77eece70c2d60d6282d77b375f8b0397f6379"
+  },
+  {
+    "path": "weal-core/apps/desktop/src-tauri/src/service_stdio.rs",
+    "sha256": "6b246644cf9abec4720a07f9f1f4d9ca22a3c5de4643df6953037ebc877a0ad7"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/special_records.rs",
@@ -2505,23 +2533,23 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/startup.rs",
-    "sha256": "7c47d30d2989801c852ce8321221c33a3f4c8cf162a49b020a34ff0fa5e22978"
+    "sha256": "72cfb8013c1b7a030af49d8ae95f10647ca29135620a9a7788ddcfe019a0ec64"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/storage.rs",
-    "sha256": "dff20fa039dd5ab0b87895739f82606aff573fb04fb13aedcb83de6251cfbe19"
+    "sha256": "4a4d6d5d6be3c2ab50a6260fc988df5f8e5d6fed66913e75de4d1f4af6180002"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/storage_location.rs",
-    "sha256": "c6aee43b35536bb9016c097ae4db0a163f64346eb24f42b432de6d3ad40a226b"
+    "sha256": "1aa46eb5ceca1f4675260ba0e45bb4eff9f4377783bfde06a41ef630918e87de"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/updates.rs",
-    "sha256": "c55e63ac4973dcff64de69fea6d01346ae78ccfbdb05e11e86118908b5def1b9"
+    "sha256": "f7e9411ce9becc8b1839fc50970bdcf6c10f159cca786443227bdedb733cd5e0"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/weal_bridge.rs",
-    "sha256": "9803f55b6bac37b7635fece5ac5133477ba2832ab15fbeb8cf1b5cd12c3f5216"
+    "sha256": "a0bebe488dc3edecee67f6c47a715b3c3e9b8c284903e9104a6a596538267980"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/src/window_layout.rs",
@@ -2533,7 +2561,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/tauri.conf.json",
-    "sha256": "f0c40a0877f4f52f473481387ec7a756c98c9ab3151664df6b0cec2769cebb9f"
+    "sha256": "53e5fa91dd3456df773dfc24c6f3dad12f6c2722c939871e27c81e1d087fc5b6"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/tauri.liveverify.conf.json",
@@ -2545,7 +2573,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/tauri.weal.conf.json",
-    "sha256": "44d17d060585b0ca6cd73c0746f0bdd679b87270b1ccdcdfb7f92aaa64c016fb"
+    "sha256": "0e64832983aca0b985982fae8ed387f58587554e1c6f23b8ea7dcb2c0ab07d92"
   },
   {
     "path": "weal-core/apps/desktop/src-tauri/updater.pub",
@@ -2553,7 +2581,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src/App.tsx",
-    "sha256": "2c3bde9d21782a614920546880ef3758218fe273f277c4ef576b65277c0b914d"
+    "sha256": "d3f254e4471a1362456b0d083b00649f8451ad0e73b6e395f1c85201c7a52fe0"
   },
   {
     "path": "weal-core/apps/desktop/src/archive.css",
@@ -2661,7 +2689,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src/contracts.test.ts",
-    "sha256": "8df9f236d0c774305b6d206a49edafedc9a506a937df78fcafa7b505187f32dc"
+    "sha256": "6b872d47a4e9741399a4e9d2d843b1289801a2aa3f77f15a1411cf48c8547e09"
   },
   {
     "path": "weal-core/apps/desktop/src/hooks/useBrowse.ts",
@@ -2669,11 +2697,11 @@
   },
   {
     "path": "weal-core/apps/desktop/src/hooks/useConnectionResume.test.ts",
-    "sha256": "95c8d9b20c514ff9e57693788a75009c295149a7ec786f3ed5615db7005f396e"
+    "sha256": "760aafd46e33411d36ceaf0abeb0a94569dfd3b52e19d04a785752a3b2632c9c"
   },
   {
     "path": "weal-core/apps/desktop/src/hooks/useConnectionResume.ts",
-    "sha256": "2f3535ffc1143cc68f63abbeee3d2b78d7f8ef89df1c0ad71326111f598adc66"
+    "sha256": "cbd4c88d78f48f022a83b295247c1aba95ef6377fbbd115f64a21c7dd536ad0b"
   },
   {
     "path": "weal-core/apps/desktop/src/hooks/useFeedbackMotion.ts",
@@ -2688,12 +2716,16 @@
     "sha256": "33f1773ca6e87ed55059280a23ef0962de612551b08718d74ba0f1f0dd9930dd"
   },
   {
+    "path": "weal-core/apps/desktop/src/hooks/useWorkbench.test.ts",
+    "sha256": "4a45394ac713dcce08779ddab32034c98c7ec43def8f8f8d5d27724a426052d7"
+  },
+  {
     "path": "weal-core/apps/desktop/src/hooks/useWorkbench.ts",
-    "sha256": "0dcc085e005140cee69ed739f18801333455277d89401c4208b33d08cdd4cba6"
+    "sha256": "7748c75d1fb93dd7e513ee6b0ea596cef78ca6e9bb918f667bfcc2672595f429"
   },
   {
     "path": "weal-core/apps/desktop/src/icons.test.tsx",
-    "sha256": "5e978872765267dd4f20b098f8870bdebfdc5b4ed96e63797dea20b4b7bd8f88"
+    "sha256": "7ef887802a2d38e2c24fe7be25d73bcdede8c6f4cbfd3e48691b999f45b7e90a"
   },
   {
     "path": "weal-core/apps/desktop/src/lib/bot-connection.test.ts",
@@ -2761,11 +2793,11 @@
   },
   {
     "path": "weal-core/apps/desktop/src/lib/first-run.test.ts",
-    "sha256": "110516ed509933efcf76d5ec423b08cbf55661a314bfb77a12daa8d1175f941b"
+    "sha256": "c0813fab32c3b89e529352d622978c0f2e8d156af13a7f95e04383ca88541967"
   },
   {
     "path": "weal-core/apps/desktop/src/lib/first-run.ts",
-    "sha256": "ca956605e748d2db458d321f3484d8c5f35b60fd6c469435ac8046124531d4f0"
+    "sha256": "9189b58176eca2df3f59b0c2bd0f282b5270e324c8b49c74686e49b6715fa25d"
   },
   {
     "path": "weal-core/apps/desktop/src/lib/history.test.ts",
@@ -2801,7 +2833,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src/lib/outbox.ts",
-    "sha256": "2d004ed54dbc5eb5537144e82bd69c2573d8299ffcda282ada3b4c2940c51322"
+    "sha256": "f7a7139fe90e61da95f7878dd2b33bf4e9193a359b7f73d621ce7eeaffe5dbc3"
   },
   {
     "path": "weal-core/apps/desktop/src/lib/poster.ts",
@@ -2853,7 +2885,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src/main.tsx",
-    "sha256": "447e8605faa57cdfecd876dcf65af4b809c49d9c674fe9ba670e8dd629ff0ff2"
+    "sha256": "2066b2b48cd244993cbed771ad0741209ef017aa301fc30e6809afa9536a894f"
   },
   {
     "path": "weal-core/apps/desktop/src/motion.css",
@@ -2869,7 +2901,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src/pages/ApiSettings.tsx",
-    "sha256": "ecec7832b9d159c6c2bc2fd5fe3c0f6d2b5d79a0b6447b36cbdc9a5676b3ce17"
+    "sha256": "e6ae703dbd3900420a29107367d10455b6438ab1126f0246deb3bcc128549125"
   },
   {
     "path": "weal-core/apps/desktop/src/pages/ArticleBody.tsx",
@@ -3013,7 +3045,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src/pages/FirstRun.tsx",
-    "sha256": "3b67871e441e8956b2cfad0eaee9e9319996cd59116c85b752d26dbf991a9271"
+    "sha256": "ee56ff6acc5a9e249f55e6ea8dfc2f14a1355d9ddf0622d4fee0ddd914a0ae33"
   },
   {
     "path": "weal-core/apps/desktop/src/pages/History.tsx",
@@ -3133,7 +3165,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src/pages/NativeConnection.tsx",
-    "sha256": "05129479b1dd86413b543671a4e6f122b59cd4f96731e908c1cecda6a3faaecb"
+    "sha256": "62b077afbf55d8354796ecf9a0273d604426599c082a2ebff9f94462fa8b4e8c"
   },
   {
     "path": "weal-core/apps/desktop/src/pages/Onboarding.tsx",
@@ -3141,7 +3173,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src/pages/Outbox.tsx",
-    "sha256": "9b3c41518a0ef87c8088a543163e444e153b1f64e2b179f4af28ec2e92244e33"
+    "sha256": "9672b5fb6d597c2915024e01bf2dbfc4421c2137a631957eb777ba5e3f99beef"
   },
   {
     "path": "weal-core/apps/desktop/src/pages/QuoteComposer.tsx",
@@ -3177,7 +3209,7 @@
   },
   {
     "path": "weal-core/apps/desktop/src/pages/Settings.tsx",
-    "sha256": "7acfd285dc88b9e00d33a9c45692d6fa477db3295cbb1b2c5c0feb7b50c4da4e"
+    "sha256": "f5d0403c4a900c18533247ea21ce6e5d0465c0f9219b2448e8c417a8e895c24b"
   },
   {
     "path": "weal-core/apps/desktop/src/pages/StorageLocation.tsx",
@@ -3202,6 +3234,10 @@
   {
     "path": "weal-core/apps/desktop/src/pages/VideoPreview.tsx",
     "sha256": "0e56e18e65058062636e7cfae21437a64e4b33e936b69eb91f3487ab2a154057"
+  },
+  {
+    "path": "weal-core/apps/desktop/src/pages/WeChatScreenCaptureCheck.tsx",
+    "sha256": "fe84038b51bf4eb3cd3f72cf24a4eda821833b1b0da1f0e8a183cf6e524bbe76"
   },
   {
     "path": "weal-core/apps/desktop/src/pages/chat.css",
@@ -3232,6 +3268,30 @@
     "sha256": "7d3d20acc4e58825b7f47f94b3f5b1174ff70ebf4aacd0aa085cf9f28feb1af9"
   },
   {
+    "path": "weal-core/apps/management/index.html",
+    "sha256": "9e9d588ed052b04cb6e3bce3743bdbfa90f594a8fc5d1509155b216d73bce8d5"
+  },
+  {
+    "path": "weal-core/apps/management/main.tsx",
+    "sha256": "790f60894a6ac31d33aea1ed07464df69f07b39d20833de0ee2c9c3df537ef6d"
+  },
+  {
+    "path": "weal-core/apps/management/transport.ts",
+    "sha256": "ef3470e8e605dedfe773617ae50ed835888fee24351a79db877e62272dabfae5"
+  },
+  {
+    "path": "weal-core/apps/management/tsconfig.json",
+    "sha256": "0c58b9befe578a4ab326b573c5f2cab664a8920cb8fa7b9626112deae8fa388c"
+  },
+  {
+    "path": "weal-core/apps/management/vite.config.ts",
+    "sha256": "a0fcc6c740432f7e288e8081cb6cd2cfd297c4a814121ecc611d3a16ea14234a"
+  },
+  {
+    "path": "weal-core/apps/management/weal.css",
+    "sha256": "c3887aea2b9477af3a91fac812571f584953c9d6ebe44482d1e21bca084d4b5e"
+  },
+  {
     "path": "weal-core/assets/README.md",
     "sha256": "7e5e75957cf300be7434b239ca0e6239a371c700b5c5169cd472d2210591a771"
   },
@@ -3253,11 +3313,11 @@
   },
   {
     "path": "weal-core/contracts/openapi.json",
-    "sha256": "bb91afef1a4e9b060383f6caa266ea9d2e3995bb62684bdc31c0316bf6c1ca06"
+    "sha256": "9d5e9995b33b0e6855fe1cf6ddddcb1089cb7c98b55115285ccd2d2e3c6277f7"
   },
   {
     "path": "weal-core/crates/application/Cargo.toml",
-    "sha256": "f37ada4bfefb2abcf43f3b9e61708d2b185d6ae8c009977105d62a9ac0f79f56"
+    "sha256": "18411db91a018e9cf7b78ef3be70ccb366cc9cf13c4ed2b41b35681e8dfc038f"
   },
   {
     "path": "weal-core/crates/application/src/account_removal.rs",
@@ -3265,19 +3325,19 @@
   },
   {
     "path": "weal-core/crates/application/src/article_bundle.rs",
-    "sha256": "97704ad760696d3c9efd579440da2d00c5cede0c04453541d60aa38622eb57b6"
+    "sha256": "d25cf21548cbc18a1e5cacb2636db64b0661cffb68827f91a62ee0e3ee9bc930"
   },
   {
     "path": "weal-core/crates/application/src/article_images.rs",
-    "sha256": "554926b48a99ac2c3ae191b136fe89dc0213d8be4e5ddd808f58a6b98cc6bb20"
+    "sha256": "dac20cfd3050b40ebc772bef4bce973e718a797826c50510f59c7190961d844e"
   },
   {
     "path": "weal-core/crates/application/src/article_jobs.rs",
-    "sha256": "1c4e824f3f3ac5928be448b6a614ef8dff64e1a3ceec138fceb42b90827e0b55"
+    "sha256": "6781a27db5d217ddc2404b550e451cb144f8df5f4ec7f26a4bd3990a827e05ff"
   },
   {
     "path": "weal-core/crates/application/src/articles.rs",
-    "sha256": "8c1049d7136b31c7bafa712cb741856968c4a772d0cf700f2ce2a2254afa9ce2"
+    "sha256": "a70a15d138c3b02738f9faad10343e701dfb411f1f789480c68b830a78b41e27"
   },
   {
     "path": "weal-core/crates/application/src/asr.rs",
@@ -3285,7 +3345,7 @@
   },
   {
     "path": "weal-core/crates/application/src/backfill.rs",
-    "sha256": "526a7662c0ff42162023ea0aca637e30ddf1c18a3bb79ff58bf7b34905a1b6da"
+    "sha256": "cdbfafab3bc3da14845ad589bbceaa0c3194d6fdea63a1f32226a2f875905a1e"
   },
   {
     "path": "weal-core/crates/application/src/capture_bundle.rs",
@@ -3293,7 +3353,7 @@
   },
   {
     "path": "weal-core/crates/application/src/capture_edits.rs",
-    "sha256": "197e4735c580cbcfe17b9fc103bda22c004341463ff241c035ea6d81ec446f9b"
+    "sha256": "cdc5c18c1f0a79ab02d498a0696c2e0fd27738ad01d0ea96b5504a1804ad0351"
   },
   {
     "path": "weal-core/crates/application/src/capture_interchange.rs",
@@ -3301,19 +3361,19 @@
   },
   {
     "path": "weal-core/crates/application/src/capture_media.rs",
-    "sha256": "444da1d0e7625a76aa5ec2509b37c99a077eca78c9c1c611d7aed00deb837276"
+    "sha256": "c68ad929f9b0856b232df8000741e0929049e702fbe20bcf23409f79fb82c7af"
   },
   {
     "path": "weal-core/crates/application/src/capture_names.rs",
-    "sha256": "cb7e644eb94be23cc5ff60bcda1bc309662fb2f6104022168cb22a18748646e7"
+    "sha256": "69ede7175980320b4abec433b96eeba886173e32cc3b8a24814b2c60078adfb0"
   },
   {
     "path": "weal-core/crates/application/src/capture_records.rs",
-    "sha256": "05b49f11acd36c944252afa83884cbf486ed4850d83947ebc6942bac1335d191"
+    "sha256": "01f58ad5f9586b7394309d89ec9b6d6db8f1f6b88567059e89bf690549b99025"
   },
   {
     "path": "weal-core/crates/application/src/capture_social.rs",
-    "sha256": "cddd28690932086e8fb057f73b206af4dea2071ba02028f9d44eda83585bddc5"
+    "sha256": "c827087b59e6cd7e611ad7181573bbe96404459d36a07ff62afa9ab6186f0374"
   },
   {
     "path": "weal-core/crates/application/src/capture_timeline.rs",
@@ -3321,7 +3381,7 @@
   },
   {
     "path": "weal-core/crates/application/src/capture_tools.rs",
-    "sha256": "c78e2134231fb1c88c8f6d0af7ca752c804fe0517883e12fd3039570fafda5be"
+    "sha256": "a041c518ae7f42384919a8f52f9615c1f97c9338e0d70cd74d944fc6788023d6"
   },
   {
     "path": "weal-core/crates/application/src/capture_transcripts.rs",
@@ -3329,7 +3389,7 @@
   },
   {
     "path": "weal-core/crates/application/src/connections.rs",
-    "sha256": "255c06ae5258679135f3e669c6917a2f5016ca9832269c948811edaccb4b8ab0"
+    "sha256": "a976844779b387b54d596c0ce2bd173839010cf90c4ae21f01283369522b624d"
   },
   {
     "path": "weal-core/crates/application/src/contact_avatars.rs",
@@ -3337,11 +3397,11 @@
   },
   {
     "path": "weal-core/crates/application/src/conversation_card.rs",
-    "sha256": "aa06292a6df2ada9edf6ff419c53705badbc7ef83d219b1a7b2ba50d78a3201e"
+    "sha256": "49f20cf01b26ac39ab209e0a3dad1dc2095dba626d4e9db3d51d1c73e2e61d4e"
   },
   {
     "path": "weal-core/crates/application/src/conversation_media.rs",
-    "sha256": "ab1aa12e66addbc5cab646228251ec1d9623a65ae6d5f6a10786df775c257216"
+    "sha256": "3e02da48d40a8f61ec07e9b3e7c48e72ed4a82e605c94913b6192691408cbab9"
   },
   {
     "path": "weal-core/crates/application/src/current.rs",
@@ -3357,15 +3417,15 @@
   },
   {
     "path": "weal-core/crates/application/src/emoticon_send.rs",
-    "sha256": "9770fa8298674891aea374ae3a68dffc38ec4dd2b5217f4b3a48e60fae9870ad"
+    "sha256": "0a8ffca0b524b06a74a4cb3c126ac5fa96843a20304e967cd37aa83635fb033b"
   },
   {
     "path": "weal-core/crates/application/src/exact_receipts.rs",
-    "sha256": "578b2110ff481650447c22d04509998582e1333415b2cdd65f60b29d4fe778c7"
+    "sha256": "480817c971814222136ec07482d46bba90a8b0fd4af9b68912c83047ccd80362"
   },
   {
     "path": "weal-core/crates/application/src/export_plans.rs",
-    "sha256": "11ade707b42031916cc50b2510e2a9c8819b8f15633c1b7af37019c6c0e2922c"
+    "sha256": "0afdfe56a82d1bd9e6a6ed92afe814e7920b9b8a15f8186ac3d07f1bad474b71"
   },
   {
     "path": "weal-core/crates/application/src/file_media.rs",
@@ -3373,7 +3433,7 @@
   },
   {
     "path": "weal-core/crates/application/src/file_send.rs",
-    "sha256": "1666a5e3d853a5ea6b3393c98f2b3905c11ad7a052fdc646af98e68178191b77"
+    "sha256": "7bc57dc7aa1ccd60e6975769eda20e119d7cb2314d48f029cea837fa440a637c"
   },
   {
     "path": "weal-core/crates/application/src/history.rs",
@@ -3381,7 +3441,7 @@
   },
   {
     "path": "weal-core/crates/application/src/history/browse.rs",
-    "sha256": "997d4bb4bc7afe7afa772c0494bf4836f730607c9e9ccbf9ca756915f899eb46"
+    "sha256": "9c24c4381639ac1f957d97c0b3f00d7e0d2ccc7f18aa5f5d31828dd3f6539083"
   },
   {
     "path": "weal-core/crates/application/src/history/projection.rs",
@@ -3397,7 +3457,7 @@
   },
   {
     "path": "weal-core/crates/application/src/image_cache_keys.rs",
-    "sha256": "d8c2df3df581ac55ab9456424ab64920de7b5fe1f01f3f7a6bc073c8d1500ed9"
+    "sha256": "62a59458e86e639319b7d7458f168a096b4b5dd599c60ec1be70e8c0676fc181"
   },
   {
     "path": "weal-core/crates/application/src/image_media.rs",
@@ -3405,7 +3465,7 @@
   },
   {
     "path": "weal-core/crates/application/src/image_send.rs",
-    "sha256": "2ea4111a74ed66f9ccfc815439eb56b8cdfa4830043ab0b044c74dc37cfba800"
+    "sha256": "4144e581f038af8a1b79b7d572b04ca11e87093851b718336635a2c654ea9e26"
   },
   {
     "path": "weal-core/crates/application/src/keyring.rs",
@@ -3413,7 +3473,7 @@
   },
   {
     "path": "weal-core/crates/application/src/lib.rs",
-    "sha256": "e60362bd6f1afe8819190fa9c67e457184daf806ddd629ee54b81a47696de137"
+    "sha256": "357e22a1f0fd0f6d7440ce28e2cdf3f77dae27fef16138c6126a5b2f866cef55"
   },
   {
     "path": "weal-core/crates/application/src/library.rs",
@@ -3421,7 +3481,7 @@
   },
   {
     "path": "weal-core/crates/application/src/library_backup.rs",
-    "sha256": "7ff384df250491a4dd6cffefb334ecf7b35f4b6202ba84191e3cf26461b5e0ef"
+    "sha256": "26fb5ba789e9b02da6e00eceae53bb9950c557664528b5abb2181527ac2a6fcc"
   },
   {
     "path": "weal-core/crates/application/src/live_calendar.rs",
@@ -3429,7 +3489,7 @@
   },
   {
     "path": "weal-core/crates/application/src/live_contacts.rs",
-    "sha256": "37e1108e914b7c46f200aca5087d1cfa34d2cf53b32c0076132c7906de8db681"
+    "sha256": "0f4d0cabb893c1364b8fd29a3808e340ff1e4e5b78391340dc49760a6dce5fa9"
   },
   {
     "path": "weal-core/crates/application/src/live_conversation.rs",
@@ -3449,7 +3509,7 @@
   },
   {
     "path": "weal-core/crates/application/src/live_favorites.rs",
-    "sha256": "34159bea194958717c569b303a69bb83e722b5aac269cd62f26c96298b7261f3"
+    "sha256": "f35aa7d38353dfd4935a7ddf06190933c456d851d5470b48a85fdfba574c41bd"
   },
   {
     "path": "weal-core/crates/application/src/live_groups.rs",
@@ -3493,7 +3553,7 @@
   },
   {
     "path": "weal-core/crates/application/src/live_view.rs",
-    "sha256": "7f976ea04a60b6de6e3bd0241d13e5620ae4944f3754e6442f78815c012768c8"
+    "sha256": "1ceb301b5f6ba2230789762bbf112fa93065bc9b2b06f734a41ef6aca72c5a78"
   },
   {
     "path": "weal-core/crates/application/src/live_voice.rs",
@@ -3521,7 +3581,7 @@
   },
   {
     "path": "weal-core/crates/application/src/moment_preservation.rs",
-    "sha256": "7f813a5ffcd4f8eb25d23569d3a8a1f6064ef06a12c56efb399167c61f537d7a"
+    "sha256": "7744fe767c819d6d61ab69c014156ddaf5cf77a8d618c54ef14055717206f3de"
   },
   {
     "path": "weal-core/crates/application/src/moment_send.rs",
@@ -3533,23 +3593,27 @@
   },
   {
     "path": "weal-core/crates/application/src/outbox.rs",
-    "sha256": "040026454484866a49c5ec99fe2724bfb06163079afbafa3e3e0f7f15aeda55b"
+    "sha256": "1bc747eb0fd4215a807352af8a35b1342ce5cb71d479c9965c48900f28cd0c22"
   },
   {
     "path": "weal-core/crates/application/src/ports.rs",
-    "sha256": "d6e251672281c2fe36e2f1ec2a1903be999b48b0284b8bf91c18a010abcd9de1"
+    "sha256": "c7103a1c5590c4e4d7c39af4d4171232c9e521be911061870ff10cb13632992e"
   },
   {
     "path": "weal-core/crates/application/src/quote_send.rs",
-    "sha256": "8d0593e0911a98c187d9020bb44c11e08a001d87b99a63ef60de1b311777405d"
+    "sha256": "76be759cb54cd2f4f7fab2284d64c102a855b0d32ca29ced39fe30259a7b9c4c"
   },
   {
     "path": "weal-core/crates/application/src/receipt_sweep.rs",
-    "sha256": "74df94651c91977f1021eaddd528d43310e63e0ece1292db4fd281d8ac4d9b8b"
+    "sha256": "176a1f016144b15f5f020712da115fc688b050a10fad4560e8bae24ebcc75078"
   },
   {
     "path": "weal-core/crates/application/src/receive.rs",
-    "sha256": "89d5610f7030a8974dabc5877fcfca065d64d0bd8f181638436a5427731c90e2"
+    "sha256": "1915203f2dfe709c2ec65f81380c38d04811d75cc56f5a796c1a0748d5270b12"
+  },
+  {
+    "path": "weal-core/crates/application/src/receive_author.rs",
+    "sha256": "447c65a706fe4c5badab9bc9bd8f449f895d32d3ebe47d6b0bf066188413b133"
   },
   {
     "path": "weal-core/crates/application/src/received_emoticon.rs",
@@ -3557,11 +3621,11 @@
   },
   {
     "path": "weal-core/crates/application/src/received_media.rs",
-    "sha256": "38947606d14a233d2d3a0949556a446ccbb674b589c55acc7f311e09717e8a8e"
+    "sha256": "47769dd22ef5450792ba783a73b2994197b094d806be8a13542de3f9448d0167"
   },
   {
     "path": "weal-core/crates/application/src/received_video.rs",
-    "sha256": "018f15ac2206865d9c1e46fc3b61b8c4bb4b6785c9c07b0560814059f84a5f2b"
+    "sha256": "662583e4b93d4db6b2686bb148d3b113124d2f5dfb9de620cee480969c35b0a1"
   },
   {
     "path": "weal-core/crates/application/src/recipients.rs",
@@ -3581,7 +3645,7 @@
   },
   {
     "path": "weal-core/crates/application/src/source_capture.rs",
-    "sha256": "056b087fff5a94b0a586982849364853370943f023b78fb29977c1d4aa098dd0"
+    "sha256": "1fa96b52fcc499a7e9f621666fd57884eae208c459f410bdfb32f1140c18810e"
   },
   {
     "path": "weal-core/crates/application/src/source_gate.rs",
@@ -3593,7 +3657,7 @@
   },
   {
     "path": "weal-core/crates/application/src/video_send.rs",
-    "sha256": "fe789d690e341a4fca7951868b2442b3bdbd880e2150f302acdc12a5cc9137b0"
+    "sha256": "468e792f7c6bff19272cee978c09d397231c646721daf3dee6e604c348abcd86"
   },
   {
     "path": "weal-core/crates/application/src/wechat_settings.rs",
@@ -3641,11 +3705,11 @@
   },
   {
     "path": "weal-core/crates/domain/src/article_history.rs",
-    "sha256": "0a03892d5287c94b07ef633b221c94bfedf32ea841e1876c23cd0a740bebfb4b"
+    "sha256": "c88438ca5c0b9b5fd441d77586f7b8e051279ca38294bfcfac08c83cc3c6654c"
   },
   {
     "path": "weal-core/crates/domain/src/articles.rs",
-    "sha256": "759f0619006b6f7c1e63a698da02e7c96359e5ad82232ddba8342cb05cd5f4af"
+    "sha256": "f430b2b17e8251f7aa0443bc7dc28d3d67a74b291d251da64e3f026bd66a996e"
   },
   {
     "path": "weal-core/crates/domain/src/asr.rs",
@@ -3661,7 +3725,7 @@
   },
   {
     "path": "weal-core/crates/domain/src/connection.rs",
-    "sha256": "57f19b230b3043a70462e4973628c53d1ad7eaa0ade4db88e3e504a044b1f7b9"
+    "sha256": "d27f4f8c7a0bdec0f09029b27bf1071b4087ffd859d0865eb1c60e892aa053e0"
   },
   {
     "path": "weal-core/crates/domain/src/current.rs",
@@ -3669,11 +3733,11 @@
   },
   {
     "path": "weal-core/crates/domain/src/emoticon.rs",
-    "sha256": "e150ab5944182a816623e6c76c7dc3babeea13833ec0d06ab225b85b002d7862"
+    "sha256": "2bbae266051ce287b246470f72d91d8e23cbbf659d24a9ae7ec7bc11c98297df"
   },
   {
     "path": "weal-core/crates/domain/src/favorites.rs",
-    "sha256": "b5822c8c8d9147c8c809b16259e431cfb10350008c59e56a94691b3144121f71"
+    "sha256": "cf306f5431f770eae488a3f9a4d541f802256549a2eb514db72c0f4bddc59224"
   },
   {
     "path": "weal-core/crates/domain/src/favorites/content.rs",
@@ -3685,7 +3749,7 @@
   },
   {
     "path": "weal-core/crates/domain/src/group.rs",
-    "sha256": "46aa0f9d0e2e27e918f5e3a57b72ddeb0df13f45fde509dc185669d7cc368116"
+    "sha256": "9eef3dafd2ae6bc0f71124d4c9e18bc89e7db5575b6fced466c7e10ebd9a838b"
   },
   {
     "path": "weal-core/crates/domain/src/history.rs",
@@ -3741,15 +3805,19 @@
   },
   {
     "path": "weal-core/crates/domain/src/message_card.rs",
-    "sha256": "e70fa2cf03d2d98f6e8d3b0d6c4f3ed6c9ac3fade54cbe1c224df1b8dc0b5498"
+    "sha256": "ecfac2797b239de2046728b46aeab22e54634da20dfdc52f1eb1eb00d1e16535"
   },
   {
     "path": "weal-core/crates/domain/src/message_card/forward_file.rs",
-    "sha256": "d48d37a3d9e4c8cb0816ef1400381b1d802c3188e5bc6969e1339f7855a4de00"
+    "sha256": "702b15f1cda1fafa0641741d346fc3e386b5d3fdb909a09fe3ce71a51390e6dc"
   },
   {
     "path": "weal-core/crates/domain/src/message_card/forward_media.rs",
-    "sha256": "17422dd7c0e2aedecb7deeb4e803294142927129b38c3accb24b868f1e2a1e22"
+    "sha256": "7977104fbda65fb341f9b63cb7ae54fcc64c5c4d7a243dcf700f19fe58af99cc"
+  },
+  {
+    "path": "weal-core/crates/domain/src/message_card/inbound_quote.rs",
+    "sha256": "5e870908b26ce05e6a1d0c0c19fe0d19b248f77b74dbac071c1eb37577a64899"
   },
   {
     "path": "weal-core/crates/domain/src/message_card/record_detail.rs",
@@ -3757,11 +3825,11 @@
   },
   {
     "path": "weal-core/crates/domain/src/message_card/record_tree.rs",
-    "sha256": "e2bef0f655d49011c88e88fd3ba6b62124c02a3e30f58a3f6cb207e4603632e0"
+    "sha256": "2f88faf4a4d4dd4c3af7c901524ee234891bd985ae2abb78141127a0745f52f1"
   },
   {
     "path": "weal-core/crates/domain/src/message_card/records.rs",
-    "sha256": "382893702fa108d2e01ba60830590073fbb5b89288e6559585bcca7f82b0f5fa"
+    "sha256": "13b627c545f022cd59553ee0225b12d4d939b88377d137e9de2951130572d2ae"
   },
   {
     "path": "weal-core/crates/domain/src/moments.rs",
@@ -3777,7 +3845,7 @@
   },
   {
     "path": "weal-core/crates/domain/src/moments/media.rs",
-    "sha256": "6c7221c92ccee8ad7fc2b76d35839bc9b5563cf982b65979cc9c617e46f5bf69"
+    "sha256": "0958b94b3f054cb863b15c903ecf27c15fa2ae77a7c38026629b123d2fb135f2"
   },
   {
     "path": "weal-core/crates/domain/src/onboarding.rs",
@@ -3789,7 +3857,7 @@
   },
   {
     "path": "weal-core/crates/domain/src/outbox.rs",
-    "sha256": "c16106aabfbdada7c9661fa357e94ee3409e14192af15fe6b3e142447c41520b"
+    "sha256": "4e0f4ba9cbabef80fda5684db27d849d89dcb8973e42276269ba228303135620"
   },
   {
     "path": "weal-core/crates/domain/src/projection.rs",
@@ -3797,7 +3865,7 @@
   },
   {
     "path": "weal-core/crates/domain/src/receive.rs",
-    "sha256": "20185b48c77cac1c8b24ada5f3972608e365be8673a181197f51da8eb4ceff66"
+    "sha256": "21f3e172a382cfe2d613520e1162e15c3246473285910731951735560bfa92c4"
   },
   {
     "path": "weal-core/crates/domain/src/received_emoticon.rs",
@@ -3805,7 +3873,7 @@
   },
   {
     "path": "weal-core/crates/domain/src/received_media.rs",
-    "sha256": "0ccc29ed0d9eece293dd32864ac57974f7f43c44d0371fa272ff489cbbb7ae40"
+    "sha256": "edeb9d1edb3ef12a01c3307f3ba0b76c9ba7f302e82f2f25d9b88a00b1f3ae12"
   },
   {
     "path": "weal-core/crates/domain/src/recovery.rs",
@@ -3813,7 +3881,7 @@
   },
   {
     "path": "weal-core/crates/domain/src/special_records.rs",
-    "sha256": "f10fef463c3dd6fcb1cb660e763919af84272794e402f1683e0860b825278798"
+    "sha256": "2a90a564540c6f4798e413d19892462167369a81349cc99d4ab792075c5699fe"
   },
   {
     "path": "weal-core/crates/domain/src/video.rs",
@@ -3897,7 +3965,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/native_private_video_moment_once.rs",
-    "sha256": "3c8146d2d91c8686f04cd937927968c6de6e81cd5f663950add4ab64b1ede1c5"
+    "sha256": "8fc6d3bb654c3bea11af2e428f3945f1e0a97b69a1a6814167f03346283e1a80"
   },
   {
     "path": "weal-core/crates/http-api/examples/native_quote_once.rs",
@@ -4001,7 +4069,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_image_cache_keys.rs",
-    "sha256": "b411fa90c751429545e66a10efc0aa70877aff1fde54ab45b02f1f25b9a8ab86"
+    "sha256": "4bdd10172d72a16beea9b0d31b8de8f0faf9efd1f9c5ffa134abb5c719c9c6a5"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_application.rs",
@@ -4041,15 +4109,15 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_forward_files.rs",
-    "sha256": "07675a747643faeef1bd9eb604091f0bcd40cf80d90b2d9bc895dd847a630972"
+    "sha256": "a2175f56f05c9e43f2ac548406bdcf3b60a9a2d88c7d414ec1995d76b7282f8a"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_forward_images.rs",
-    "sha256": "30b140d20220f7b49bf38603227af84c02a2362092316aaa16d60cf764b5dbb8"
+    "sha256": "3d69ff1465d9b7426de545d21e60872eb8fb66d811cfcd0006f1b306c8bc08ff"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_groups.rs",
-    "sha256": "b17e3f0becb63d3686157e6b413464b3a4271043e23f9b5eb2cf739fe7e72422"
+    "sha256": "1654e0656fabfef9d0574705a30185f2c735feb51f298a60f0a443d6f91adae4"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_image_moment.rs",
@@ -4069,7 +4137,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_message_cards.rs",
-    "sha256": "ad199dda651347db422898af6a2071da02cf5d6a5bacc38d00ebe8920dca5945"
+    "sha256": "913a5705385af16a545b551d1232e6434148b158279563768ec9659a68c98423"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_moment_action.rs",
@@ -4089,7 +4157,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_moment_video.rs",
-    "sha256": "2e1f05634b6a885f58637b25d63fa8e23136e7a6159dd7a5e1e3c8137482dcb8"
+    "sha256": "838cb3dc94fb87b373daa98d83dde03de8462b1623f2e099eafa9275c0755aaa"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_moments.rs",
@@ -4129,7 +4197,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_selected_forward.rs",
-    "sha256": "295d5d69c8f31baa71339e576be99484d2618d8deb2c605dadaed9902f5ca3a2"
+    "sha256": "d5175186baf021385a441a17e9436b90b97baff9f57eb0deca4284f56dae7ba2"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_selected_voice.rs",
@@ -4145,7 +4213,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_social_tools.rs",
-    "sha256": "f29b3d01a79021d40880fed972fa76296492e52a25e214dd96f8b786572d51ed"
+    "sha256": "6aab3a2e5e9631b58514668e18400bc90d0304f38dc7177b68374f6caf23fcc8"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_special_records.rs",
@@ -4153,7 +4221,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_video_moment.rs",
-    "sha256": "417a5e0835c083fefd2b358e6623894520fd641c4c57b8c67639c2aa83e81ba5"
+    "sha256": "e55aa9ab239cf664bec75902a3779a715e96620de3d091ad04cfd590283c9262"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_live_voice.rs",
@@ -4173,7 +4241,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_native_articles.rs",
-    "sha256": "407390cf14d1b3b1a6bc2b5bc27ad175a559970e7b60fe665326c15aeeab9cd3"
+    "sha256": "cecb9de020ec15e3dff335acd3caf44450d44c31550062412491ce6f0422ec4a"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_native_exact_receipt_once.rs",
@@ -4181,7 +4249,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_native_media_batch_once.rs",
-    "sha256": "cdd55de10bebec014cd29bfca897a12d39e2aa13392cbad994087ea63c782d7d"
+    "sha256": "6887f626ef25dd128c24bfed73e84738e162691feadd37be884b5ac94cc66a5f"
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_native_media_exact_once.rs",
@@ -4193,7 +4261,7 @@
   },
   {
     "path": "weal-core/crates/http-api/examples/verify_saved_social_tools.rs",
-    "sha256": "27a29513e0cda975e1b955da980fcc1922c23928956a713c99d30d9639facffa"
+    "sha256": "c1eccad858d619a5cfa320377fb05bd4457dc3e022cccd88d7540306404bc8d5"
   },
   {
     "path": "weal-core/crates/http-api/examples/video_inspect_saved.rs",
@@ -4205,15 +4273,15 @@
   },
   {
     "path": "weal-core/crates/http-api/src/backfill.rs",
-    "sha256": "650a9bfb12b18b6b10c3748d2aaa7a771d6d866e763a502ba466992dc3e74b1a"
+    "sha256": "1e530348e21917252332924cbafd00a14e67a60e6a316ab2dca1f16827ad6029"
   },
   {
     "path": "weal-core/crates/http-api/src/bin/werc-mcp-stdio.rs",
-    "sha256": "7623eae3b0bb1f3c6eea73b60e7ee2aac951e1175592513e3ac806f850d5c83a"
+    "sha256": "119b456d8a283e495bd3317ff1b1f50b8fed9439a49bbcf62f6f38b467fc0cd3"
   },
   {
     "path": "weal-core/crates/http-api/src/bot.rs",
-    "sha256": "80e4a76076d7110185c7a0bad26a31fb70032a954ef77f74e3835a3272a7b809"
+    "sha256": "318bc598b14e036e080d299328b6f79fc710ad560a99a9bc336d36d787be5544"
   },
   {
     "path": "weal-core/crates/http-api/src/bot_send.rs",
@@ -4225,7 +4293,7 @@
   },
   {
     "path": "weal-core/crates/http-api/src/contacts.rs",
-    "sha256": "4753dda76b60ec1685098f29cb1cd7f1ce3cd5131b0a38f933685c458e4b4429"
+    "sha256": "f02a6f888c4b6641993178f1bed37acf1a560a57edf6b618ad1fa9ca7a0092e4"
   },
   {
     "path": "weal-core/crates/http-api/src/conversation.rs",
@@ -4249,7 +4317,7 @@
   },
   {
     "path": "weal-core/crates/http-api/src/files.rs",
-    "sha256": "9b7f32cb6526ce61bba09c7122cba49bf2adb7beffa8c3bf4f32ddef3997487a"
+    "sha256": "515953da1fa9b539ff82a343eaa25ad2d9db0b78b2a81152df797cd8276b537c"
   },
   {
     "path": "weal-core/crates/http-api/src/groups.rs",
@@ -4257,15 +4325,15 @@
   },
   {
     "path": "weal-core/crates/http-api/src/images.rs",
-    "sha256": "7b3b18ceb3de1b24ac4f3d03517deab0e8775e66e5d1ae1f47b4fd4ca20cc5e5"
+    "sha256": "8bd8c7dc63005c5ea4ce8552121953fef193ff3c98b6e586e68a5d89ee27c822"
   },
   {
     "path": "weal-core/crates/http-api/src/lib.rs",
-    "sha256": "d0cc58e0d96025f4a1dd00dc703285a1b45263ea0bcc16fff11ebff6b5f7441d"
+    "sha256": "484583a15c1a2ce33cb6aabd2d2ae8337ba8b3ef6e4684401c2020ceca4c2e8e"
   },
   {
     "path": "weal-core/crates/http-api/src/library.rs",
-    "sha256": "230a71c68e8f4db2655e8a9957880e53f43399b8cd6c6835ff6e612237ee637d"
+    "sha256": "8370dc1fb913bc1522ebe5ec4206eca1e0628c3440013c545e515fcdd0049fd5"
   },
   {
     "path": "weal-core/crates/http-api/src/live_calendar.rs",
@@ -4281,7 +4349,11 @@
   },
   {
     "path": "weal-core/crates/http-api/src/mcp.rs",
-    "sha256": "f6000561fdb3b5412f406c69aad96169c1cf299c7093d1b198cb8f52812360fe"
+    "sha256": "8eb714246dd2c62ee72b3c857e04d5a9df1f1841532b7a31568d2f4949ebde4c"
+  },
+  {
+    "path": "weal-core/crates/http-api/src/mcp_transport.rs",
+    "sha256": "53a6892847dbe9dd571cf1ed9f9f513a69291004a8bd7b15e8812f1915f17695"
   },
   {
     "path": "weal-core/crates/http-api/src/message_preservation.rs",
@@ -4297,7 +4369,7 @@
   },
   {
     "path": "weal-core/crates/http-api/src/receive.rs",
-    "sha256": "2da300ce90d7a790c52c7b5be87e7b775fdb1b5e112cf30549ce1fe79d29e1c1"
+    "sha256": "9b285c2cb8dcfb5f6817033e70ca45d7a1ce113e4443badbe86327b6cf0682c2"
   },
   {
     "path": "weal-core/crates/http-api/src/send_text.rs",
@@ -4333,11 +4405,11 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/connections.rs",
-    "sha256": "3ff7b33d08a4f062ddd183c7e6486cb5a285aaa25fecfe6e11a8a8bac9d67769"
+    "sha256": "238a72dab1904e7e55b809467f40dc6852dd83f1c062722fc2d471430ba03fc6"
   },
   {
     "path": "weal-core/crates/http-api/tests/contract.rs",
-    "sha256": "3a26c5923535beef59c128b4d7f80d39db9312f7d4f671d58427555520c36e42"
+    "sha256": "6bfc092813862347b7b619cf88b710892e94b875ec421f73f62708a228832e7f"
   },
   {
     "path": "weal-core/crates/http-api/tests/files.rs",
@@ -4349,7 +4421,7 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/history_stream.rs",
-    "sha256": "7ee5b72a2fb9777581b05d29cf54f6445fd8010e730b0fa4ec8e588a7f9f5868"
+    "sha256": "dcca5df750ab93488476e4bd17ebff76d40127ebbc7d531e9af63713897eac23"
   },
   {
     "path": "weal-core/crates/http-api/tests/images.rs",
@@ -4357,15 +4429,15 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read.rs",
-    "sha256": "117deb3ed967e290c763e894b86a1ed8f22f579b2341a21f8ed648c0ee0559d0"
+    "sha256": "40336060dd5bad7130146bdd8d51d9e630fa25e920cd2119305058d091dc52a3"
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/articles.rs",
-    "sha256": "76f46f44b9e720bae9b3483fa1859ee10ee46a15750b84415a5687ac11973de5"
+    "sha256": "fe56655cad987562f63c7ebb7a800a306ce25ff1df3588c982b88f9614c33d9b"
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/backfill.rs",
-    "sha256": "aec85c5412fe001f5d7f22182e86f6b677d1493e7185dd633cc3a2c6c7278d5f"
+    "sha256": "ccaa95e31499581a3b160065f38fb7255154b6f02f0b6ef84013d7eec55584b1"
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/calendar.rs",
@@ -4373,11 +4445,11 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/capture.rs",
-    "sha256": "a776e2cc1806f52a4c64c8cdaec00293cef83a34a31ba88c14e4577aa567f95f"
+    "sha256": "c862601987a18a441a6a89b789f64426b97e9d93b28103b41b666513208ec86c"
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/client_quote.rs",
-    "sha256": "b5cea8758a6500b88770ad46136a061e0a02708329fe926d665e66930fb8e0f1"
+    "sha256": "e2f7e7474e7419aa31d238d9d1d25c5f8c15901946bb85f75a96b2d5ea584aef"
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/concurrency.rs",
@@ -4385,11 +4457,11 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/directory_export.rs",
-    "sha256": "6dd8a17f1c987ab6703b3767c28ac8440519cd74ea452393a02482eaecb55a84"
+    "sha256": "67f886c90c9a3b2f2f72488cbee91b3f796fdb7344988475c6fbd289b298a489"
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/exact_receipts.rs",
-    "sha256": "1d053ec4d0febd5dc4be6b96dfc4b98cd1dd1b6e61857d89797362a76c6bcdb5"
+    "sha256": "5f293477d6598f3248ea77d2064293162850b70236bd9f895eb27b613e799f0c"
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/favorites.rs",
@@ -4397,7 +4469,7 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/forward_paths.rs",
-    "sha256": "6cab931d30ebf94857a4c418fb58c993e7c253370096530c3e8ca2ca0798fd97"
+    "sha256": "8e02ab1bf3d3465c37256a0f01e4d49a50826c43718905c220088e534b7f166c"
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/live_export.rs",
@@ -4405,7 +4477,7 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/moment_media.rs",
-    "sha256": "d8848473ba0d4d49a6a51cf6c806a11a9b33f5b2ef2ea203f43a8f466ff586d4"
+    "sha256": "19a1f2b86ee2504a94cf52bfd6a3d27f3e23bed5db7945266571d0d007da8468"
   },
   {
     "path": "weal-core/crates/http-api/tests/live_read/moment_preservation.rs",
@@ -4429,15 +4501,15 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/onboarding.rs",
-    "sha256": "c14bc3d66510dfaefc6a73e70179e7480b985076e6efdf3240b543754ac77af9"
+    "sha256": "185e772d4a9ce23e11b2aaaa2528a389bddb588e22e2e3bc740af79db2645273"
   },
   {
     "path": "weal-core/crates/http-api/tests/outbox.rs",
-    "sha256": "ef27d4803ae151a9826d2ccdddf41544e6bbb2923ccb6e1616d3ea43ed55c040"
+    "sha256": "b363a886af417d0c08e9f93fbb496c9bb9d7a45c420ab9c06e59567d78aa3440"
   },
   {
     "path": "weal-core/crates/http-api/tests/outbox/client_execution.rs",
-    "sha256": "18a1f1cd74af7c942d576bb5eecb8c7d6f673b21d7175d2fbab03a95dc0ce836"
+    "sha256": "137773e93e7bf5fc6f41d55b254f99b2a67ae339a6086405ba50882962e663c0"
   },
   {
     "path": "weal-core/crates/http-api/tests/outbox/image_moments.rs",
@@ -4453,7 +4525,7 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/receive.rs",
-    "sha256": "ebef4d8171daa5591c72c3494a08b75a0a3b1208e0e73a9c868e16e2074e0ca6"
+    "sha256": "113fe9019bfa53e2ec43545a8ff5d08b538b2daa8d911b3cf11939e67687fd0b"
   },
   {
     "path": "weal-core/crates/http-api/tests/send_emoticon_media.rs",
@@ -4465,7 +4537,15 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/support/owned_directory.rs",
-    "sha256": "3e4f3f00e95a2bfbf7b40ffa09ae3cc32ba92b7e372214586cda27e81c701432"
+    "sha256": "0428e583d56d9afdd08d87e16265fc9fd6e23b56558ffd39f58cf0ed284d279f"
+  },
+  {
+    "path": "weal-core/crates/http-api/tests/wechat_media_live.rs",
+    "sha256": "bfb0e14b6af0c13b0151a39cd17ed461a325472eb33bb9039810bb0818b12edc"
+  },
+  {
+    "path": "weal-core/crates/http-api/tests/wechat_messages_live.rs",
+    "sha256": "99eed05232dae34a42eb55f67d2589c037ba6da5f4aea526d58d6b173b3fa38c"
   },
   {
     "path": "weal-core/crates/http-api/tests/wechat_settings.rs",
@@ -4473,7 +4553,7 @@
   },
   {
     "path": "weal-core/crates/http-api/tests/wechat_settings_live.rs",
-    "sha256": "af04ed9519297a755ae62955e0c7c79e869f42397cb977c642d617fa01d75952"
+    "sha256": "88e6f5a3242c3d817b4b82699077cb595805fd92cefc4f861987b25ba4d91cfa"
   },
   {
     "path": "weal-core/crates/infrastructure/Cargo.toml",
@@ -4568,8 +4648,20 @@
     "sha256": "66d7364325d8bbc2c470bffb9c379a0c1915c2e4fe76c73fd34b9baaf9bff341"
   },
   {
+    "path": "weal-core/crates/infrastructure/migrations/0023.sql",
+    "sha256": "a360f4ed82e0f77fa4ae7bbd347bed641dbc6db97c8b9f04aaf5b7c3ece542c1"
+  },
+  {
+    "path": "weal-core/crates/infrastructure/migrations/0024.sql",
+    "sha256": "7ce74312923b05e129698ff32489c0d6ea6c40fd16751a488ccb7873ca7615ce"
+  },
+  {
+    "path": "weal-core/crates/infrastructure/migrations/0025.sql",
+    "sha256": "856f3e4f1f3565561985f83a308de172b4fd831cb24de334610c9f067e761ac9"
+  },
+  {
     "path": "weal-core/crates/infrastructure/src/connection_store.rs",
-    "sha256": "8ce31875e2e8561d0850f1399871ba84fe9e71650122b9b05a966ef4b7b36045"
+    "sha256": "def61489bd5d77344dd9c9f3318494f4fae8812fb95e5a44a02bc0b9d38e31fc"
   },
   {
     "path": "weal-core/crates/infrastructure/src/current_store.rs",
@@ -4577,7 +4669,7 @@
   },
   {
     "path": "weal-core/crates/infrastructure/src/current_tests.rs",
-    "sha256": "504940e8ad0f5a1937ed53da3a7af51a19dc71182948bea8416c6f9fa0d7636e"
+    "sha256": "15a68f3547ad7483fed4b70149997a38f251304c13404ee384c27cdb6eca8694"
   },
   {
     "path": "weal-core/crates/infrastructure/src/file_store.rs",
@@ -4597,11 +4689,11 @@
   },
   {
     "path": "weal-core/crates/infrastructure/src/lib.rs",
-    "sha256": "da878527ab4021ac2067745aaf96b015bcb1e5716205d693d224a66a88608845"
+    "sha256": "63fe178538418d5c17b949c166431007ac03ef14bbf8f714ca276764f8b7a686"
   },
   {
     "path": "weal-core/crates/infrastructure/src/library_store.rs",
-    "sha256": "f3ba29d764657ce23f773ab9126496b86c5562a48735b174c6f804e2551f433c"
+    "sha256": "2e59898e62af8deea0aa962c57eb199e52ef8de6a2cfa6c51af0e75c9ab50981"
   },
   {
     "path": "weal-core/crates/infrastructure/src/media_store.rs",
@@ -4609,7 +4701,7 @@
   },
   {
     "path": "weal-core/crates/infrastructure/src/migration_backup.rs",
-    "sha256": "15b14986863459262536a88ebe4c5371a89e2fe09e5681f660f923f559b23b9d"
+    "sha256": "93983bd1574be31faca761117205edbc6d22cf6c25dad4ea24378b10356569c1"
   },
   {
     "path": "weal-core/crates/infrastructure/src/onboarding_store.rs",
@@ -4617,7 +4709,7 @@
   },
   {
     "path": "weal-core/crates/infrastructure/src/outbox_store.rs",
-    "sha256": "2943d845a71c41f6e6ad31ed4c3ae7bedb8d50ffca969a68c1694340b5b63be5"
+    "sha256": "619b69b2342c63d0a281b967c39c581c04ab18905fa24ef97dcc26d8038d8592"
   },
   {
     "path": "weal-core/crates/infrastructure/src/projection_store.rs",
@@ -4625,7 +4717,7 @@
   },
   {
     "path": "weal-core/crates/infrastructure/src/receive_store.rs",
-    "sha256": "81f8d85dd400488a98a4da179d47e063f0dea480faa6d28362c1f14676788aac"
+    "sha256": "76703d0da1a02b0561f1b4e0b3b1d47686027c67225d8dc9a2b444b9185c5404"
   },
   {
     "path": "weal-core/crates/infrastructure/src/recovery_store.rs",
@@ -4648,6 +4740,18 @@
     "sha256": "941afd9cabc1eb9dee6419c0aa6e81d6e6c93d2cf4de2d9d1c1540588184512d"
   },
   {
+    "path": "weal-core/crates/local-host/Cargo.toml",
+    "sha256": "45d8c120f976f5b95ec2ff2d94bf6eca3c23b79a433b50d9cbd7b1a96a9c5083"
+  },
+  {
+    "path": "weal-core/crates/local-host/src/lib.rs",
+    "sha256": "c91660fb5ac3e0fb1c77c0469566d8ee1384e0727a7eec2cf5b599f51f5ee016"
+  },
+  {
+    "path": "weal-core/crates/local-host/src/workers.rs",
+    "sha256": "c52f6819c6b5f93aa02ee95eb468a5baf7a2cc2584e93683a01bf47c2e4ef2c7"
+  },
+  {
     "path": "weal-core/crates/native-worker/Cargo.toml",
     "sha256": "dee201220ef0c3cba9ca3e2780480e9d4583193d64429d4e0372e1c69dafe0a6"
   },
@@ -4661,7 +4765,7 @@
   },
   {
     "path": "weal-core/crates/wechat-win/Cargo.toml",
-    "sha256": "db4ba4adf392799262a311f48d950bb60122ed1c7144f21b526c8b8b653c0570"
+    "sha256": "6d21489754cfb9d49af2fc9ee4f588be8898ff539cc091289276b332e3777dda"
   },
   {
     "path": "weal-core/crates/wechat-win/build.rs",
@@ -4670,6 +4774,10 @@
   {
     "path": "weal-core/crates/wechat-win/examples/key_fixture.rs",
     "sha256": "77b7f4790f135cb66fb8ed9ac51643312f0e570c5943070258da1de124b7856f"
+  },
+  {
+    "path": "weal-core/crates/wechat-win/examples/live_screen_capture_repair.rs",
+    "sha256": "b9c1468845eb5062b58db10b3734d6e8ebbf110503541b0ac128dbccbc3aafe6"
   },
   {
     "path": "weal-core/crates/wechat-win/examples/live_transport_fixture.rs",
@@ -4685,15 +4793,15 @@
   },
   {
     "path": "weal-core/crates/wechat-win/examples/verify_sherpa_asr.rs",
-    "sha256": "c3d0fe4dca3bb5e8b275499e7cdd6e2396fe37f8da6904479fe8c43a834e2312"
+    "sha256": "f1fc1a9fa14dd376767a8adcc67cf4e89a83ef9c77d94041c2c2af3b9cfdeeed"
   },
   {
     "path": "weal-core/crates/wechat-win/src/article_renderer.rs",
-    "sha256": "5601c8db08149689694be68fc1ab42f5769166913fac7ad2fae5976bfd40f4e4"
+    "sha256": "eb023ba0288726e3b22bfdf114bd2a5bd92b84c9bda062b83ee84948a39b0aeb"
   },
   {
     "path": "weal-core/crates/wechat-win/src/articles.rs",
-    "sha256": "ec68b6f4c27fd8edfa3e18b9a3cf8822c4d45b598de9bc9206e5be6e6beaa3cd"
+    "sha256": "360ccf30b7f33dc413b13acf0be16801091c3d60c36af5f819a63bded44dfc8b"
   },
   {
     "path": "weal-core/crates/wechat-win/src/asr.rs",
@@ -4701,15 +4809,15 @@
   },
   {
     "path": "weal-core/crates/wechat-win/src/cuda_devices.rs",
-    "sha256": "9a15c6683d5b5eedd268a9f691792b3ee39a245511a811b7b2d8c4b1051ae176"
+    "sha256": "f6fdaf6c256be553add44462c9812ffce62dddbb5ab9809c52ee4a1e7672cd65"
   },
   {
     "path": "weal-core/crates/wechat-win/src/data_sources.rs",
-    "sha256": "3da0b4e3d4746e1af75386d2d50f84840287221971fa3ab17cc479c95498a505"
+    "sha256": "43414f362082ffcb1657b6dcbc24131f42d3327c714885f2119b243372701684"
   },
   {
     "path": "weal-core/crates/wechat-win/src/discovery.rs",
-    "sha256": "7c905cb5414ca051a7138afe818890def8ad24da0a83dd395daff479e3547789"
+    "sha256": "4bedee27193ecfbb5eb25414a2c19292be309b2301e1dc9b965acd9a6f3ded0f"
   },
   {
     "path": "weal-core/crates/wechat-win/src/emoticon_cache.rs",
@@ -4721,11 +4829,11 @@
   },
   {
     "path": "weal-core/crates/wechat-win/src/image_cache.rs",
-    "sha256": "b92d315a021b607db5490aa59e3f247920da5ff5cac05d9bf42c6824ba914510"
+    "sha256": "6531989e7fbe725d4fae8d989bdcef9c574e4ef7cd2572ef4a4b2b967d488aad"
   },
   {
     "path": "weal-core/crates/wechat-win/src/key_acquisition.rs",
-    "sha256": "34fbd84b3be9dfba4973c592e5c1025006b77c54c8d796e555c7f865556dc8e6"
+    "sha256": "89081bb7813230dc6a63d8d8c842d5c052962a390bc37de9805bf5e16efc8f9a"
   },
   {
     "path": "weal-core/crates/wechat-win/src/key_acquisition/emoticon.rs",
@@ -4737,7 +4845,7 @@
   },
   {
     "path": "weal-core/crates/wechat-win/src/key_acquisition/windows.rs",
-    "sha256": "d9d1f2f28fc1a6fe315dfe835a2a3ddab69dcd47bc8e02614a569b4c98d194d6"
+    "sha256": "7b50a1cc6204b02abfe93893bae6bd521b07be32ece25267e38db793fb1c070f"
   },
   {
     "path": "weal-core/crates/wechat-win/src/keys.rs",
@@ -4745,11 +4853,11 @@
   },
   {
     "path": "weal-core/crates/wechat-win/src/lib.rs",
-    "sha256": "4be5ab656c67131e4ba99e3853ad1d29cf89824c6cb09f40606a5845ca4a0660"
+    "sha256": "26a68c30181d1ef62350fc89f2e03f082c7fd0aee02dca05c44890d40854c20d"
   },
   {
     "path": "weal-core/crates/wechat-win/src/live_reader.rs",
-    "sha256": "3660b936a580bf7a7434792d8526c513b1e4cbe890a57a873ad54586eee46cb3"
+    "sha256": "bff8660cad3746e5a7cec718e92a2cf40b247fd949f1d46642e7e2274ba03d1f"
   },
   {
     "path": "weal-core/crates/wechat-win/src/live_source.rs",
@@ -4777,7 +4885,7 @@
   },
   {
     "path": "weal-core/crates/wechat-win/src/managed_messages.rs",
-    "sha256": "f0a32fc76179d90c3af06ace471170c0851349f91358541e4f69700be2fd8f63"
+    "sha256": "bf95f06abcccf034684f50afbebd261034ce9b62dda135b54fe870677f416746"
   },
   {
     "path": "weal-core/crates/wechat-win/src/managed_moments.rs",
@@ -4797,7 +4905,7 @@
   },
   {
     "path": "weal-core/crates/wechat-win/src/native_articles.rs",
-    "sha256": "f72b46a7cd669aac27d6b46cc8c9e2f3541df45d0255795cdc4f5fd4669fdee1"
+    "sha256": "f788ecd75c6221d0c1d508fa4569a0c7162edd9956f9d9867611a735907ea582"
   },
   {
     "path": "weal-core/crates/wechat-win/src/native_long_text.rs",
@@ -4809,7 +4917,7 @@
   },
   {
     "path": "weal-core/crates/wechat-win/src/native_messages.rs",
-    "sha256": "024f885f845a4074f957b09240fdbdf469b07f3f3cb1781dcfdb03b63bd4d156"
+    "sha256": "d683d373d5ef8ad29ecd3c8f51973b01263a9baf2cc7cc36b06702d85468da45"
   },
   {
     "path": "weal-core/crates/wechat-win/src/native_moment_action.rs",
@@ -4817,15 +4925,15 @@
   },
   {
     "path": "weal-core/crates/wechat-win/src/native_moment_send.rs",
-    "sha256": "b810208022a6288eddf55a1fc8feec075b1579a39aa9d6873c40f4a650d658e8"
+    "sha256": "db8e8e1731c09429925cb936e041598841d49b39ab73de9844bf5241ca0faaa1"
   },
   {
     "path": "weal-core/crates/wechat-win/src/native_profiles.rs",
-    "sha256": "10fce1c887bb5339993b3f07683c9af2190acd49281df3e16a76028f86c0ee84"
+    "sha256": "063242ddb1fd2370c7965f73ba590c39f09fc3a2fe0e381e3ca2a1751e5ee1ea"
   },
   {
     "path": "weal-core/crates/wechat-win/src/native_quote.rs",
-    "sha256": "04df0d77ae953b370ce3ef2a4a80f2c067e521fbe939e2a08c2ecc7b1e544a4e"
+    "sha256": "e437d8cb9884a19b8f7bdbf26e745f0996ac3f32c89c6ed0f2e252ee7f6c0652"
   },
   {
     "path": "weal-core/crates/wechat-win/src/native_recipients.rs",
@@ -4840,12 +4948,16 @@
     "sha256": "0d2aa0ea32733d87cdb3e07c6e32735dbf1faf263ceea6809a7268a10ec4211c"
   },
   {
+    "path": "weal-core/crates/wechat-win/src/screen_capture.rs",
+    "sha256": "0b1b8a21eaac48266492c33201f8bd9587eff6ac9a2a8f9db4ea2293726ffc3f"
+  },
+  {
     "path": "weal-core/crates/wechat-win/src/setup.rs",
-    "sha256": "e1ddb33b34b46981d5e049b28d61ff30e2981c4cd60b2b138a0d3b7204b24c8c"
+    "sha256": "12ddc97bb7b9e4d29ad893fffc3fb5bad70cf0abec162dcf464db9b42e764d0b"
   },
   {
     "path": "weal-core/crates/wechat-win/src/sherpa_asr.rs",
-    "sha256": "41ecc10b9cee87fe250ec8d9d9a2eed036ead318ae11c74f72ea06cbda5a7cb0"
+    "sha256": "d64ccabef3d9ad9737da520cda8e3979531c85d8e3a40b1773fb3ac78da42998"
   },
   {
     "path": "weal-core/crates/wechat-win/src/sns_media.rs",
@@ -4857,19 +4969,19 @@
   },
   {
     "path": "weal-core/docs/bot-client.md",
-    "sha256": "875f72b1bffe8166727a8eac0e7e7e2a9a7d20ad9fb1b17afcfe28cd52f37afc"
+    "sha256": "6376e12c7b4043574ac35e0e1e748d77a3c945b86080f8c6cee29c8b49f0de13"
   },
   {
     "path": "weal-core/docs/building.md",
-    "sha256": "7b53d51fbdf6da6622745f7734623c1e3d21a844bce3fe4ef20da537d561360a"
+    "sha256": "eb6f2735ff0e71a960c9f674040ea7bb5804554b4b66389f101b3193f9414e9a"
   },
   {
     "path": "weal-core/docs/release-notes.md",
-    "sha256": "352f61f565c616506d074a6db6a649a312a9496c24aab3745930ba1f32d261d0"
+    "sha256": "e0315d2457fb2a384e92bc80cb0761488e486df4b1bcba3564ad5fb1b942079e"
   },
   {
     "path": "weal-core/docs/usage.md",
-    "sha256": "67e961309f862314607280eed2144b18b1c03083d0222923ec46dad78d3f5f5f"
+    "sha256": "596347c2d9ca747daad8d9508a7b78ad745664a33b6da492c569b07cb5436f10"
   },
   {
     "path": "weal-core/docs/wechat-settings.md",
@@ -14029,31 +14141,31 @@
   },
   {
     "path": "weal-core/native/message-bridge/bridge.cpp",
-    "sha256": "4ef5a020604837b5fd0fceab4f76aca942905082f42700e1b764d820f541887c"
+    "sha256": "5ef03d1fc29a8317908bc4c70ca9eaa7bee0489eedcc64fd55310791ca40c9f0"
   },
   {
     "path": "weal-core/native/message-bridge/common.inc",
-    "sha256": "ca6a5505c2722b9e95097a92565b8803bdbdc22aaf28e16a0b0a0cf60afeaead"
+    "sha256": "f14dca5c68a9e3119ca4e16138afa397892bdb63d396ac75d6e42b7f89a1c8f4"
   },
   {
     "path": "weal-core/native/message-bridge/compatibility.h",
-    "sha256": "5c5bc394e4017548ce0b56bbe4f51363ac9b1e052995a05832e88b8f4785375d"
+    "sha256": "89d9c35b02baeb5f26a2c0cb7b4b6a5a65ab074ddb9c54cdd4e41ecacf1075d2"
   },
   {
     "path": "weal-core/native/message-bridge/core_version.h",
-    "sha256": "a767be389f32a9768d5a2a3c228fcd78667bb6a7b0d18032775f94526490278d"
+    "sha256": "47897fda41a8af5caee919a645d4fc0c14874fc7a6a594edeb2cd66ea1a5decf"
   },
   {
     "path": "weal-core/native/message-bridge/download.inc",
-    "sha256": "fbd2638d8a92bdaa9ba5f70469f12dd5ffea38485095c2b6e8e09a398f090024"
+    "sha256": "d2bc9f86d218fcb9c7b56e7f24811a11437294ace31f46f08263a6ababb340cb"
   },
   {
     "path": "weal-core/native/message-bridge/emoticon.inc",
-    "sha256": "cd0ca7857dfeb996cd05a91f821bc661eb25723307a536e0a46a312b848c6e4a"
+    "sha256": "05d9ad05c639cc2bd54aecd39372df2d637ae7416fc25c2c72da61048c802991"
   },
   {
     "path": "weal-core/native/message-bridge/file.inc",
-    "sha256": "0d92c0709e788b0ffe66a1fedabb0207f9569697c3a5ce96f9b2a75322f21463"
+    "sha256": "d16e4b7eb33b69e20ff346d39d1fc32c7e884eea7cf6e18475f9ad191dd078d5"
   },
   {
     "path": "weal-core/native/message-bridge/fixture-article.inc",
@@ -14073,39 +14185,35 @@
   },
   {
     "path": "weal-core/native/message-bridge/fixture.cpp",
-    "sha256": "110a40b90b952beed6bcecdc8c4b8e9efc8e4d16b4b9cc30d668c4c1a3689c57"
+    "sha256": "821c8464dcb8df9a76c56b1682839aa1aeeb4923df6caedfce369a92d22f4577"
   },
   {
     "path": "weal-core/native/message-bridge/host.cpp",
-    "sha256": "924727b32db40bdbb50658fb702f4a60b968c2ac4241e705bebff20f4ad7acdc"
+    "sha256": "1d856b5963b63333a3b372f498b9e5211bcb86fa9023e9c3a486f6545f293cf8"
   },
   {
     "path": "weal-core/native/message-bridge/image.inc",
-    "sha256": "26eab1494a425972b070793f7c27d683ccbe350920e03b207d9e73caaced3078"
+    "sha256": "f40fd773352899205edf1da5525865e7168082e77cc5c58087df34a5f5f808a0"
   },
   {
     "path": "weal-core/native/message-bridge/long-text.inc",
-    "sha256": "7f7dc0bfeef76660b44d65e823f1e0ee247fef8a477161123eee66c8f31f5f09"
+    "sha256": "5dee3aad7e83e56ee3cd581e3aebf0245b242da780c2de5122d5c56f2bf21e55"
   },
   {
     "path": "weal-core/native/message-bridge/media-identity.inc",
-    "sha256": "e0c68b10ea3f08f881712aedbc2d8c59b0f06956dca0eb78fdcb455a0b51ebd8"
+    "sha256": "6c99b2676c76bb48f033d32c0ca4474ecea4dcbff5cdf364fcca0e3fd870cbc6"
   },
   {
     "path": "weal-core/native/message-bridge/mention-factory.inc",
-    "sha256": "c282e711a6a0c5700f590019028399144ab02ef837b05dab6deb8fb8dbd03391"
+    "sha256": "9e8bd308a2d4615931b90f73f705372360d9554b745b321a31accadd04bfeb35"
   },
   {
     "path": "weal-core/native/message-bridge/mention-stage.inc",
-    "sha256": "56c9dcd4c57c3a82970213d5c0adfb9444abc4f314b06bf39568a0bdddee2ff0"
-  },
-  {
-    "path": "weal-core/native/message-bridge/message-layout.h",
-    "sha256": "8fda3f66326cf08a2089dbaad2cd1dc3e8d068c12f13fb8f6b1edd4b03546855"
+    "sha256": "b00a2910c76276961995636f37a7528a72a638f37b99b16d6a0756d2d7a77238"
   },
   {
     "path": "weal-core/native/message-bridge/moments-detail.inc",
-    "sha256": "ac0259d33948dba4a3dc71782b36ae81f3708b43fcb9fb9ed62a712934ff9717"
+    "sha256": "b175e7148a4d9d0e6d430b7af3ef2df0d63ecdad19a7c3faebb17a2c3972b0f1"
   },
   {
     "path": "weal-core/native/message-bridge/moments-fixture.inc",
@@ -14117,7 +14225,7 @@
   },
   {
     "path": "weal-core/native/message-bridge/moments-image-stage.inc",
-    "sha256": "38782ad5d90cb20f816eec22c29c6b39dcda1ff28e14dbcb5d95310b7c7c315f"
+    "sha256": "fca38ea917ccb4c4f5d065f4bcd42dd851d6a66673173003a932f7c43117b4fb"
   },
   {
     "path": "weal-core/native/message-bridge/moments-images.inc",
@@ -14125,7 +14233,7 @@
   },
   {
     "path": "weal-core/native/message-bridge/moments-interaction-call.inc",
-    "sha256": "89a68dae82fbe694ad024297a4423c662d447e7213220c2afa23ea06912fefd8"
+    "sha256": "def784d763aa5ad5a93874598aa41dab8cf7ede433c9ac203a6a552508c3cad7"
   },
   {
     "path": "weal-core/native/message-bridge/moments-interaction-fixture.inc",
@@ -14137,15 +14245,15 @@
   },
   {
     "path": "weal-core/native/message-bridge/moments-interaction-stage.inc",
-    "sha256": "e6028f41c68d3ad04389e80d847b38b526578fd00b91cbbefd1720a76f2368f3"
+    "sha256": "c43c311bf74306580f8dd6f594b4af3f7525b1db08c965a968d5830c7bbdb9c9"
   },
   {
     "path": "weal-core/native/message-bridge/moments-interaction.inc",
-    "sha256": "48b66bfae2f60033e302437b0dc78bfd38e1eb828cd27f5391eb1a4347df9a74"
+    "sha256": "fc25ef2031d3d5df8d9cfcc37a5be28cec66f170df01ba8235502589997adbfb"
   },
   {
     "path": "weal-core/native/message-bridge/moments-stage.inc",
-    "sha256": "af20482657d02a37971c6e45a77e2cec6481be422876786eff31b6698b032720"
+    "sha256": "ee9cc9fe01a3d354926d4769721af3929a756a3fa0b7deae812e813f5544adbd"
   },
   {
     "path": "weal-core/native/message-bridge/moments-video-fixture.inc",
@@ -14153,7 +14261,7 @@
   },
   {
     "path": "weal-core/native/message-bridge/moments-video-stage.inc",
-    "sha256": "1bd3b2329281384c734898f5231b80664a404bb6d30b9ddb1cff14ff081a9e2e"
+    "sha256": "a8e394e48499f938183a253e8a58df516dd9bad76cdffbcaef769011ff876bec"
   },
   {
     "path": "weal-core/native/message-bridge/moments-video.inc",
@@ -14161,27 +14269,27 @@
   },
   {
     "path": "weal-core/native/message-bridge/moments.inc",
-    "sha256": "e4991c4867bb72fb5445ed3ccb32f94bfaba4d75b6fb351819a5d26c91d7d8e8"
+    "sha256": "4056113eb842494d20035741ccd78b544dc3daec491127da0f96cc6d5e15d64f"
   },
   {
     "path": "weal-core/native/message-bridge/protocol.h",
-    "sha256": "46b5c843b1fbf956a28268ab41494c6cf5eaea8862406d3c753a9299887eea03"
+    "sha256": "653fe12163fce8d4f1d97f473a915d096261cc9da5fe6df6f8daa9e5ed9b3b10"
   },
   {
     "path": "weal-core/native/message-bridge/quote-fixture.inc",
-    "sha256": "416feb3d3de350c0539ca3b2d46d92dcfe06bc2768c8f6b4ff6f87eaa8f5e369"
+    "sha256": "0439a36832970f496f78e6fd67e82a1a1e2ffb3c6d46fd904a8376771ea607d1"
   },
   {
     "path": "weal-core/native/message-bridge/quote.inc",
-    "sha256": "b699b063b77efc8ef917c919e28f75d732f16f7d8a0d8315b07e15a200db4dfd"
+    "sha256": "9a5a1e39182dc8c66c9e5fe841bb51bd7d651361ad78c8d25f4013be7d02a8e7"
   },
   {
     "path": "weal-core/native/message-bridge/settings.inc",
-    "sha256": "2f0df948e8e4daee40da1feb7ea50f7044639dd48888a32148af13611ffcfe2e"
+    "sha256": "f0cf18b155f2981eb55cd015fa13735eb15798cfb15b752ec1f419d844aef58f"
   },
   {
     "path": "weal-core/native/message-bridge/text-identity.inc",
-    "sha256": "21fdcd25ea0fa45f9aaa292c0417b5df3284e2a42aafb35562f437e091c72dcb"
+    "sha256": "ea1e3f796a7f352357ccdbbc5ab389f716de0b7e2c38c25713c5e7c1395a4ab5"
   },
   {
     "path": "weal-core/native/message-bridge/text-result-research.inc",
@@ -14189,7 +14297,7 @@
   },
   {
     "path": "weal-core/native/message-bridge/text-task-identity.inc",
-    "sha256": "132cab58eb1b19281ebce57c4bfa75bfd3d9646626af7c17fdb4353f6b28b00d"
+    "sha256": "ed3d3ecd9d91cc108e06880ea9cb9da5476846563ee2aca8c620a1577e09af44"
   },
   {
     "path": "weal-core/native/message-bridge/text-task-research.inc",
@@ -14197,11 +14305,11 @@
   },
   {
     "path": "weal-core/native/message-bridge/video.inc",
-    "sha256": "bd6070c60fe11a112b6596d3957ed532879f0c16aedc1e1f8ded2212a25939f1"
+    "sha256": "ba0c3e2e1cf1afef269daa191fdbf122dbd125f3b6d53c0e26506cc00b1df0b2"
   },
   {
     "path": "weal-core/native/message-bridge/voice.inc",
-    "sha256": "414893aadb054c71686f66c0c156c2bfa4131e39acc12235ce8a3021e76b93d6"
+    "sha256": "acfd38c7c332ad41659a4ed725ab43fac5f496ce3eb9f8b0fb7be2584bcc8663"
   },
   {
     "path": "weal-core/native/silk/SOURCE.json",
@@ -14865,11 +14973,11 @@
   },
   {
     "path": "weal-core/package-lock.json",
-    "sha256": "a7e00d15977497f57a8a939b6ed6a9c397969146678c4bcf47d4e444c2a20d4e"
+    "sha256": "d99c9a3d1ebff871ddd4dc952505fa7dd4cc855d978237c65cbada84bb14736f"
   },
   {
     "path": "weal-core/package.json",
-    "sha256": "9f75125fff29b6e9116cd79ee78c42781a37222ff773cacf2228443e786d00ea"
+    "sha256": "0d11ad46233a9d695ea13fed53c4f866e09f8291c8cc81c2420fcec61d063ad8"
   },
   {
     "path": "weal-core/rust-toolchain.toml",
@@ -14877,11 +14985,15 @@
   },
   {
     "path": "weal-core/scripts/api_docs.py",
-    "sha256": "1aa9825a189e1b9c01b0b261aaacaffac02fde1f3c006583c660969321eca252"
+    "sha256": "797d2290c59719b4fd368de1699e63932f054e45d79030ca3cc468ef42a120ae"
   },
   {
     "path": "weal-core/scripts/brand-icon.py",
     "sha256": "d013e5704848edc7e8f4791309727061d5360ebbf069aaa833a2a81b82257b84"
+  },
+  {
+    "path": "weal-core/scripts/bridge-client.ts",
+    "sha256": "2066b2b48cd244993cbed771ad0741209ef017aa301fc30e6809afa9536a894f"
   },
   {
     "path": "weal-core/scripts/build-asr.ps1",
@@ -14893,11 +15005,11 @@
   },
   {
     "path": "weal-core/scripts/build-emoticon-codec.ps1",
-    "sha256": "5b16f10bfae92ef6a4edd9a2b61058a8f5ac57c0e4c0681761d0bc73516eabdb"
+    "sha256": "db1ce8894ce19f04605dcd1ce7190a19dc6638e1323cbd3bf8f5c003765c6985"
   },
   {
     "path": "weal-core/scripts/build-from-source.ps1",
-    "sha256": "a60cf3f680df7db9e897f3e5e8457a71e937af9ef7807658a4090bd5c2853c7e"
+    "sha256": "19e8a2066e07b63e479c1617d97369be715bca8d2178bde6bb89fc7fe1a4e6df"
   },
   {
     "path": "weal-core/scripts/build-key-fixture.ps1",
@@ -14912,24 +15024,12 @@
     "sha256": "4e416ddb555abb4cbb0c5422cb0ff0128dc85de77d013e487c5ae65b4067e4a1"
   },
   {
-    "path": "weal-core/scripts/build-weal-components.ps1",
-    "sha256": "0e13dd6fef0b7a7dbf4403699994bf0a1d2e404bb36e6f9db9c26b48cb6f0e04"
-  },
-  {
-    "path": "weal-core/scripts/build-weal.ps1",
-    "sha256": "4590f09cd0bd182707d8423c2ae6f07a909fe9513afe0f3846fed7edb45bb6f6"
+    "path": "weal-core/scripts/build-weal-public.ps1",
+    "sha256": "91963294a6be34e99b4b75501f9ae84ac4bd4e5a1fec5b8eeb0570f6d62a4ac5"
   },
   {
     "path": "weal-core/scripts/cargo-msvc.ps1",
     "sha256": "9ab5af5698736962064574092ebd09d54637b114923ca2875cf3e5c868887e3a"
-  },
-  {
-    "path": "weal-core/scripts/copy-profile.cjs",
-    "sha256": "896ec4a088d965f7cc0ec635cbb8a92c88d317008853baf13409cbaad90aa642"
-  },
-  {
-    "path": "weal-core/scripts/deploy-weal-core.ps1",
-    "sha256": "516ee189aad3a01e69e83325980c31ae20431858345889e015c13286c36cd89b"
   },
   {
     "path": "weal-core/scripts/desktop-dev.ps1",
@@ -14953,7 +15053,7 @@
   },
   {
     "path": "weal-core/scripts/package-v1.py",
-    "sha256": "70df73fef31c5870cdfe79684c25a3e3c157118a1f96cbe428137567620ffde2"
+    "sha256": "909189e83c1fade14c737583c6c3db9c742dcb8770b4d37c5dd3916e4e84c8cc"
   },
   {
     "path": "weal-core/scripts/prepare-icon.ps1",
@@ -14989,11 +15089,7 @@
   },
   {
     "path": "weal-core/scripts/rust-tool-path.test.mjs",
-    "sha256": "559c7b17dc364b2afe6f2500a2b5104c8b095b7ece74e492bf1b500dfc86e39c"
-  },
-  {
-    "path": "weal-core/scripts/test-weal-deployment-guard.ps1",
-    "sha256": "b50417eaa44eba8445c9047390cb6be33e25bff7508f44ab4fb36113bd4d29ee"
+    "sha256": "99fde2f1d40544b0e339b8f4ea4cf5e59caed77186305519b714500a07a864a1"
   },
   {
     "path": "weal-core/scripts/test_api_docs.py",
@@ -15009,7 +15105,7 @@
   },
   {
     "path": "weal-core/scripts/user_docs.py",
-    "sha256": "73de49367af498d5f7ad0d2e23508631cb5da62f515aaec2e94868a35dbbf390"
+    "sha256": "a788fde314e1785ccc4acf10022ff95026fdb8ddd3434fa187b8e89ce238870b"
   },
   {
     "path": "weal-core/scripts/verify-bundle-component.mjs",
@@ -15026,14 +15122,6 @@
   {
     "path": "weal-core/scripts/voice-codec-smoke.mjs",
     "sha256": "a47b1bd0423157cc8859b2e388e145ee89b80312d9870e80e1797bcc903fefdf"
-  },
-  {
-    "path": "weal-core/scripts/weal-deployment-guard.ps1",
-    "sha256": "15a8e2d9f71676fe78064861769f76fef781f9212d15cd696229db130d9df6d8"
-  },
-  {
-    "path": "weal-core/scripts/weal-native-build-check.ps1",
-    "sha256": "54a3fd1c7798864d1fe8e5b066ebbd6bbf21361c753c76c88881eb59068328a2"
   },
   {
     "path": "weal-core/tests/fixtures/client/client.c",
@@ -15225,7 +15313,7 @@
   },
   {
     "path": "weal-core/workers/sqlcipher/src/window.rs",
-    "sha256": "7b4ff320f8dce1bc7641c9ae4bbeaadd1a2cbd4dec201820bd90f1a16f7922c1"
+    "sha256": "d6e1cc3ad85146a91043c2cb05b281dde85a93f862c893442eece14649f646ba"
   },
   {
     "path": "weal/app/appearance-store.cjs",
@@ -15281,7 +15369,7 @@
   },
   {
     "path": "weal/app/connection-monitor.cjs",
-    "sha256": "af78a4a487d0acfe1825c2d48e4067a39ffe55fb90f639461ed60d489f7874cb"
+    "sha256": "8b2cf142004ce80d2618a084eee7c0ad50740054c8691e0943f12fd2d3bafcd9"
   },
   {
     "path": "weal/app/incoming-media.cjs",
@@ -15289,15 +15377,51 @@
   },
   {
     "path": "weal/app/index.html",
-    "sha256": "6246f5cefc557c6e821502634234f463892a3268ddf7793642daf03860346a2b"
+    "sha256": "947e53c5924206a661b853b3a23b1172fd4fa0ade06940c0a59fa60110749a52"
   },
   {
     "path": "weal/app/locales.js",
-    "sha256": "7c998c1fb892e05ebf55cbcb6374001ce20de514867127a3a1bd574ced9614f8"
+    "sha256": "170efd1dc3313416e221945a4c5f0c03049d0b92573f0e598a535c86ebadd7d1"
   },
   {
     "path": "weal/app/main.cjs",
-    "sha256": "18c8f6e47df7ed88dae52d52e1b6d9aae25d5879e185ae02d26bc789cbda6cab"
+    "sha256": "a01e384ac07e3b2544744e6e5c3176b2cd26cc3645cb5113ffdeb3a0b1074a31"
+  },
+  {
+    "path": "weal/app/management-commands.json",
+    "sha256": "29502797831346d768c0d5ed910233eca4248af4b921cc6db861a7fd001784fb"
+  },
+  {
+    "path": "weal/app/management-frame.js",
+    "sha256": "3cacbfd5de8accf687b809dc77ab1a2c0733ee60bf74e0b623d30914cecaecd0"
+  },
+  {
+    "path": "weal/app/management-ipc.cjs",
+    "sha256": "745e710d73eb45fc914e6475996de6764a926a4eb65dace5ab58990254101242"
+  },
+  {
+    "path": "weal/app/management-limits.cjs",
+    "sha256": "5c47607f6c1313218b939e958277fe36c94b92f343f84c7f20b4c19c97c4302b"
+  },
+  {
+    "path": "weal/app/management/assets/128x128-BjbUsdy_.png",
+    "sha256": "4920c169d5e2edbac2edeb7ee6ae89568fd3b63d0fd65fe01df3d5885fe378f0"
+  },
+  {
+    "path": "weal/app/management/assets/Saira-CxmdWE-M.ttf",
+    "sha256": "9d050fc5a01c85f74c4257c207d50b55d1e40c37308c642f974a2c5003231dde"
+  },
+  {
+    "path": "weal/app/management/assets/index-Dag-q7Bd.js",
+    "sha256": "9c9c250786d9c5b45e29efebb1c254e5c16c570bc3b1bedd1d3f35b5a2e14c4b"
+  },
+  {
+    "path": "weal/app/management/assets/index-Dzy8KoWj.css",
+    "sha256": "31f844c223d04fa56b5920d3cb604cc1db416ff26055f6e85cf0da3f8be8ea7d"
+  },
+  {
+    "path": "weal/app/management/index.html",
+    "sha256": "fae3938dad7b945efcaf34df4bfe291e20ec787a1e2c017fefe86621a6c0956b"
   },
   {
     "path": "weal/app/mcp.cjs",
@@ -15305,11 +15429,11 @@
   },
   {
     "path": "weal/app/native-runtime.cjs",
-    "sha256": "4e1378cfaff1b81d41ff2092c9447ad606685251a197e8259781f3c6fe631991"
+    "sha256": "535570fa5d16086d79ac85a52c9871e4de4308230e22b698293af8cd01b1d14a"
   },
   {
     "path": "weal/app/native-service.cjs",
-    "sha256": "075c9782ce9a5e0a52f246d4ab17c89e24961b4ce9c7a611b5e5e346d25a286a"
+    "sha256": "f985e24f5b78632f7bc5a05dcb0abbd5d845ba78ffc3dee4634d324b9595c488"
   },
   {
     "path": "weal/app/outbox.cjs",
@@ -15321,11 +15445,11 @@
   },
   {
     "path": "weal/app/package.json",
-    "sha256": "1e52680889f06dae6c025fe2b8ccc3855263ab78199a2996d03c9a405eeefe3a"
+    "sha256": "4d66262507a989e5e908be3a6b0e372adad177972f25fb4d4b4eacf055943108"
   },
   {
     "path": "weal/app/preload.cjs",
-    "sha256": "6dc56efe4b4f458d25f0476110966aaaec3eec6cd6ab6f138afecc3ed66bbeb9"
+    "sha256": "a62228f88494c5427a4bf06fab62662a7bab1afa8d75c037861eba1c7a821092"
   },
   {
     "path": "weal/app/receive-channel.cjs",
@@ -15333,7 +15457,7 @@
   },
   {
     "path": "weal/app/received-row.cjs",
-    "sha256": "edea49ece84f2f183aa95f1036b1ca02cc507543bf2ca840e99679b68a23894b"
+    "sha256": "76ba451c6b25fda737356b98805cd6c3d4e99b8abc53a1f53be89b1e511eb570"
   },
   {
     "path": "weal/app/received-voice.cjs",
@@ -15345,15 +15469,19 @@
   },
   {
     "path": "weal/app/service-ipc.cjs",
-    "sha256": "449d0f4b9b41b06ecdcc41d682dad4ea82b11cf8f2bd0aa330e4c226ee99f2cb"
+    "sha256": "f1594630940bd0f9905f0badb266ac8dfee43002e4c9cd1b3c2caf59879fbb75"
+  },
+  {
+    "path": "weal/app/sidebar-groups.js",
+    "sha256": "027a6abef7da6e303d2a58025c04aeaf3c2c67c80b35baa9727a955f0ee14f12"
   },
   {
     "path": "weal/app/style.css",
-    "sha256": "4e292a9774d123346b0a737780d0e7432fd2b9e59da2a7328b48d2f3726c6563"
+    "sha256": "70111a8b6e6d01c97fbead2ec4396182df0a815778d0278e2d9f4cfebb14b334"
   },
   {
     "path": "weal/app/ui.js",
-    "sha256": "c33b6b3b9cca1871f50b81d36c7653803a3955b89f870d625d859b7989718f79"
+    "sha256": "84c55c4591d872397b22ec791b20bcb72e930a8aaad127eecf4e89711584f2b8"
   },
   {
     "path": "weal/app/wechat-installation.cjs",

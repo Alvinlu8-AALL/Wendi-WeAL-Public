@@ -1,44 +1,15 @@
-# 构建与检查
+# 构建与验证
 
-## 源码回归
+Node.js 24：`node --test --test-concurrency=2 dashboard/tests/*.test.cjs`，以及 `node --test weal/tests/*.test.cjs`。不需要真实模型凭据。
 
-安装Node.js 24后，在仓库根目录运行：
+WeAL 独立服务对应 weal-core 源码（WeRC v1.2.16），桌面宿主入口 apps/desktop/src-tauri/src/weal_bridge.rs。原生与服务 crates 未改动。先安装锁定的 Rust 工具链、Visual Studio C++ Build Tools 与 Node.js 依赖，运行 `npm ci`，再构建 `apps/desktop` 的 Vite 前端。使用 tauri.weal.conf.json 作为 TAURI_CONFIG，在 Windows x64 release 模式编译 werc-desktop，产物重命名为 WeALService.exe。该产物只接受 WeAL 管道服务启动参数，不显示上游桌面。
 
-```powershell
-node --test --test-concurrency=2 dashboard/tests/*.test.cjs
-node --test weal/tests/*.test.cjs
-```
+编译时需要 WERC_WORKER_SHA256、WERC_SQLCIPHER_WORKER_SHA256、WERC_MESSAGE_HOST_SHA256、WERC_VOICE_CODEC_SHA256、WERC_EMOTICON_CODEC_SHA256，与随包 weal-build.json 中对应组件一致。辅助组件从经过整包和逐文件哈希校验的 WeRC v1.2.16 发布包选取，排除其桌面程序和 WebView 安装器；许可证和对应源码压缩包保留。构建本机路径应通过编译路径映射移除，发布前再次扫描。
 
-这些测试不需要自己的真实Key。不要在CI中注入私人聊天和生产凭据。部分本机能力测试需要Windows及对应运行依赖。
+管理前端位于 weal-core/apps/management，编译输出放到 weal/app/management；Electron 应用代码在 dashboard/app 和 weal/app。公开版使用 WendiPublic 与 WeALPublic 资料目录，WeAL 默认端口5043。服务内部产品标识是 WeAL，运行资料由宿主显式指定，与私人版隔离。
 
-## WeAL核心
+Electron基线45.0.0。配套旧运行依赖包仍可用于温迪 Python、图像等模块，但不要拿旧 WeAL 内核覆盖本版。视频 FFmpeg/PyAV 不随包，见 VIDEO-SETUP。保持全部第三方许可。
 
-需要Windows、Visual Studio C++ Build Tools和Windows SDK、Node.js、锁定的Rust工具链。保留 `weal-core/Cargo.lock`、`package-lock.json` 和 `rust-toolchain.toml`。
+本版附完整便携包与SHA256，不需要从开发者电脑复制任何配置、缓存、聊天或日志。源码和发行包均须经隐私扫描。实际 Windows x64 全新机器和手机端验收仍需要用户自身环境验证。
 
-核心入口为 `weal-core/scripts/build-weal-components.ps1`，可显式指定 `-ToolRoot`、`-UpstreamDirectory`、`-NativeBuildDirectory`、`-CargoTargetDirectory`。ToolRoot下为cargo/rustup及脚本注明的Node工具目录。UpstreamDirectory可指向已核对整包SHA256的本发行便携包中 `WeAL公开版/native-core`：随包的manifest.json提供构建输入及逐文件哈希，不含旧主程序。这是保留上游辅助组件的WeAL派生组件集合，不声称修改过的桥接DLL仍是上游原件。不要使用陌生第三方下载或已被修改的目录。脚本从当前源码编译message bridge，运行离线fixture，绑定主程序所需组件哈希，再输出 `target/weal-service`。公开核心使用 `local.weal.public.core`，不要改成私人应用标识。
-
-原始参考：[WeRC发布页](https://github.com/RulerCor/WeRC/releases/tag/v1.2.6)。原生桥接、独立编解码、ASR与依赖重建说明保留在weal-core的scripts、native和licenses目录。
-
-## Electron便携包
-
-本次基线Electron 45.0.0，官方来源：<https://github.com/electron/electron/releases/tag/v45.0.0>。下载后按官方SHASUMS256核对。不得把开发机安装目录、用户数据或旧日志作为发行输入。
-
-源码包排除了Python解释器、原生DLL/EXE、OCR WASM与压缩语言数据等大型运行依赖。配套 Wendi-WeAL-runtime-dependencies-20261202.zip 包含这些应用依赖及逐文件SHA256，不包含微信客户端或任何用户数据。先校验发行SHA256，再解压到仓库根目录，按同名相对目录还原。WeAL核心需另行构建；不要把别人已使用的应用数据目录作为依赖复制。
-
-准备好完整公开应用树、解压的Electron运行时和公开核心 `weal-service` 后：
-
-```powershell
-python release-tools/build_portable.py . C:\Build\electron C:\Build\weal-service .\dist-candidate
-```
-
-目标目录必须不存在。脚本检查核心manifest，保留已有ICO、公开应用标识和数据目录，生成逐文件SHA256；不会启动微信或发消息。它不会把程序变成已签名安装器。
-
-编译器可能把构建机路径写入二进制的诊断字符串。优先在编译时使用路径重映射；本候选的打包脚本也支持重复传入 `--build-prefix` 清理自己的构建目录前缀。该处理只允许PE非代码区的已识别源码/调试路径，保持字节数和偏移不变，并重算组件哈希；拒绝修改代码区或无法识别的字符串。不要把自己的真实目录写进公开构建命令示例。旧的定人前台测试工具已从公开应用移除，当前后台链路不使用它。
-
-架构以文件名和发行说明为准：ARM64程序不能在普通x64 Windows运行；x64程序在ARM64上需要系统仿真。现有本机验证环境为Windows ARM64虚拟机、x64微信；必须补做原生x64全新电脑验收。
-
-## 发布检查
-
-检查来源及素材授权、运行依赖许可、源码与二进制对应关系、空用户数据首次启动，以及用户自己连接/授权后文字收发。运行 `release-tools/scan_release.py` 扫描候选目录，再计算最终ZIP哈希。检查结果不代替全部隐私或法律审查。
-
-公开构建输入不应预装 av/av.libs；video 模块为用户可选依赖。配套依赖包必须含 wechat-native/runtime/python313.zip。打包前执行 release-tools/test_release_boundaries.py，并以无用户数据的打包解释器实测启动。
+可复用构建脚本：`weal-core/scripts/build-weal-public.ps1 -ToolRoot C:\Build\Tools -UpstreamDirectory C:\Build\Verified-WeRC-1.2.16`。ToolRoot 包含 cargo/rustup；先按上文构建 Vite 前端。输入必须是已核验的官方1.2.16组件清单，不是自己的运行资料目录。

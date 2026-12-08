@@ -72,6 +72,41 @@ fn automatic_backfill_resumes_after_reconnect_and_preserves_source_identity() {
 }
 
 #[test]
+fn automatic_backfill_rewinds_stale_anchor_without_republishing_saved_rows() {
+    let f = Fixture::new();
+    f.prepare().unwrap();
+    let first = f.app.step_backfill_local(&f.account).unwrap();
+    let page = f.app.backfill_page_local(&f.account, 0, 1).unwrap();
+    let batch = &page.data[0];
+    let anchor = batch.rows.last().unwrap();
+    assert_eq!(anchor.username, "filehelper");
+    *f.reader.removed_filehelper_id.lock().unwrap() = Some(anchor.message.local_id.clone());
+
+    let stale = f.app.step_backfill_local(&f.account).unwrap();
+    assert_eq!(stale.errors, ["CURSOR_STALE"]);
+    assert_eq!(stale.pages, first.pages);
+    assert_eq!(stale.rows, first.rows);
+
+    let reopened = Application::new(f.repo.clone(), f.reader.clone());
+    let mut resumed = reopened.step_backfill_local(&f.account).unwrap();
+    assert!(resumed.errors.is_empty());
+    assert_eq!(resumed.rows, first.rows + 1);
+    let page = reopened
+        .backfill_page_local(&f.account, first.pages, 1)
+        .unwrap();
+    assert_eq!(page.data[0].from, batch.from);
+    assert_eq!(page.data[0].until, batch.until);
+    for _ in 0..12 {
+        if resumed.pending_sources == 0 {
+            break;
+        }
+        resumed = reopened.step_backfill_local(&f.account).unwrap();
+    }
+    assert_eq!(resumed.pending_sources, 0);
+    assert_eq!(resumed.rows, 500);
+}
+
+#[test]
 fn automatic_backfill_source_change_keeps_checkpoint_and_reports_error() {
     let f = Fixture::new();
     f.prepare().unwrap();
@@ -127,6 +162,9 @@ async fn recovered_http_requires_scope_and_uses_durable_page_cursor() {
             let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
             assert_eq!(body["next"], 1);
             assert_eq!(body["data"][0]["rows"].as_array().unwrap().len(), 60);
+            let row = &body["data"][0]["rows"][0];
+            assert_eq!(row["author"]["source"], "wechat_message_database");
+            assert_eq!(row["author"]["id"], row["message"]["sender_username"]);
             assert_eq!(body["status"]["historical_complete"], false);
         }
     }
@@ -156,6 +194,24 @@ fn automatic_discovery_enrolls_without_creating_or_replacing_a_browse_view() {
             .view_id,
         view.view_id
     );
+}
+
+#[test]
+fn automatic_discovery_continues_past_a_missing_shard_in_same_root() {
+    let f = Fixture::new();
+    f.prepare().unwrap();
+    let app = Application::new(f.repo.clone(), f.reader.clone());
+    let good = f.database.with_file_name("message_99.db");
+    std::fs::copy(&f.database, &good).unwrap();
+    let missing = f.database.with_file_name("message_00.db");
+    *f.reader.auto_sources.lock().unwrap() = vec![
+        missing.to_str().unwrap().into(),
+        good.to_str().unwrap().into(),
+    ];
+    app.discover_backfill_sources_local(&f.account).unwrap();
+    let status = app.backfill_status_local(&f.account).unwrap();
+    assert_eq!(status.source_count, 2);
+    assert!(!status.errors.is_empty());
 }
 
 #[test]
@@ -238,11 +294,25 @@ async fn recovery_api_archives_verified_sources_resumes_and_exports_through_mcp(
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
-    async fn call(app: &Arc<Application>, token: &str, method: &str, path: &str, body: Value) -> (u16, Value) {
-        let response = werc_http_api::router(app.clone()).oneshot(Request::builder()
-            .method(method).uri(path).header("Authorization", format!("Bearer {token}"))
-            .header("Content-Type", "application/json")
-            .body(Body::from(body.to_string())).unwrap()).await.unwrap();
+    async fn call(
+        app: &Arc<Application>,
+        token: &str,
+        method: &str,
+        path: &str,
+        body: Value,
+    ) -> (u16, Value) {
+        let response = werc_http_api::router(app.clone())
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(path)
+                    .header("Authorization", format!("Bearer {token}"))
+                    .header("Content-Type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         let status = response.status().as_u16();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
         (status, serde_json::from_slice(&bytes).unwrap())
@@ -250,29 +320,80 @@ async fn recovery_api_archives_verified_sources_resumes_and_exports_through_mcp(
     let f = Fixture::new();
     let app = &f.app;
     app.enable_api(true);
-    let writer = app.issue_token_local("owned writer", vec![f.account.clone()], vec!["messages:read".into(), "exports:create".into()], 1).unwrap();
-    let reader = app.issue_token_local("owned reader", vec![f.account.clone()], vec!["messages:read".into()], 1).unwrap();
+    let writer = app
+        .issue_token_local(
+            "owned writer",
+            vec![f.account.clone()],
+            vec!["messages:read".into(), "exports:create".into()],
+            1,
+        )
+        .unwrap();
+    let reader = app
+        .issue_token_local(
+            "owned reader",
+            vec![f.account.clone()],
+            vec!["messages:read".into()],
+            1,
+        )
+        .unwrap();
     let recovery = "/api/v1/messages/recovery";
     let start = json!({"action":"start","account_id":f.account});
     *f.reader.auto_sources.lock().unwrap() = vec![f.database.to_str().unwrap().to_owned()];
-    assert_eq!(call(app, &reader.secret, "POST", recovery, start.clone()).await.0, 403);
-    assert_eq!(call(app, &writer.secret, "POST", recovery, start.clone()).await.0, 409);
+    assert_eq!(
+        call(app, &reader.secret, "POST", recovery, start.clone())
+            .await
+            .0,
+        403
+    );
+    assert_eq!(
+        call(app, &writer.secret, "POST", recovery, start.clone())
+            .await
+            .0,
+        409
+    );
     f.prepare().unwrap();
-    let (code, progress) = call(app, &reader.secret, "GET", &format!("/api/v1/messages/recovered/status?account_id={}", f.account), Value::Null).await;
+    let (code, progress) = call(
+        app,
+        &reader.secret,
+        "GET",
+        &format!("/api/v1/messages/recovered/status?account_id={}", f.account),
+        Value::Null,
+    )
+    .await;
     assert_eq!(code, 200);
     assert_eq!(progress["source_count"], 1);
     assert!(progress.get("data").is_none());
-    assert_eq!(call(app, &reader.secret, "GET", "/api/v1/messages/recovered/status?account_id=other-account", Value::Null).await.0, 403);
-    assert_eq!(call(app, &writer.secret, "POST", recovery, start.clone()).await.0, 409);
+    assert_eq!(
+        call(
+            app,
+            &reader.secret,
+            "GET",
+            "/api/v1/messages/recovered/status?account_id=other-account",
+            Value::Null
+        )
+        .await
+        .0,
+        403
+    );
+    assert_eq!(
+        call(app, &writer.secret, "POST", recovery, start.clone())
+            .await
+            .0,
+        409
+    );
     for _ in 0..32 {
-        if app.step_backfill_local(&f.account).unwrap().pending_sources == 0 { break; }
+        if app.step_backfill_local(&f.account).unwrap().pending_sources == 0 {
+            break;
+        }
     }
     let (code, mut current) = call(app, &writer.secret, "POST", recovery, start).await;
     assert_eq!(code, 200, "{current}");
     assert_eq!(current["source_count"], 1);
     let id = current["id"].as_str().unwrap().to_owned();
     for i in 0..32 {
-        if current["complete_selected_sources"] == true { break; }
+        if current["complete_selected_sources"] == true {
+            break;
+        }
         let (code, next) = call(app, &writer.secret, "POST", recovery, json!({"action":"step","account_id":f.account,"id":id,"request_id":format!("owned-archive-step-{i:04}")})).await;
         assert_eq!(code, 200, "{next}");
         current = next;
@@ -280,12 +401,255 @@ async fn recovery_api_archives_verified_sources_resumes_and_exports_through_mcp(
     assert_eq!(current["complete_selected_sources"], true);
     assert_eq!(current["rows"], 500);
     for (path, body) in [
-        (recovery, json!({"action":"status","account_id":f.account,"id":id})),
-        ("/api/v1/messages/recovery/export", json!({"account_id":f.account,"id":id,"format":"json","request_id":"owned-export-via-mcp-0001"})),
+        (
+            recovery,
+            json!({"action":"status","account_id":f.account,"id":id}),
+        ),
+        (
+            "/api/v1/messages/recovery/export",
+            json!({"account_id":f.account,"id":id,"format":"json","request_id":"owned-export-via-mcp-0001"}),
+        ),
     ] {
         let (code, output) = call(app, &writer.secret, "POST", "/mcp/read", json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"api_read","arguments":{"method":"POST","path":path,"body":body}}})).await;
         assert_eq!(code, 200);
         assert_eq!(output["result"]["isError"], false, "{output}");
         assert_eq!(output["result"]["structuredContent"]["status"], 200);
     }
+}
+
+#[test]
+fn incoming_group_author_matches_the_same_peer_across_groups_and_never_uses_the_body() {
+    use werc_domain::receive::{ReceivedRoute, ReceivedText};
+    let f = Fixture::new();
+    f.prepare().unwrap();
+    let login = f.reader.context.lock().unwrap().sender_id.clone();
+    let cases = [
+        (
+            "owned-a@chatroom",
+            "9007199254741242",
+            false,
+            Some("owned-sender-1"),
+            "wechat_message_database",
+        ),
+        (
+            "owned-b@chatroom",
+            "9007199254741239",
+            false,
+            Some("owned-sender-1"),
+            "wechat_message_database",
+        ),
+        (
+            "owned-sender-1",
+            "9007199254741242",
+            false,
+            Some("owned-sender-1"),
+            "wechat_private_conversation",
+        ),
+        (
+            "owned-a@chatroom",
+            "9007199254741999",
+            false,
+            None,
+            "unknown",
+        ),
+        (
+            "owned-a@chatroom",
+            "9007199254741241",
+            true,
+            None,
+            "unknown",
+        ),
+        ("owned-b@chatroom", "0", false, None, "unknown"),
+    ];
+    let mut after = 0;
+    for (index, (target, server_id, unmapped, author, source)) in cases.into_iter().enumerate() {
+        f.reader.legacy_sender.store(unmapped, Ordering::SeqCst);
+        *f.reader.quote_observation.lock().unwrap() = Some((
+            ReceivedRoute {
+                sender: target.into(),
+                receiver: login.clone(),
+                conversation: target.into(),
+            },
+            ReceivedText {
+                sequence: index as u64 + 1,
+                native_message_id: server_id.into(),
+                text: "forged-body-wxid:\nsynthetic observation".into(),
+                message_type: 1,
+                metadata: None,
+            },
+        ));
+        let before = f.reader.reads.load(Ordering::SeqCst);
+        let progress = f.app.receive_once_local(&f.account).unwrap();
+        assert!(progress.stored && progress.acknowledged);
+        assert_eq!(f.reader.reads.load(Ordering::SeqCst), before);
+        if target.ends_with("@chatroom") {
+            let initial =
+                serde_json::to_value(&f.app.received_texts_local(&f.account, after, 1).unwrap()[0])
+                    .unwrap();
+            assert_eq!(initial["author"]["source"], "unknown");
+            if server_id != "0" {
+                assert!(f.app.step_receive_author_local(&f.account).unwrap());
+            }
+        }
+        let rows = f.app.received_texts_local(&f.account, after, 1).unwrap();
+        assert_eq!(rows.len(), 1);
+        let json = serde_json::to_value(&rows[0]).unwrap();
+        assert_eq!(
+            json["author"],
+            serde_json::json!({"id":author,"source":source})
+        );
+        assert!(json["payload"].get("group_author_id").is_none());
+        after = rows[0].position;
+    }
+    let events = f.repo.events(0, &f.account, 100).unwrap();
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| e.event_type == "receive.author_updated")
+            .count(),
+        2
+    );
+    f.reader.legacy_sender.store(true, Ordering::SeqCst);
+    f.app.step_backfill_local(&f.account).unwrap();
+    let recovered =
+        serde_json::to_value(f.app.backfill_page_local(&f.account, 0, 1).unwrap()).unwrap();
+    assert_eq!(
+        recovered["data"][0]["rows"][0]["author"],
+        serde_json::json!({"id":null,"source":"unknown"})
+    );
+}
+
+#[tokio::test]
+async fn late_group_author_survives_repository_reopen_without_a_second_message() {
+    use axum::{body::Body, http::Request};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+    use werc_domain::receive::{ReceivedRoute, ReceivedText};
+    let f = Fixture::new();
+    f.prepare().unwrap();
+    let login = f.reader.context.lock().unwrap().sender_id.clone();
+    let group = "owned-a@chatroom";
+    f.reader.legacy_sender.store(true, Ordering::SeqCst);
+    *f.reader.quote_observation.lock().unwrap() = Some((
+        ReceivedRoute {
+            sender: group.into(),
+            receiver: login,
+            conversation: group.into(),
+        },
+        ReceivedText {
+            sequence: 1,
+            native_message_id: "9007199254741242".into(),
+            text: "synthetic group message".into(),
+            message_type: 1,
+            metadata: None,
+        },
+    ));
+    let progress = f.app.receive_once_local(&f.account).unwrap();
+    assert!(progress.stored && progress.acknowledged);
+    let initial =
+        serde_json::to_value(&f.app.received_texts_local(&f.account, 0, 1).unwrap()[0]).unwrap();
+    let position = initial["position"].as_i64().unwrap();
+    assert_eq!(initial["author"]["source"], "unknown");
+    let cursor = f
+        .repo
+        .events(0, &f.account, 100)
+        .unwrap()
+        .last()
+        .map_or(0, |e| e.event_id);
+    assert!(f.app.step_receive_author_local(&f.account).unwrap());
+    let path = f.directory.join("state.sqlite3");
+    let db = rusqlite::Connection::open(&path).unwrap();
+    assert_eq!(
+        db.execute(
+            "UPDATE receive_author_pending SET retry_at=0 WHERE position=?1 AND attempts=1",
+            [position]
+        )
+        .unwrap(),
+        1
+    );
+    drop(db);
+    f.reader.legacy_sender.store(false, Ordering::SeqCst);
+    let reopened = Arc::new(SqliteRepository::open(&path).unwrap());
+    let app = Arc::new(Application::new(reopened, f.reader.clone()));
+    assert!(app.step_receive_author_local(&f.account).unwrap());
+    assert!(!app.step_receive_author_local(&f.account).unwrap());
+    assert!(
+        app.received_texts_local(&f.account, position, 1)
+            .unwrap()
+            .is_empty()
+    );
+    app.enable_api(true);
+    let token = app
+        .issue_token_local(
+            "owned-author-test",
+            vec![f.account.clone()],
+            vec!["events:read".into(), "messages:read".into()],
+            1,
+        )
+        .unwrap();
+    let get = |endpoint: &str| {
+        werc_http_api::router(app.clone()).oneshot(
+            Request::builder()
+                .uri(endpoint)
+                .header("Authorization", format!("Bearer {}", token.secret))
+                .body(Body::empty())
+                .unwrap(),
+        )
+    };
+    let response = get(&format!(
+        "/api/v1/events?account_id={}&after={cursor}",
+        f.account
+    ))
+    .await
+    .unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    let events: serde_json::Value =
+        serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    let events = events["data"].as_array().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["event_type"], "receive.author_updated");
+    assert_eq!(events[0]["payload"]["position"], position);
+    let stream = get(&format!(
+        "/api/v1/events/stream?account_id={}&after={cursor}",
+        f.account
+    ))
+    .await
+    .unwrap();
+    assert_eq!(stream.status().as_u16(), 200);
+    let mut body = stream.into_body();
+    let frame = tokio::time::timeout(std::time::Duration::from_secs(2), body.frame())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+        .into_data()
+        .unwrap();
+    assert!(
+        std::str::from_utf8(&frame)
+            .unwrap()
+            .contains("event: receive.author_updated")
+    );
+    let response = get(&format!(
+        "/api/v1/messages/native?account_id={}&after={}&limit=1",
+        f.account,
+        position - 1
+    ))
+    .await
+    .unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    let messages: serde_json::Value =
+        serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    let updated = &messages["data"][0];
+    assert_eq!(updated["position"], position);
+    assert_eq!(updated["payload"], initial["payload"]);
+    assert_eq!(initial["mentions"]["source"], "unknown");
+    assert_eq!(
+        updated["mentions"],
+        serde_json::json!({"member_ids":["owned-member"],"all":true,"source":"wechat_message_database"})
+    );
+    assert!(updated["payload"].get("group_at_user_list").is_none());
+    assert_eq!(
+        updated["author"],
+        serde_json::json!({"id":"owned-sender-1","source":"wechat_message_database"})
+    );
 }

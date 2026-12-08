@@ -1,4 +1,4 @@
-const pages=['overview','connection','bots','messages','outbox','capabilities','diagnostics','speech','appearance'];
+const pages=['overview','connection','bots','messages','outbox','capabilities','diagnostics','speech','management','appearance'];
 const shapes={speech:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4 M8 22h8',live:'M3 4h18v13H3z M7 21h10 M12 17v4',overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',connection:'M3 5h7v7H3z M14 12h7v7h-7z M10 8h7v4',bots:'M5 3h14v17H5z M8 7h8 M8 11h3 M8 15l2 2 5-5',messages:'M3 4h18v13H9l-6 4z M7 8h10 M7 12h7',appearance:'M3 3h18v18H3z M6 15l9-9 M8 18L18 8 M13 18l5-5'};
 const icon=(key)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+(shapes[key]||shapes.messages)+'"/></svg>';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -21,6 +21,7 @@ function renderReceived(row){
 }
 function view(route,s){
  if(s.locked)return panel('locked','<input id="unlockPassword" type="password" autocomplete="current-password" maxlength="1024">'+btn('unlock','unlock',busy));
+ if(route==='management')return '<iframe id="managementFrame" class="management-frame" title="WeAL 管理工具" src="management/index.html" allow="clipboard-write" sandbox="allow-scripts allow-same-origin allow-modals allow-downloads"></iframe>';
  if(route==='speech')return panel('speech','<p>'+t('wavFormat')+'</p>'+btn('asrChoose','asrChoose',speechBusy)+'<p role="status">'+(speechStatus?t(speechStatus):'')+'</p>'+(speechText?'<p class="asr-text">'+esc(speechText)+'</p>':''));
  const status=t(s.statusUnavailable?'stateUnavailable':s.online?'running':'offline');
  const server='<section class="service-banner"><div class="service-copy"><h2>'+t('service')+'</h2><strong class="service-state" data-online="'+s.online+'"><i></i>'+status+'</strong><code>127.0.0.1:'+s.port+'</code></div><div class="service-action">'+btn(s.online?'shutdown':'startup',s.online?'stop':'start',busy,s.online)+'</div></section>';
@@ -41,7 +42,7 @@ function view(route,s){
  return panel('scenery','<div class="skins">'+['wind','city','plain'].map(k=>choice('scenery',k,'<i class="swatch '+k+'"></i>'+t(k),prefs.scenery===k)).join('')+'</div><label class="check"><input type="checkbox" data-setting="decoration" '+(prefs.decoration?'checked':'')+'>'+t('decor')+'</label><label class="check"><input type="checkbox" data-setting="motion" '+(prefs.motion?'checked':'')+'>'+t('motion')+'</label>')+'<div class="cols">'+panel('theme','<div class="choices">'+['light','dark'].map(k=>choice('theme',k,t(k),prefs.theme===k)).join('')+'</div>')+panel('language','<select aria-label="'+t('language')+'" data-setting="locale">'+Object.entries(localeNames).map(([k,v])=>'<option value="'+k+'" '+(k===prefs.locale?'selected':'')+'>'+v+'</option>').join('')+'</select>')+'</div>';
 }
 function choice(field,value,label,sel){return '<button data-field="'+field+'" data-value="'+value+'" aria-pressed="'+sel+'">'+label+'</button>';}
-let lastPage, lastEvent;
+let lastPage, lastEvent, lastNavLocale;
 function render(){
  const route=page(),s=service,root=document.documentElement;
  root.lang=prefs.locale;Object.assign(root.dataset,{theme:prefs.theme,skin:prefs.scenery,decor:String(prefs.decoration),motion:String(prefs.motion)});
@@ -53,12 +54,21 @@ function render(){
     '<span class="nav-caption"><b>'+esc(t(k))+'</b><small aria-hidden="true" lang="'+subtitleLocale+'">'+
     esc(strings[k][subtitleLocale])+'</small></span></a>';
  };
- document.querySelector('#app').innerHTML='<header class="mast"><div class="mast-inner"><a class="brand" href="#overview" aria-label="WeAL"><img src="assets/alwe-icon.png" alt=""><span class="brand-type"><b>WeAL</b><small>workspace</small></span></a><span class="build-version">0.4.6-public-preview</span></div></header><nav class="side-nav">'+pages.map(navLink).join('')+'</nav><main><article><div class="page-head"><h1>'+t(route)+'</h1></div>'+view(route,s)+'<div role="status" id="notice">'+esc(notice)+'</div></article></main>';
+ if(route!==lastPage)window.wealSidebar.reveal(route);
+ const content='<article><div class="page-head"><h1>'+t(route)+'</h1></div>'+view(route,s)+'<div role="status" id="notice">'+esc(notice)+'</div></article>';
+ if(!document.querySelector('.side-nav')||lastNavLocale!==prefs.locale){
+  const scroll=document.querySelector('.side-nav')?.scrollTop||0;
+  document.querySelector('#app').innerHTML='<header class="mast"><div class="mast-inner"><a class="brand" href="#overview" aria-label="WeAL"><img src="assets/alwe-icon.png" alt=""><span class="brand-type"><b>WeAL</b><small>workspace</small></span></a><span class="build-version">0.4.7-public-preview</span></div></header><nav class="side-nav" aria-label="'+t('navSections')+'">'+window.wealSidebar.html(navLink,t)+'</nav><main>'+content+'</main>';
+  document.querySelector('.side-nav').scrollTop=scroll;lastNavLocale=prefs.locale;
+ }else document.querySelector('main').innerHTML=content;
+ // Keep the actual sidebar nodes alive during state polling and page changes.
+ // Native details animations, keyboard focus and scroll position then stay intact.
+ window.wealSidebar.sync(route);
  const latest=s.events[0];
  if(route!==lastPage){
   document.querySelector('article').classList.add('page-enter');
   const tab=document.querySelector('nav [aria-current]');
-  if(oldTab && prefs.motion && matchMedia('(prefers-reduced-motion: no-preference)').matches){
+  if(oldTab?.height>0 && prefs.motion && matchMedia('(prefers-reduced-motion: no-preference)').matches){
    const current=tab.getBoundingClientRect();
    const marker=document.createElement('i');marker.className='tab-travel';marker.setAttribute('aria-hidden','true');
    tab.append(marker);
@@ -107,7 +117,7 @@ addEventListener('hashchange',()=>{if(prefs)render();});
 window.appearance.load().then(v=>{prefs=v;render();void action('state');});
 window.backend.onNavigate?.(route=>{location.hash=route;});
 setInterval(async()=>{
- if(!prefs||busy||polling||document.hidden||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;
+ if(page()==='management'||!prefs||busy||polling||document.hidden||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;
  let changed=false;
  polling=(async()=>{
  try{const r=await window.backend.action('state',{query});if(r.ok){service=r;if(!portDirty)apiPort=r.port;changed=true;}else if(r.error!=='busy'){service={...service,statusUnavailable:true,canSend:false};changed=true;}}catch{service={...service,statusUnavailable:true,canSend:false};changed=true;}finally{if(changed)render();}

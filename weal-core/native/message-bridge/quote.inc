@@ -1,10 +1,23 @@
-// Profile 1 quote construction. Adapted from helper/native/quote_send.h under
+#include <string_view>
+// Quote construction. Adapted from helper/native/quote_send.h under
 // its noncommercial license. Source identity is checked before construction.
 struct QuoteStage { WercPacket packet{}; std::vector<unsigned char> bytes;
     ~QuoteStage(){if(!bytes.empty())SecureZeroMemory(bytes.data(),bytes.size());SecureZeroMemory(&packet,sizeof(packet));} };
 static std::unique_ptr<QuoteStage> quote_stage;
 static bool quote_binding(const WercPacket& a,const WercPacket& b) {
-    return mention_binding_matches(a,b)&&a.message_id==b.message_id&&a.dropped==b.dropped;
+    return mention_binding_matches(a,b)&&a.message_id==b.message_id&&a.dropped==b.dropped&&a.receipt==b.receipt;
+}
+static constexpr uint32_t private_quote_card_source=(57u<<16)|49u;
+static uint32_t quote_source_base_type(uint32_t wire_type) {
+    return wire_type==private_quote_card_source?49u:wire_type;
+}
+static bool quote_source_type_valid(const WercPacket& p) {
+    if(p.receipt==1)return true;
+    const auto target=std::string_view(p.target,strnlen_s(p.target,sizeof(p.target)));
+    const bool group=(target.size()>9&&target.substr(target.size()-9)=="@chatroom")||
+                     (target.size()>12&&target.substr(target.size()-12)=="@im.chatroom");
+    if(group)return p.receipt==3||p.receipt==47||p.receipt==49;
+    return p.receipt==private_quote_card_source;
 }
 struct QuoteLease {
     WercPacket packet; size_t index; char source_hash[65]{},body[10001]{};
@@ -36,9 +49,9 @@ static SharedMessage* __fastcall quote_service(void* provider,SharedMessage* out
         if(scope&&scope->quote&&reinterpret_cast<uintptr_t>(_ReturnAddress())==core_address(core_base,0x54b07e5)){
             auto& quote=*scope->quote;
             if(quote.prepared.object||!quote.object||quote.applied||
-               *reinterpret_cast<uint64_t*>(quote.object+factory_message_layout().type)!=((57ull<<32)|1))
+               *reinterpret_cast<uint64_t*>(quote.object+0x118)!=((57ull<<32)|1))
                 RaiseException(ERROR_INVALID_DATA,0,0,nullptr);
-            *reinterpret_cast<uint64_t*>(quote.object+factory_message_layout().type)=(57ull<<32)|49;
+            *reinterpret_cast<uint64_t*>(quote.object+0x118)=(57ull<<32)|49;
             quote.applied=true;
             AcquireSRWLockExclusive(&receipt_lock);receipts[quote.receipt_index].native_duration=1;ReleaseSRWLockExclusive(&receipt_lock);
         }
@@ -75,18 +88,18 @@ static void quote_on_task(const QuoteLease* lease,SendLease* send) {
         if(!manager.object||!set_native_string(&target,p.target))__leave;
         stage=81;
         reinterpret_cast<Query>(core_address(core_base,0x17c5260))(manager.object,content,&target,p.message_id,0);
-        content_ready=content[quote_message_layout().ready]==1;
+        content_ready=content[core_profile_id==15?0x2b8:0x2e8]==1;
         if(!content_ready)__leave;
         stage=82;
         if(*reinterpret_cast<uintptr_t*>(content)!=core_address(core_base,0x8d9f958))__leave;
         reinterpret_cast<Describe>(core_address(core_base,0xa58dd0))(content,source);source_ready=true;
         stage=83;
         if(*reinterpret_cast<uintptr_t*>(source)!=core_address(core_base,0x8d9e9a8)||
-           *reinterpret_cast<uint32_t*>(source+8)!=1||
+           *reinterpret_cast<uint32_t*>(source+8)!=quote_source_base_type(p.receipt)||
            *reinterpret_cast<uint64_t*>(source+0xb8)!=p.message_id||
            !native_text_equals(reinterpret_cast<SmallString*>(source+0x70),p.target))__leave;
         stage=84;
-        if(!quote_body_hash(reinterpret_cast<SmallString*>(source+0xe0),lease->source_hash))__leave;
+        if(p.receipt==1&&!quote_body_hash(reinterpret_cast<SmallString*>(source+0xe0),lease->source_hash))__leave;
         stage=85;
         if(!set_native_body(&reply,lease->body))__leave;
         reinterpret_cast<Extra>(core_address(core_base,0x1a5fc50))(extra);extra_ready=true;
@@ -94,10 +107,10 @@ static void quote_on_task(const QuoteLease* lease,SendLease* send) {
         stage=86;
         auto object=static_cast<unsigned char*>(quote.prepared.object);quote.object=object;
         if(!object||!quote.prepared.control||*reinterpret_cast<uintptr_t*>(object)!=core_address(core_base,0x8e53588)||
-           *reinterpret_cast<uint64_t*>(object+factory_message_layout().type)!=((57ull<<32)|49)||
-           *reinterpret_cast<uint64_t*>(object+quote_message_layout().original_id)!=p.message_id||
-           !native_text_equals(reinterpret_cast<SmallString*>(object+factory_message_layout().body),lease->body)||
-           !set_native_string(reinterpret_cast<SmallString*>(object+factory_message_layout().recipient),p.target))__leave;
+           *reinterpret_cast<uint64_t*>(object+0x118)!=((57ull<<32)|49)||
+           *reinterpret_cast<uint64_t*>(object+0x300)!=p.message_id||
+           !native_text_equals(reinterpret_cast<SmallString*>(object+(core_profile_id==15?0x6e8:0x758)),lease->body)||
+           !set_native_string(reinterpret_cast<SmallString*>(object+0xb0),p.target))__leave;
         stage=87;
         if(!closing&&uint64_t(std::time(nullptr))<p.deadline&&same_account(p.account)&&target_allowed(p)){
             if(send){submitted=true;native_send(send,&quote);}else evidence=17;
@@ -116,7 +129,7 @@ static void quote_on_task(const QuoteLease* lease,SendLease* send) {
 }
 static DWORD quote_dispatch(WercPacket& p) {
     const auto now=uint64_t(std::time(nullptr));
-    if(!target_allowed(p)||!ascii_id(p.attempt,64)||!digest_valid(p.digest)||!p.message_id||
+    if(!target_allowed(p)||!ascii_id(p.attempt,64)||!digest_valid(p.digest)||!p.message_id||!quote_source_type_valid(p)||
        p.deadline<=now||p.deadline>now+300||!p.dropped||p.dropped>10000)return ERROR_INVALID_PARAMETER;
     if(p.operation==uint32_t(WercOp::QuoteStage)){
         if(!digest_valid(p.text)||!digest_valid(p.text+65))return ERROR_INVALID_PARAMETER;
@@ -136,7 +149,8 @@ static DWORD quote_dispatch(WercPacket& p) {
     if(!probe&&p.operation!=uint32_t(WercOp::QuoteSend))return ERROR_INVALID_FUNCTION;
     const uint32_t kind=probe?17:18;
     for(size_t i=0;i<receipt_count;++i)if(!std::strcmp(receipts[i].attempt,p.attempt)){
-        if(receipts[i].kind!=kind||receipts[i].message_id!=p.message_id||std::strcmp(receipts[i].target,p.target)||std::strcmp(receipts[i].digest,p.digest))return ERROR_INVALID_DATA;
+        if(receipts[i].kind!=kind||receipts[i].message_id!=p.message_id||receipts[i].quote_source_type!=p.receipt||
+           std::strcmp(receipts[i].target,p.target)||std::strcmp(receipts[i].digest,p.digest))return ERROR_INVALID_DATA;
         AcquireSRWLockShared(&receipt_lock);p.receipt=receipts[i].evidence;p.dropped=receipts[i].native_duration;ReleaseSRWLockShared(&receipt_lock);return 0;
     }
     if(!quote_stage||!quote_binding(quote_stage->packet,p))return ERROR_INVALID_STATE;
@@ -147,7 +161,7 @@ static DWORD quote_dispatch(WercPacket& p) {
     if(live_tasks||live_completions||!reserve_receipt())return ERROR_BUSY;
     if(!probe){const auto status=ensure_quote_factory();if(status)return status;}
     const auto index=receipt_count++;
-    auto& slot=receipts[index];strcpy_s(slot.attempt,p.attempt);strcpy_s(slot.digest,p.digest);strcpy_s(slot.target,p.target);slot.kind=kind;slot.message_id=p.message_id;receipt_set(index,1);
+    auto& slot=receipts[index];strcpy_s(slot.attempt,p.attempt);strcpy_s(slot.digest,p.digest);strcpy_s(slot.target,p.target);slot.kind=kind;slot.message_id=p.message_id;slot.quote_source_type=p.receipt;receipt_set(index,1);
     auto lease=std::make_shared<QuoteLease>(p,index,quote_stage->packet.text);
     std::memcpy(lease->body,bytes.data(),bytes.size());quote_stage.reset();
     std::shared_ptr<SendLease> send;

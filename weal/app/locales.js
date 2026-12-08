@@ -1,6 +1,10 @@
 const localeNames={'zh-CN':'简体中文','zh-TW':'繁體中文','en-US':'English (US)','en-GB':'English (UK)','ja-JP':'日本語','ko-KR':'한국어'};
 const strings={};
 const rows=`
+navWorkspace|工作空间|工作空間|Workspace|ワークスペース|작업 공간
+navMessages|消息与资料|訊息與資料|Messages & library|メッセージと資料|메시지와 자료
+navSystem|运行与设置|執行與設定|System & settings|動作と設定|실행 및 설정
+navSections|功能分类|功能分類|Navigation groups|機能の分類|기능 분류
 connectingWechat|正在连接微信…|正在連接微信…|Connecting to WeChat…|WeChatに接続中…|WeChat에 연결 중…
 wechatConnected|微信已连接|微信已連接|Connected to WeChat|WeChatに接続しました|WeChat에 연결됨
 wechatConnectFailed|无法连接到微信|無法連接到微信|Unable to connect to WeChat|WeChatに接続できません|WeChat에 연결할 수 없습니다
@@ -116,3 +120,5 @@ for(const line of rows.trim().split(/\r?\n/).filter(line=>line.trim())){
  const [key,cn,tw,en,ja,ko]=line.split('|');
  strings[key]={'zh-CN':cn,'zh-TW':tw,'en-US':en,'en-GB':en.replace(/uthoriz/g,'uthoris').replace(/Color/g,'Colour'),'ja-JP':ja,'ko-KR':ko};
 }
+
+strings.management={"zh-CN":"管理工具","zh-TW":"管理工具","en-US":"Management","en-GB":"Management","ja-JP":"管理ツール","ko-KR":"관리 도구"};

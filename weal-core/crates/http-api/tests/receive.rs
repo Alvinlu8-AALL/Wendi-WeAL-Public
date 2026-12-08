@@ -1,5 +1,5 @@
 #![cfg(windows)]
-#[path="support/owned_directory.rs"]
+#[path = "support/owned_directory.rs"]
 mod owned_directory;
 use std::sync::{
     Arc, Mutex,
@@ -28,7 +28,6 @@ struct Receiver {
     downloads: AtomicUsize,
     download_failure: AtomicUsize,
     revoke_on_decrypt: Mutex<Option<String>>,
-    revoke_on_resolve: Mutex<Option<String>>,
     revoke_on_download: Mutex<Option<String>>,
     revoke_on_decode: Mutex<Option<String>>,
     download_pause: Mutex<Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>>,
@@ -112,7 +111,6 @@ impl CapabilityProvider for Receiver {
     fn resolve_send_context(&self, a: &str, t: &str) -> AppResult<SendContext> {
         assert_eq!(a, self.account);
         assert_eq!(t, "filehelper");
-        if let Some(id)=self.revoke_on_resolve.lock().unwrap().take() { self.repository.revoke_token(&id)?; }
         Ok(self.context.lock().unwrap().clone())
     }
     fn poll_receive(&self, _: &str) -> AppResult<ReceiveBatch> {
@@ -214,6 +212,187 @@ async fn bot_stream_forwards_both_conversations_resumes_and_closes_on_revocation
     assert!(!second.contains("owned-person-a"));
     app.revoke_token_local(&reader.info.id).unwrap();
     assert!(frame(&mut resumed).await.contains("stream.closed"));
+}
+
+#[tokio::test]
+async fn inbound_native_quotes_use_the_same_verified_projection_in_http_sse_and_mcp() {
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use http_body_util::BodyExt;
+    use serde_json::{Value, json};
+    use tower::ServiceExt;
+    let f = Fixture::new();
+    let login = f.provider.context.lock().unwrap().sender_id.clone();
+    let private = "owned-peer";
+    let group = "owned-room@chatroom";
+    let samples = [
+        (
+            private,
+            "",
+            "reply &amp; more",
+            "<type>1</type><fromusr>owned-peer</fromusr><svrid>9007199254741993</svrid><content>private original</content>",
+        ),
+        (
+            group,
+            "different-current-reply-author:\n",
+            "group reply",
+            "<type>1</type><fromusr>owned-room@chatroom</fromusr><chatusr>owned-original-author</chatusr><svrid>18446744073709551615</svrid><content>group original</content>",
+        ),
+        (
+            group,
+            "different-current-reply-author:\n",
+            "reply without author",
+            "<type>49</type><fromusr>owned-room@chatroom</fromusr><displayname>only a nickname</displayname><svrid>9007199254741995</svrid><content><![CDATA[<msg><appmsg><type>5</type><title>card preview</title><url>https://example.invalid/public</url><thumburl>https://example.invalid/thumb</thumburl></appmsg></msg>]]></content>",
+        ),
+        (
+            private,
+            "",
+            "reply with missing original",
+            "<type>3</type><fromusr>owned-peer</fromusr><svrid>-9007199254741999</svrid><content><![CDATA[<msg><img thumburl='https://example.invalid/thumb'/></msg>]]></content>",
+        ),
+        (
+            group,
+            "",
+            "reply with mismatched conversation",
+            "<type>1</type><fromusr>another-room@chatroom</fromusr><chatusr>owned-original-author</chatusr><svrid>9007199254741997</svrid>",
+        ),
+        (
+            group,
+            "",
+            "reply with ambiguous identity",
+            "<type>1</type><fromusr>owned-room@chatroom</fromusr><chatusr>owned-original-author</chatusr><svrid>9007199254741999</svrid><svrid>9007199254742000</svrid>",
+        ),
+        (private, "", "reply without reference metadata", ""),
+    ];
+    for (i, (conversation, prefix, reply, reference)) in samples.iter().enumerate() {
+        *f.provider.route.lock().unwrap() = Some(ReceivedRoute {
+            sender: (*conversation).into(),
+            receiver: login.clone(),
+            conversation: (*conversation).into(),
+        });
+        let reference = if reference.is_empty() {
+            String::new()
+        } else {
+            format!("<refermsg>{reference}</refermsg>")
+        };
+        *f.provider.pending.lock().unwrap() = Some(ReceivedText {
+            sequence: i as u64 + 1,
+            native_message_id: (100 + i).to_string(),
+            text: String::new(),
+            message_type: 49,
+            metadata: Some(format!(
+                "{prefix}<msg><appmsg><type>57</type><title>{reply}</title>{reference}</appmsg></msg>"
+            )),
+        });
+        assert!(f.step().unwrap().stored);
+    }
+    f.message(samples.len() as u64 + 1, "800");
+    assert!(f.step().unwrap().stored);
+    let token = f
+        .app
+        .issue_token_local(
+            "owned quote read",
+            vec![f.account.clone()],
+            vec!["messages:read".into()],
+            1,
+        )
+        .unwrap();
+    f.app.enable_api(true);
+    let router = werc_http_api::router(Arc::new(f.app));
+    let request = |path: &str| {
+        Request::builder()
+            .uri(path)
+            .header("authorization", format!("Bearer {}", token.secret))
+    };
+    let account = &f.account;
+    let list = router
+        .clone()
+        .oneshot(
+            request(&format!(
+                "/api/v1/messages/native?account_id={account}&after=0"
+            ))
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(list.status().as_u16(), 200);
+    let json: Value =
+        serde_json::from_slice(&to_bytes(list.into_body(), 1 << 20).await.unwrap()).unwrap();
+    let rows = json["data"].as_array().unwrap();
+    assert_eq!(rows.len(), samples.len() + 1);
+    let expected = [
+        json!({"reply_text":"reply & more","target":{"conversation":private,"server_id":"9007199254741993","message_type":1,"text":"private original","preview":null,"author_id":private}}),
+        json!({"reply_text":"group reply","target":{"conversation":group,"server_id":"18446744073709551615","message_type":1,"text":"group original","preview":null,"author_id":"owned-original-author"}}),
+        json!({"reply_text":"reply without author","target":{"conversation":group,"server_id":"9007199254741995","message_type":49,"text":null,"preview":"card preview","author_id":null}}),
+        json!({"reply_text":"reply with missing original","target":{"conversation":private,"server_id":"-9007199254741999","message_type":3,"text":null,"preview":null,"author_id":private}}),
+        json!({"reply_text":"reply with mismatched conversation","target":{"conversation":null,"server_id":"9007199254741997","message_type":1,"text":null,"preview":null,"author_id":null}}),
+        json!({"reply_text":"reply with ambiguous identity","target":{"conversation":group,"server_id":null,"message_type":1,"text":null,"preview":null,"author_id":null}}),
+        json!({"reply_text":"reply without reference metadata","target":{"conversation":null,"server_id":null,"message_type":null,"text":null,"preview":null,"author_id":null}}),
+    ];
+    for (row, quote) in rows.iter().zip(&expected) {
+        assert_eq!(&row["quote"], quote);
+        assert_eq!(row["payload"]["message"]["text"], "");
+    }
+    assert_eq!(rows[1]["card"]["text"], "group reply");
+    assert!(rows.last().unwrap().get("quote").is_none());
+
+    let events = router
+        .clone()
+        .oneshot(
+            request(&format!(
+                "/api/v1/messages/native/stream?account_id={account}&after=0"
+            ))
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(events.status().as_u16(), 200);
+    let mut body = events.into_body();
+    let mut pending = String::new();
+    let mut quotes = Vec::new();
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        while quotes.len() < expected.len() {
+            let bytes = body.frame().await.unwrap().unwrap().into_data().unwrap();
+            pending.push_str(std::str::from_utf8(&bytes).unwrap());
+            while let Some((frame, remaining)) = pending.split_once("\n\n") {
+                if frame.lines().any(|line| line == "event: message.received") {
+                    let data = frame
+                        .lines()
+                        .find_map(|line| line.strip_prefix("data: "))
+                        .unwrap();
+                    let value: Value = serde_json::from_str(data).unwrap();
+                    if let Some(quote) = value.get("quote") {
+                        quotes.push(quote.clone());
+                    }
+                }
+                pending = remaining.to_owned();
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(quotes, expected);
+
+    let rpc = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_messages","arguments":{"account_id":account,"after":0}}});
+    let mcp = router
+        .oneshot(
+            request("/mcp/read")
+                .method("POST")
+                .header("content-type", "application/json")
+                .body(Body::from(rpc.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(mcp.status().as_u16(), 200);
+    let value: Value =
+        serde_json::from_slice(&to_bytes(mcp.into_body(), 1 << 20).await.unwrap()).unwrap();
+    assert_eq!(value["result"]["structuredContent"]["data"], json["data"]);
+    assert!(f.repo.sends(account).unwrap().is_empty());
 }
 
 fn video_observation(f: &Fixture) -> i64 {
@@ -382,15 +561,19 @@ fn video_transaction_rejects_stale_revisions_and_duplicate_without_orphan() {
 impl Fixture {
     fn revoke(&self, sequence: u64, id: &str, original: &str, session: &str) {
         *self.provider.pending.lock().unwrap() = Some(ReceivedText {
-            sequence, native_message_id: id.into(), text: String::new(), message_type: 10002,
-            metadata: Some(format!("<sysmsg><revokemsg><session>{session}</session><newmsgid>{original}</newmsgid><replacemsg>自动化测试撤回通知</replacemsg></revokemsg></sysmsg>")),
+            sequence,
+            native_message_id: id.into(),
+            text: String::new(),
+            message_type: 10002,
+            metadata: Some(format!(
+                "<sysmsg><revokemsg><session>{session}</session><newmsgid>{original}</newmsgid><replacemsg>自动化测试撤回通知</replacemsg></revokemsg></sysmsg>"
+            )),
         });
         self.step().unwrap();
     }
     fn new() -> Self {
-        let cleanup =
-            owned_directory::OwnedDirectory::new("werc-receive-fixture");
-        let dir=cleanup.0.clone();
+        let cleanup = owned_directory::OwnedDirectory::new("werc-receive-fixture");
+        let dir = cleanup.0.clone();
         let path = dir.join("state.sqlite3");
         let repo = Arc::new(SqliteRepository::open(&path).unwrap());
         let account = repo.register_account("owned receive fixture").unwrap().id;
@@ -437,7 +620,6 @@ impl Fixture {
             downloads: AtomicUsize::new(0),
             download_failure: AtomicUsize::new(0),
             revoke_on_decrypt: Mutex::new(None),
-            revoke_on_resolve: Mutex::new(None),
             revoke_on_download: Mutex::new(None),
             revoke_on_decode: Mutex::new(None),
             download_pause: Mutex::new(None),
@@ -449,7 +631,7 @@ impl Fixture {
             repo,
             provider,
             app,
-            _cleanup:cleanup,
+            _cleanup: cleanup,
         }
     }
     fn message(&self, sequence: u64, id: &str) {
@@ -476,111 +658,329 @@ impl Fixture {
 
 #[test]
 fn preservation_exact_original_deduplicates_reopens_and_keeps_after_disable() {
-    let f=Fixture::new();
-    f.app.configure_message_preservation_local(&f.account,"filehelper",true).unwrap();
-    f.message(1,"18446744073709551615"); f.step().unwrap();
-    f.revoke(2,"200","18446744073709551615","filehelper");
-    f.revoke(3,"201","18446744073709551615","filehelper");
-    let status=f.app.step_message_preservation_local(&f.account).unwrap();
-    assert_eq!(status.saved,1); assert_eq!(status.scanned_position,f.rows().last().unwrap().position);
-    let page=f.app.preserved_messages_local(&f.account,None,None,None).unwrap();
-    assert_eq!(page.data[0].state,"original_saved");
-    assert_eq!(page.data[0].text.as_deref(),Some("owned-private-body-never-sent"));
-    f.app.configure_message_preservation_local(&f.account,"filehelper",false).unwrap();
-    let app=Application::new(Arc::new(SqliteRepository::open(&f.path).unwrap()),f.provider.clone());
-    assert!(app.message_preservation_status_local(&f.account).unwrap().conversations.is_empty());
-    assert_eq!(app.preserved_messages_local(&f.account,None,None,Some("original_saved")).unwrap().data.len(),1);
-    for bytes in [std::fs::read(&f.path).unwrap(),std::fs::read(f.path.with_extension("sqlite3-wal")).unwrap_or_default()] {
-        assert!(!bytes.windows(b"owned-private-body-never-sent".len()).any(|w|w==b"owned-private-body-never-sent"));
+    let f = Fixture::new();
+    f.app
+        .configure_message_preservation_local(&f.account, "filehelper", true)
+        .unwrap();
+    f.message(1, "18446744073709551615");
+    f.step().unwrap();
+    f.revoke(2, "200", "18446744073709551615", "filehelper");
+    f.revoke(3, "201", "18446744073709551615", "filehelper");
+    let status = f.app.step_message_preservation_local(&f.account).unwrap();
+    assert_eq!(status.saved, 1);
+    assert_eq!(status.scanned_position, f.rows().last().unwrap().position);
+    let page = f
+        .app
+        .preserved_messages_local(&f.account, None, None, None)
+        .unwrap();
+    assert_eq!(page.data[0].state, "original_saved");
+    assert_eq!(
+        page.data[0].text.as_deref(),
+        Some("owned-private-body-never-sent")
+    );
+    f.app
+        .configure_message_preservation_local(&f.account, "filehelper", false)
+        .unwrap();
+    let app = Application::new(
+        Arc::new(SqliteRepository::open(&f.path).unwrap()),
+        f.provider.clone(),
+    );
+    assert!(
+        app.message_preservation_status_local(&f.account)
+            .unwrap()
+            .conversations
+            .is_empty()
+    );
+    assert_eq!(
+        app.preserved_messages_local(&f.account, None, None, Some("original_saved"))
+            .unwrap()
+            .data
+            .len(),
+        1
+    );
+    for bytes in [
+        std::fs::read(&f.path).unwrap(),
+        std::fs::read(f.path.with_extension("sqlite3-wal")).unwrap_or_default(),
+    ] {
+        assert!(
+            !bytes
+                .windows(b"owned-private-body-never-sent".len())
+                .any(|w| w == b"owned-private-body-never-sent")
+        );
     }
 }
 
 #[test]
 fn preservation_missing_original_fills_only_exact_identity_and_conversation() {
-    let f=Fixture::new();
-    f.app.configure_message_preservation_local(&f.account,"filehelper",true).unwrap();
-    f.revoke(1,"201","123","filehelper");
+    let f = Fixture::new();
+    f.app
+        .configure_message_preservation_local(&f.account, "filehelper", true)
+        .unwrap();
+    f.revoke(1, "201", "123", "filehelper");
     f.app.step_message_preservation_local(&f.account).unwrap();
-    assert_eq!(f.app.preserved_messages_local(&f.account,None,None,None).unwrap().data[0].state,"original_not_observed");
-    let login=f.provider.context.lock().unwrap().sender_id.clone();
-    *f.provider.route.lock().unwrap()=Some(ReceivedRoute{sender:"owned-other".into(),receiver:login,conversation:"owned-other".into()});
-    f.message(2,"123");f.step().unwrap();
+    assert_eq!(
+        f.app
+            .preserved_messages_local(&f.account, None, None, None)
+            .unwrap()
+            .data[0]
+            .state,
+        "original_not_observed"
+    );
+    let login = f.provider.context.lock().unwrap().sender_id.clone();
+    *f.provider.route.lock().unwrap() = Some(ReceivedRoute {
+        sender: "owned-other".into(),
+        receiver: login,
+        conversation: "owned-other".into(),
+    });
+    f.message(2, "123");
+    f.step().unwrap();
     f.app.step_message_preservation_local(&f.account).unwrap();
-    assert_eq!(f.app.preserved_messages_local(&f.account,None,None,None).unwrap().data[0].state,"original_not_observed");
-    *f.provider.route.lock().unwrap()=None;
-    f.message(3,"123");f.step().unwrap();
+    assert_eq!(
+        f.app
+            .preserved_messages_local(&f.account, None, None, None)
+            .unwrap()
+            .data[0]
+            .state,
+        "original_not_observed"
+    );
+    *f.provider.route.lock().unwrap() = None;
+    f.message(3, "123");
+    f.step().unwrap();
     f.app.step_message_preservation_local(&f.account).unwrap();
-    assert_eq!(f.app.preserved_messages_local(&f.account,None,None,None).unwrap().data[0].state,"original_saved");
-    assert!(f.app.preserved_messages_local(&f.account,None,Some("owned-other"),None).unwrap().data.is_empty());
-    assert!(f.app.preserved_messages_local(&f.account,None,None,Some("unknown")).is_err());
+    assert_eq!(
+        f.app
+            .preserved_messages_local(&f.account, None, None, None)
+            .unwrap()
+            .data[0]
+            .state,
+        "original_saved"
+    );
+    assert!(
+        f.app
+            .preserved_messages_local(&f.account, None, Some("owned-other"), None)
+            .unwrap()
+            .data
+            .is_empty()
+    );
+    assert!(
+        f.app
+            .preserved_messages_local(&f.account, None, None, Some("unknown"))
+            .is_err()
+    );
 }
 
 #[test]
 fn preservation_rejects_ambiguous_notices_and_rescan_does_not_multiply_errors() {
-    let f=Fixture::new();f.app.configure_message_preservation_local(&f.account,"filehelper",true).unwrap();
-    f.message(1,"123");f.step().unwrap();
-    f.revoke(2,"201","123","owned-other");
-    f.revoke(3,"202","0123","filehelper");
-    f.revoke(4,"203","0","filehelper");
-    let s=f.app.step_message_preservation_local(&f.account).unwrap();
-    assert_eq!(s.saved,0);assert_eq!(s.unrecognized_notices,3);
-    f.app.configure_message_preservation_local(&f.account,"owned-other",true).unwrap();
-    let s=f.app.step_message_preservation_local(&f.account).unwrap();
-    assert_eq!(s.saved,0);assert_eq!(s.unrecognized_notices,3);
-    assert_eq!(f.rows().len(),4); // No suppression of the original receive stream.
+    let f = Fixture::new();
+    f.app
+        .configure_message_preservation_local(&f.account, "filehelper", true)
+        .unwrap();
+    f.message(1, "123");
+    f.step().unwrap();
+    f.revoke(2, "201", "123", "owned-other");
+    f.revoke(3, "202", "0123", "filehelper");
+    f.revoke(4, "203", "0", "filehelper");
+    let s = f.app.step_message_preservation_local(&f.account).unwrap();
+    assert_eq!(s.saved, 0);
+    assert_eq!(s.unrecognized_notices, 3);
+    f.app
+        .configure_message_preservation_local(&f.account, "owned-other", true)
+        .unwrap();
+    let s = f.app.step_message_preservation_local(&f.account).unwrap();
+    assert_eq!(s.saved, 0);
+    assert_eq!(s.unrecognized_notices, 3);
+    assert_eq!(f.rows().len(), 4); // No suppression of the original receive stream.
 }
 
 #[test]
 fn preservation_checkpoint_rolls_back_on_storage_failure() {
-    let f=Fixture::new();f.app.configure_message_preservation_local(&f.account,"filehelper",true).unwrap();
-    f.message(1,"123");f.step().unwrap();f.revoke(2,"201","123","filehelper");
+    let f = Fixture::new();
+    f.app
+        .configure_message_preservation_local(&f.account, "filehelper", true)
+        .unwrap();
+    f.message(1, "123");
+    f.step().unwrap();
+    f.revoke(2, "201", "123", "filehelper");
     f.db().execute_batch("CREATE TRIGGER owned_preservation_failure BEFORE INSERT ON library_documents BEGIN SELECT RAISE(ABORT,'owned failure'); END;").unwrap();
     assert!(f.app.step_message_preservation_local(&f.account).is_err());
-    assert_eq!(f.app.message_preservation_status_local(&f.account).unwrap().scanned_position,0);
-    f.db().execute_batch("DROP TRIGGER owned_preservation_failure").unwrap();
-    assert_eq!(f.app.step_message_preservation_local(&f.account).unwrap().saved,1);
+    assert_eq!(
+        f.app
+            .message_preservation_status_local(&f.account)
+            .unwrap()
+            .scanned_position,
+        0
+    );
+    f.db()
+        .execute_batch("DROP TRIGGER owned_preservation_failure")
+        .unwrap();
+    assert_eq!(
+        f.app
+            .step_message_preservation_local(&f.account)
+            .unwrap()
+            .saved,
+        1
+    );
 }
 
 #[test]
 fn preservation_backup_restores_copies_without_enabling_another_account() {
-    let f=Fixture::new();f.app.configure_message_preservation_local(&f.account,"filehelper",true).unwrap();
-    f.message(1,"123");f.step().unwrap();f.revoke(2,"201","123","filehelper");
+    let f = Fixture::new();
+    f.app
+        .configure_message_preservation_local(&f.account, "filehelper", true)
+        .unwrap();
+    f.message(1, "123");
+    f.step().unwrap();
+    f.revoke(2, "201", "123", "filehelper");
     f.app.step_message_preservation_local(&f.account).unwrap();
-    let mut bytes=Vec::new();
-    f.app.backup_library_local(&f.account,"owned-password-123","owned-preservation-backup",&mut bytes).unwrap();
-    let restored=Fixture::new();let other=&restored.account;
-    restored.app.restore_library_local(other,"owned-password-123","owned-preservation-restore",&mut std::io::Cursor::new(bytes)).unwrap();
-    let status=restored.app.message_preservation_status_local(other).unwrap();
-    assert!(status.conversations.is_empty());assert_eq!(status.saved,1);
-    assert_eq!(restored.app.preserved_messages_local(other,None,None,None).unwrap().data[0].text.as_deref(),Some("owned-private-body-never-sent"));
+    let mut bytes = Vec::new();
+    f.app
+        .backup_library_local(
+            &f.account,
+            "owned-password-123",
+            "owned-preservation-backup",
+            &mut bytes,
+        )
+        .unwrap();
+    let restored = Fixture::new();
+    let other = &restored.account;
+    restored
+        .app
+        .restore_library_local(
+            other,
+            "owned-password-123",
+            "owned-preservation-restore",
+            &mut std::io::Cursor::new(bytes),
+        )
+        .unwrap();
+    let status = restored
+        .app
+        .message_preservation_status_local(other)
+        .unwrap();
+    assert!(status.conversations.is_empty());
+    assert_eq!(status.saved, 1);
+    assert_eq!(
+        restored
+            .app
+            .preserved_messages_local(other, None, None, None)
+            .unwrap()
+            .data[0]
+            .text
+            .as_deref(),
+        Some("owned-private-body-never-sent")
+    );
 }
 
 #[tokio::test]
 async fn preservation_api_and_mcp_enforce_read_and_write_scopes() {
-    use axum::{body::Body,http::Request};use http_body_util::BodyExt;use tower::ServiceExt;
-    let f=Fixture::new();
-    let reader=f.app.issue_token_local("owned preservation read",vec![f.account.clone()],vec!["messages:read".into()],1).unwrap();
-    let writer=f.app.issue_token_local("owned preservation write",vec![f.account.clone()],vec!["messages:read".into(),"operations:create".into()],1).unwrap();
-    let denied=f.app.issue_token_local("owned preservation denied",vec![f.account.clone()],vec!["accounts:read".into()],1).unwrap();
-    let other="owned-out-of-scope-account";
-    f.app.enable_api(true);let account=f.account.clone();let app=Arc::new(f.app);let router=werc_http_api::router(app.clone());
-    let call=|endpoint:&str,secret:&str,body:serde_json::Value| Request::builder().method("POST").uri(endpoint).header("Authorization",format!("Bearer {secret}")).header("Content-Type","application/json").body(Body::from(body.to_string())).unwrap();
-    for (secret,action,expected) in [(&reader.secret,"status",200),(&reader.secret,"list",200),(&reader.secret,"configure",403),(&reader.secret,"step",403),(&writer.secret,"configure",200),(&writer.secret,"step",200),(&denied.secret,"status",403)] {
-        let mut body=serde_json::json!({"action":action,"account_id":account});
-        if action=="configure"{body["conversation"]="filehelper".into();body["enabled"]=true.into();}
-        let response=router.clone().oneshot(call("/api/v1/messages/preservation",secret,body)).await.unwrap();
-        let status=response.status();let bytes=response.into_body().collect().await.unwrap().to_bytes();assert_eq!(status,expected,"{}",String::from_utf8_lossy(&bytes));
+    use axum::{body::Body, http::Request};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+    let f = Fixture::new();
+    let reader = f
+        .app
+        .issue_token_local(
+            "owned preservation read",
+            vec![f.account.clone()],
+            vec!["messages:read".into()],
+            1,
+        )
+        .unwrap();
+    let writer = f
+        .app
+        .issue_token_local(
+            "owned preservation write",
+            vec![f.account.clone()],
+            vec!["messages:read".into(), "operations:create".into()],
+            1,
+        )
+        .unwrap();
+    let denied = f
+        .app
+        .issue_token_local(
+            "owned preservation denied",
+            vec![f.account.clone()],
+            vec!["accounts:read".into()],
+            1,
+        )
+        .unwrap();
+    let other = "owned-out-of-scope-account";
+    f.app.enable_api(true);
+    let account = f.account.clone();
+    let app = Arc::new(f.app);
+    let router = werc_http_api::router(app.clone());
+    let call = |endpoint: &str, secret: &str, body: serde_json::Value| {
+        Request::builder()
+            .method("POST")
+            .uri(endpoint)
+            .header("Authorization", format!("Bearer {secret}"))
+            .header("Content-Type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    for (secret, action, expected) in [
+        (&reader.secret, "status", 200),
+        (&reader.secret, "list", 200),
+        (&reader.secret, "configure", 403),
+        (&reader.secret, "step", 403),
+        (&writer.secret, "configure", 200),
+        (&writer.secret, "step", 200),
+        (&denied.secret, "status", 403),
+    ] {
+        let mut body = serde_json::json!({"action":action,"account_id":account});
+        if action == "configure" {
+            body["conversation"] = "filehelper".into();
+            body["enabled"] = true.into();
+        }
+        let response = router
+            .clone()
+            .oneshot(call("/api/v1/messages/preservation", secret, body))
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(status, expected, "{}", String::from_utf8_lossy(&bytes));
     }
-    assert_eq!(router.clone().oneshot(call("/api/v1/messages/preservation",&writer.secret,serde_json::json!({"action":"status","account_id":other}))).await.unwrap().status(),403);
-    for (action,is_error) in [("status",false),("list",false),("configure",true),("step",true)] {
-        let mut body=serde_json::json!({"action":action,"account_id":account});
-        if action=="configure"{body["conversation"]="filehelper".into();body["enabled"]=false.into();}
-        let rpc=serde_json::json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"api_read","arguments":{"method":"POST","path":"/api/v1/messages/preservation","body":body}}});
-        let response=router.clone().oneshot(call("/mcp/read",&writer.secret,rpc)).await.unwrap();
-        let value:serde_json::Value=serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
-        assert_eq!(value["result"]["isError"],is_error,"{value}");
+    assert_eq!(
+        router
+            .clone()
+            .oneshot(call(
+                "/api/v1/messages/preservation",
+                &writer.secret,
+                serde_json::json!({"action":"status","account_id":other})
+            ))
+            .await
+            .unwrap()
+            .status(),
+        403
+    );
+    for (action, is_error) in [
+        ("status", false),
+        ("list", false),
+        ("configure", true),
+        ("step", true),
+    ] {
+        let mut body = serde_json::json!({"action":action,"account_id":account});
+        if action == "configure" {
+            body["conversation"] = "filehelper".into();
+            body["enabled"] = false.into();
+        }
+        let rpc = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"api_read","arguments":{"method":"POST","path":"/api/v1/messages/preservation","body":body}}});
+        let response = router
+            .clone()
+            .oneshot(call("/mcp/read", &writer.secret, rpc))
+            .await
+            .unwrap();
+        let value: serde_json::Value =
+            serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        assert_eq!(value["result"]["isError"], is_error, "{value}");
     }
-    assert_eq!(app.message_preservation_status_local(&account).unwrap().conversations,vec!["filehelper"]);
+    assert_eq!(
+        app.message_preservation_status_local(&account)
+            .unwrap()
+            .conversations,
+        vec!["filehelper"]
+    );
 }
 
 #[test]
@@ -681,6 +1081,7 @@ fn stale_connection_revision_and_cursor_fail_compare_and_swap() {
     assert_eq!(
         f.repo
             .commit_receive(&ReceiveCommit {
+                resolve_author: false,
                 voice: None,
                 account_id: &f.account,
                 connection_revision: -1,
@@ -703,6 +1104,7 @@ fn stale_connection_revision_and_cursor_fail_compare_and_swap() {
     assert!(
         f.repo
             .commit_receive(&ReceiveCommit {
+                resolve_author: false,
                 voice: None,
                 account_id: &f.account,
                 connection_revision: revision,
@@ -912,7 +1314,7 @@ fn v11_wal_upgrade_preserves_existing_protected_bytes_and_verified_backup() {
     assert_eq!(
         old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        22
+        werc_infrastructure::CURRENT_SCHEMA_VERSION
     );
     let backups = std::fs::read_dir(&dir)
         .unwrap()
@@ -990,7 +1392,7 @@ fn typed_metadata_is_encrypted_durable_and_ack_loss_never_duplicates() {
 }
 #[test]
 fn additional_observed_types_survive_reopen_and_project_safe_display_cards() {
-    let f=Fixture::new();
+    let f = Fixture::new();
     for (i,(kind,metadata,expected)) in [
         (37,"<msg content='自动化测试验证' ticket='private-ticket'/>","friend_request"),
         (42,"<msg username='owned-contact' nickname='自动化测试名片'/>","contact"),
@@ -1054,23 +1456,6 @@ fn legacy_text_json_stays_identical_and_decodes_as_text() {
     assert_eq!(old.message_type, 1);
     assert!(old.metadata.is_none());
     assert_eq!(serde_json::to_value(old).unwrap(), value);
-}
-
-#[test]
-fn native_text_source_survives_encrypted_storage_and_readback() {
-    let f=Fixture::new();
-    let source="<msgsource><atuserlist><![CDATA[owned-fixture]]></atuserlist></msgsource>";
-    *f.provider.pending.lock().unwrap()=Some(ReceivedText {
-        sequence:1,native_message_id:"992".into(),text:"@ウェンティ hello".into(),
-        message_type:1,metadata:Some(source.into()),
-    });
-    assert!(f.step().unwrap().stored);
-    assert_eq!(f.provider.acks.load(Ordering::SeqCst),1);
-    let rows=f.rows();
-    assert_eq!(rows[0].payload.message.metadata.as_deref(),Some(source));
-    assert_eq!(rows[0].payload.message.text,"@ウェンティ hello");
-    // Re-read encrypted storage; metadata and body remain distinct.
-    assert_eq!(f.rows()[0].payload.message.metadata.as_deref(),Some(source));
 }
 
 fn image_observation(f: &Fixture) -> i64 {
@@ -1356,32 +1741,68 @@ async fn native_image_api_handles_verified_group_envelope_and_reports_invalid_me
     let f = Fixture::new();
     let login = f.provider.context.lock().unwrap().sender_id.clone();
     *f.provider.route.lock().unwrap() = Some(ReceivedRoute {
-        sender: "owned@chatroom".into(), receiver: login, conversation: "owned@chatroom".into(),
+        sender: "owned@chatroom".into(),
+        receiver: login,
+        conversation: "owned@chatroom".into(),
     });
     let sample = include_str!("../../../tests/fixtures/received-image-group-1823-synthetic.xml");
-    for (sequence, metadata) in [(1, sample.to_owned()), (2, sample.replace("cdnmidimgurl=", "missingkey="))] {
+    for (sequence, metadata) in [
+        (1, sample.to_owned()),
+        (2, sample.replace("cdnmidimgurl=", "missingkey=")),
+    ] {
         *f.provider.pending.lock().unwrap() = Some(ReceivedText {
-            sequence, native_message_id: (9000 + sequence).to_string(), text: String::new(),
-            message_type: 3, metadata: Some(metadata),
+            sequence,
+            native_message_id: (9000 + sequence).to_string(),
+            text: String::new(),
+            message_type: 3,
+            metadata: Some(metadata),
         });
         f.step().unwrap();
     }
     let positions: Vec<_> = f.rows().iter().map(|r| r.position).collect();
-    let writer = f.app.issue_token_local("writer", vec![f.account.clone()],
-        vec!["messages:read".into(), "media:write".into()], 1).unwrap();
+    let writer = f
+        .app
+        .issue_token_local(
+            "writer",
+            vec![f.account.clone()],
+            vec!["messages:read".into(), "media:write".into()],
+            1,
+        )
+        .unwrap();
     f.app.enable_api(true);
     let router = werc_http_api::router(Arc::new(f.app));
-    let req = |pos| Request::builder().method("POST")
-        .uri(format!("/api/v1/messages/native/{pos}/image?account_id={}", f.account))
-        .header("Authorization", format!("Bearer {}", writer.secret))
-        .body(Body::empty()).unwrap();
-    assert_eq!(router.clone().oneshot(req(positions[0])).await.unwrap().status(), 200);
+    let req = |pos| {
+        Request::builder()
+            .method("POST")
+            .uri(format!(
+                "/api/v1/messages/native/{pos}/image?account_id={}",
+                f.account
+            ))
+            .header("Authorization", format!("Bearer {}", writer.secret))
+            .body(Body::empty())
+            .unwrap()
+    };
+    assert_eq!(
+        router
+            .clone()
+            .oneshot(req(positions[0]))
+            .await
+            .unwrap()
+            .status(),
+        200
+    );
     let response = router.oneshot(req(positions[1])).await.unwrap();
     assert_eq!(response.status(), 422);
-    let body: serde_json::Value = serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
     assert_eq!(body["error"]["code"], "RECEIVED_MEDIA_INVALID");
     assert_eq!(body["error"]["retryable"], false);
-    assert!(body["error"]["message"].as_str().unwrap().contains("请勿原样重试"));
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("请勿原样重试")
+    );
     assert_eq!(f.provider.downloads.load(Ordering::SeqCst), 1);
 }
 
@@ -2343,61 +2764,131 @@ fn routed_video_keeps_login_binding_and_existing_media_transactions() {
     assert_eq!(f.rows()[0].payload.target_id, "owned-group@chatroom");
 }
 
-#[test]
-fn native_identity_works_without_history_and_does_not_consume_messages() {
-    let f=Fixture::new();
-    f.provider.context.lock().unwrap().execution_mode=SendExecutionMode::Native;
-    let p=Principal{id:"owned".into(),account_ids:vec![f.account.clone()],scopes:vec!["connections:read".into(),"messages:read".into()]};
-    let identity=f.app.native_connection_identity(&p,&f.account).unwrap();
-    assert_eq!(identity.self_id,"owned-private-identity");
-    assert_eq!(identity.account_id,f.account);
-    assert!(f.rows().is_empty());
-    assert_eq!(f.provider.acks.load(Ordering::SeqCst),0);
-    assert_eq!(f.provider.downloads.load(Ordering::SeqCst),0);
-}
-#[test]
-fn native_identity_rejects_wrong_scope_account_and_non_native_provider() {
-    let f=Fixture::new();
-    let mut p=Principal{id:"owned".into(),account_ids:vec![f.account.clone()],scopes:vec!["connections:read".into()]};
-    assert!(f.app.native_connection_identity(&p,&f.account).is_err());
-    p.scopes.push("messages:read".into());
-    assert_eq!(f.app.native_connection_identity(&p,&f.account).unwrap_err().code,"NATIVE_REQUIRED");
-    assert!(f.app.native_connection_identity(&p,"other-account").is_err());
-    f.provider.context.lock().unwrap().execution_mode=SendExecutionMode::Native;
-    f.provider.context.lock().unwrap().identity_verified=false;
-    assert!(f.app.native_connection_identity(&p,&f.account).is_err());
-}
-
 #[tokio::test]
-async fn native_identity_http_requires_current_authorization() {
-    use axum::{body::Body, http::Request};
-    use http_body_util::BodyExt;
+async fn exact_observation_lookup_scopes_account_conversation_and_full_id() {
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
     use tower::ServiceExt;
     let f = Fixture::new();
-    f.provider.context.lock().unwrap().execution_mode=SendExecutionMode::Native;
-    let token=f.app.issue_token_local("owned-identity",vec![f.account.clone()],vec!["connections:read".into(),"messages:read".into()],1).unwrap();
-    let restricted=f.app.issue_token_local("owned-restricted",vec![f.account.clone()],vec!["connections:read".into()],1).unwrap();
+    let login = f.provider.context.lock().unwrap().sender_id.clone();
+    *f.provider.route.lock().unwrap() = Some(ReceivedRoute {
+        sender: "owned@chatroom".into(),
+        receiver: login,
+        conversation: "owned@chatroom".into(),
+    });
+    *f.provider.pending.lock().unwrap() = Some(ReceivedText { sequence: 1, native_message_id: "18446744073709551615".into(), text:String::new(), message_type:49, metadata:Some("owned-peer:\n<msg><appmsg><type>6</type><title>Owned.PDF</title><appattach><totallen>17</totallen><aeskey>not-a-display-field</aeskey></appattach></appmsg></msg>".into()) });
+    f.step().unwrap();
+    let position = f.rows()[0].position;
+    let token = f
+        .app
+        .issue_token_local(
+            "owned-lookup-test",
+            vec![f.account.clone()],
+            vec!["messages:read".into()],
+            1,
+        )
+        .unwrap();
     f.app.enable_api(true);
-    let account=f.account.clone();
-    let app=Arc::new(f.app);
-    let router=werc_http_api::router(app.clone());
-    let request=|secret:&str,account:&str| Request::builder().uri(format!("/api/v1/connections/native-identity?account_id={account}")).header("Authorization",format!("Bearer {secret}")).body(Body::empty()).unwrap();
-    let response=router.clone().oneshot(request(&token.secret,&account)).await.unwrap();
-    assert_eq!(response.status(),200);
-    let body=response.into_body().collect().await.unwrap().to_bytes();
-    let value:serde_json::Value=serde_json::from_slice(&body).unwrap();
-    assert_eq!(value["data"]["self"],"owned-private-identity");
-    assert_eq!(value["data"]["account_id"],account);
-    assert_eq!(value["data"]["version"],1);
-    assert_eq!(router.clone().oneshot(request(&restricted.secret,&account)).await.unwrap().status(),403);
-    assert_eq!(router.clone().oneshot(request(&token.secret,"other-account")).await.unwrap().status(),403);
-    *f.provider.revoke_on_resolve.lock().unwrap()=Some(token.info.id.clone());
-    let revoked=router.clone().oneshot(request(&token.secret,&account)).await.unwrap();
-    assert_eq!(revoked.status(),401);
-    let body=revoked.into_body().collect().await.unwrap().to_bytes();
-    assert!(!body.windows(22).any(|v| v==b"owned-private-identity"));
-    assert_eq!(router.oneshot(request(&token.secret,&account)).await.unwrap().status(),401);
-    assert!(f.repo.received_texts(&account,0,100).unwrap().is_empty());
-    assert_eq!(f.provider.acks.load(Ordering::SeqCst),0);
-    assert_eq!(f.provider.downloads.load(Ordering::SeqCst),0);
+    let app = Arc::new(f.app);
+    let router = werc_http_api::router(app);
+    for (account, conversation, id, status) in [
+        (
+            f.account.as_str(),
+            "owned%40chatroom",
+            "18446744073709551615",
+            200,
+        ),
+        (f.account.as_str(), "owned%40chatroom", "-1", 200),
+        (
+            f.account.as_str(),
+            "other%40chatroom",
+            "18446744073709551615",
+            404,
+        ),
+        (
+            f.account.as_str(),
+            "owned%40chatroom",
+            "18446744073709551614",
+            404,
+        ),
+        (f.account.as_str(), "owned%40chatroom", "0", 400),
+        (
+            "not-allowed",
+            "owned%40chatroom",
+            "18446744073709551615",
+            403,
+        ),
+    ] {
+        let response = router.clone().oneshot(Request::builder().uri(format!("/api/v1/messages/native/lookup?account_id={account}&conversation={conversation}&server_id={id}")).header("Authorization",format!("Bearer {}",token.secret)).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status().as_u16(), status);
+        let json: serde_json::Value =
+            serde_json::from_slice(&to_bytes(response.into_body(), 1 << 20).await.unwrap())
+                .unwrap();
+        if status == 200 {
+            assert_eq!(json["data"]["position"], position);
+            assert_eq!(
+                json["data"]["payload"]["message"]["native_message_id"],
+                "18446744073709551615"
+            );
+            assert_eq!(
+                json["data"]["file"],
+                serde_json::json!({"name":"Owned.PDF","size_bytes":17,"extension":"pdf"})
+            );
+            assert_eq!(json["data"]["mentions"]["source"], "unknown");
+        }
+    }
+    let mcp = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"api_read","arguments":{"method":"GET","path":format!("/api/v1/messages/native/lookup?account_id={}&conversation=owned%40chatroom&server_id=-1",f.account)}}});
+    let response = router
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/mcp/read")
+                .header("Authorization", format!("Bearer {}", token.secret))
+                .header("Content-Type", "application/json")
+                .body(Body::from(mcp.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    let json: serde_json::Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 1 << 20).await.unwrap()).unwrap();
+    assert_eq!(json["result"]["structuredContent"]["status"], 200);
+    assert_eq!(
+        json["result"]["structuredContent"]["body"]["data"]["position"],
+        position
+    );
+}
+
+#[test]
+fn authenticated_group_short_video_uses_existing_video_download_and_read() {
+    let f = Fixture::new();
+    let login = f.provider.context.lock().unwrap().sender_id.clone();
+    *f.provider.route.lock().unwrap() = Some(ReceivedRoute {
+        sender: "owned@chatroom".into(),
+        receiver: login,
+        conversation: "owned@chatroom".into(),
+    });
+    *f.provider.pending.lock().unwrap() = Some(ReceivedText {
+        sequence: 1,
+        native_message_id: "6000000000062".into(),
+        text: String::new(),
+        message_type: 62,
+        metadata: Some(format!(
+            "owned-peer:\n<msg><videomsg aeskey=\"{}\" cdnvideourl=\"aabb\" length=\"100\"/></msg>",
+            "ab".repeat(16)
+        )),
+    });
+    f.step().unwrap();
+    let position = f.rows()[0].position;
+    f.app.receive_video_local(&f.account, position).unwrap();
+    assert_eq!(
+        f.app
+            .received_video_content_local(&f.account, position)
+            .unwrap()
+            .as_slice(),
+        include_bytes!("../../../tests/fixtures/owned-video.mp4")
+    );
 }

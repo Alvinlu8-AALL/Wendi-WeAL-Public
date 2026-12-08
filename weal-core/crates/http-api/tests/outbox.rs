@@ -1,5 +1,5 @@
 #![cfg(windows)]
-#[path="support/owned_directory.rs"]
+#[path = "support/owned_directory.rs"]
 mod owned_directory;
 use chrono::Utc;
 use std::sync::{
@@ -254,7 +254,11 @@ impl CapabilityProvider for SyntheticSender {
     fn capabilities(&self) -> Vec<Capability> {
         let mut c = Capability::pending("messages.send_voice", "自有模拟语音，不访问微信");
         c.evidence = werc_domain::capability::Evidence::FixtureVerified;
-        c.availability = werc_domain::capability::Availability::Ready;
+        c.availability = if self.mode.load(Ordering::SeqCst) == 12 {
+            werc_domain::capability::Availability::NeedsSetup
+        } else {
+            werc_domain::capability::Availability::Ready
+        };
         let mut image = c.clone();
         image.id = "messages.send_image".into();
         let mut file = c.clone();
@@ -263,10 +267,11 @@ impl CapabilityProvider for SyntheticSender {
         video.id = "messages.send_video".into();
         let mut emoticon = c.clone();
         emoticon.id = "messages.send_emoticon".into();
-        let mut capabilities=vec![c, image, file, video, emoticon];
-        if self.mode.load(Ordering::SeqCst)==6 {
-            let mut blocked=Capability::pending("messages.send_mentions","当前精确构建尚未开放群提及");
-            blocked.availability=werc_domain::capability::Availability::Blocked;
+        let mut capabilities = vec![c, image, file, video, emoticon];
+        if self.mode.load(Ordering::SeqCst) == 6 {
+            let mut blocked =
+                Capability::pending("messages.send_mentions", "当前精确构建尚未开放群提及");
+            blocked.availability = werc_domain::capability::Availability::Blocked;
             capabilities.push(blocked);
         }
         capabilities
@@ -338,7 +343,11 @@ impl CapabilityProvider for SyntheticSender {
             outbox_id: s.outbox_id.into(),
             attempt_id: s.attempt_id.into(),
             context_digest: s.context_digest.into(),
-            evidence: SendEvidence::RecipientConfirmed,
+            evidence: if self.mode.load(Ordering::SeqCst) == 11 {
+                SendEvidence::Unknown
+            } else {
+                SendEvidence::RecipientConfirmed
+            },
             provider_reference: reference.map(str::to_owned),
         })
     }
@@ -700,13 +709,13 @@ async fn voice_api_requires_its_own_scope_and_never_approves_or_sends() {
     let voice = issue("messages:send_voice");
     f.application.enable_api(true);
     let router = werc_http_api::router(f.application.clone());
-    let request = |secret: &str, method: &str, uri: &str, body: serde_json::Value| {
+    let request = |secret: &str, method: &str, uri: &str, body: serde_json::Value, key: &str| {
         Request::builder()
             .method(method)
             .uri(uri)
             .header("Authorization", format!("Bearer {secret}"))
             .header("Content-Type", "application/json")
-            .header("Idempotency-Key", "owned-voice-api-0001")
+            .header("Idempotency-Key", key)
             .body(Body::from(body.to_string()))
             .unwrap()
     };
@@ -718,7 +727,8 @@ async fn voice_api_requires_its_own_scope_and_never_approves_or_sends() {
                 &text.secret,
                 "POST",
                 "/api/v1/messages/send-voice",
-                input.clone()
+                input.clone(),
+                "owned-voice-api-0001",
             ))
             .await
             .unwrap()
@@ -731,7 +741,8 @@ async fn voice_api_requires_its_own_scope_and_never_approves_or_sends() {
             &voice.secret,
             "POST",
             "/api/v1/messages/send-voice",
-            input,
+            input.clone(),
+            "owned-voice-api-0001",
         ))
         .await
         .unwrap();
@@ -743,6 +754,34 @@ async fn voice_api_requires_its_own_scope_and_never_approves_or_sends() {
     assert_eq!(f.provider.calls.load(Ordering::SeqCst), 0);
     let id = body["data"]["metadata"]["id"].as_str().unwrap();
     let uri = format!("/api/v1/outbox/{id}?account_id={}", f.account);
+    f.provider.mode.store(12, Ordering::SeqCst);
+    for (key, expected) in [
+        ("owned-voice-api-0001", 200),
+        ("owned-voice-while-offline", 501),
+    ] {
+        let response = router
+            .clone()
+            .oneshot(request(
+                &voice.secret,
+                "POST",
+                "/api/v1/messages/send-voice",
+                input.clone(),
+                key,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), expected);
+        let body: serde_json::Value =
+            serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
+        if expected == 200 {
+            assert_eq!(body["data"]["metadata"]["id"], id);
+            assert_eq!(body["data"]["state"], "awaiting_approval");
+        } else {
+            assert_eq!(body["error"]["code"], "CAPABILITY_NOT_IMPLEMENTED");
+        }
+    }
+    f.provider.mode.store(0, Ordering::SeqCst);
     assert_eq!(
         router
             .clone()
@@ -750,7 +789,8 @@ async fn voice_api_requires_its_own_scope_and_never_approves_or_sends() {
                 &voice.secret,
                 "DELETE",
                 &uri,
-                serde_json::Value::Null
+                serde_json::Value::Null,
+                "owned-voice-api-0001",
             ))
             .await
             .unwrap()
@@ -1124,9 +1164,8 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let cleanup =
-            owned_directory::OwnedDirectory::new("werc-send-fixture");
-        let directory=cleanup.0.clone();
+        let cleanup = owned_directory::OwnedDirectory::new("werc-send-fixture");
+        let directory = cleanup.0.clone();
 
         let repository =
             Arc::new(SqliteRepository::open(&directory.join("state.sqlite3")).unwrap());
@@ -1178,7 +1217,7 @@ impl Fixture {
             repository,
             provider,
             application,
-            _cleanup:cleanup,
+            _cleanup: cleanup,
         }
     }
     fn draft(&self, key: &str) -> SendStatus {

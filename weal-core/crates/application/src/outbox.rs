@@ -12,6 +12,32 @@ use uuid::Uuid;
 use werc_domain::{AppError, AppResult, Principal, outbox::*};
 use zeroize::Zeroizing;
 
+struct ReceiptQueryPermit<'a> {
+    app: &'a Application,
+    id: &'a str,
+}
+
+impl Drop for ReceiptQueryPermit<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut active) = self.app.receipt_queries.lock() {
+            active.remove(self.id);
+        }
+    }
+}
+
+enum SendCompletion {
+    Receipt(ProtectedReceipt),
+    Unknown(String),
+}
+
+pub(crate) struct PendingSendCompletion {
+    account: String,
+    outbox_id: String,
+    attempt: String,
+    native: bool,
+    completion: SendCompletion,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ApprovalProof {
@@ -54,7 +80,9 @@ fn payload_kind(payload: &TextSendPayload) -> AppResult<(&'static str, u32)> {
         {
             return Err(corrupt());
         }
-        if moment.video.is_some() { return Ok(("video-moment-request", 12)); }
+        if moment.video.is_some() {
+            return Ok(("video-moment-request", 12));
+        }
         if moment.interaction.is_some() {
             return Ok(("moment-interaction-request", 11));
         }
@@ -154,7 +182,7 @@ fn send_permission(version: u32) -> &'static str {
     }
 }
 impl Application {
-    fn outbox_secret(&self, account: &str) -> AppResult<Zeroizing<Vec<u8>>> {
+    pub(crate) fn outbox_secret(&self, account: &str) -> AppResult<Zeroizing<Vec<u8>>> {
         let context = format!("WeRC/outbox-index/v1/{account}");
         let wrapped = if let Some(key) = self.repository.send_secret(account, None)? {
             key
@@ -186,9 +214,16 @@ impl Application {
         value: &T,
     ) -> AppResult<String> {
         let key = self.outbox_secret(account)?;
+        Self::send_digest_with_key(&key, kind, value)
+    }
+    pub(crate) fn send_digest_with_key<T: Serialize>(
+        key: &[u8],
+        kind: &str,
+        value: &T,
+    ) -> AppResult<String> {
         let bytes = encode(&(kind, value))?;
         let mut mac =
-            <Hmac<Sha256> as Mac>::new_from_slice(&key).map_err(|_| AppError::internal())?;
+            <Hmac<Sha256> as Mac>::new_from_slice(key).map_err(|_| AppError::internal())?;
         mac.update(&bytes);
         Ok(hex::encode(mac.finalize().into_bytes()))
     }
@@ -348,6 +383,7 @@ impl Application {
         {
             return Ok(existing);
         }
+        self.require_wechat_capability(p, account, "messages:send_voice", "messages.send_voice")?;
         self.prepare_client_target_if_needed(p, account, target)?;
         let draft = self.prepare_voice_send(&p.id, account, target, asset_id, key)?;
         self.finish_client_send(p, draft)
@@ -414,20 +450,36 @@ impl Application {
         Ok(encoded)
     }
     fn require_send_features(&self, payload: &TextSendPayload) -> AppResult<()> {
-        let mut ids=Vec::new();
-        if !payload.mentions.is_empty() {ids.push("messages.send_mentions");}
-        if payload.quote.is_some() {ids.push("messages.send_quote");}
-        if let Some(moment)=&payload.moment {
-            if let Some(action)=&moment.interaction {
+        let mut ids = Vec::new();
+        if !payload.mentions.is_empty() {
+            ids.push("messages.send_mentions");
+        }
+        if payload.quote.is_some() {
+            ids.push("messages.send_quote");
+        }
+        if let Some(moment) = &payload.moment {
+            if let Some(action) = &moment.interaction {
                 ids.push("moments.interact");
-                if matches!(action.action,MomentActionKind::Reply) {ids.push("moments.reply");}
-            }else{ids.push("moments.publish");}
+                if matches!(action.action, MomentActionKind::Reply) {
+                    ids.push("moments.reply");
+                }
+            } else {
+                ids.push("moments.publish");
+            }
         }
         if !ids.is_empty() {
             for capability in self.provider.capabilities() {
-                if ids.contains(&capability.id.as_str()) && matches!(capability.availability,
-                    werc_domain::capability::Availability::Blocked|werc_domain::capability::Availability::Unsupported) {
-                    return Err(AppError::new("NATIVE_FEATURE_UNAVAILABLE",&capability.reason));
+                if ids.contains(&capability.id.as_str())
+                    && matches!(
+                        capability.availability,
+                        werc_domain::capability::Availability::Blocked
+                            | werc_domain::capability::Availability::Unsupported
+                    )
+                {
+                    return Err(AppError::new(
+                        "NATIVE_FEATURE_UNAVAILABLE",
+                        &capability.reason,
+                    ));
                 }
             }
         }
@@ -590,11 +642,18 @@ impl Application {
         p.require_account(account)?;
         self.repository.send_status(account, id)
     }
-    pub fn send_local_record_status(&self, p:&Principal, account:&str, id:&str) -> AppResult<Option<LocalRecordStatus>> {
-        let status=self.send_status(p,account,id)?;
-        let (metadata,payload)=self.decrypt_send(account,id)?;
-        if metadata!=status.metadata {return Err(corrupt());}
-        self.send_local_record(&status,&payload)
+    pub fn send_local_record_status(
+        &self,
+        p: &Principal,
+        account: &str,
+        id: &str,
+    ) -> AppResult<Option<LocalRecordStatus>> {
+        let status = self.send_status(p, account, id)?;
+        let (metadata, payload) = self.decrypt_send(account, id)?;
+        if metadata != status.metadata {
+            return Err(corrupt());
+        }
+        self.send_local_record(&status, &payload)
     }
     pub fn approve_text_send_local(
         &self,
@@ -678,9 +737,6 @@ impl Application {
         key: &str,
         content: ClientContent<'_>,
     ) -> AppResult<Option<SendStatus>> {
-        if !p.scopes.iter().any(|scope| scope == "messages:execute") {
-            return Ok(None);
-        }
         if !(16..=128).contains(&key.len()) || !key.bytes().all(|b| b.is_ascii_graphic()) {
             return Err(AppError::new(
                 "INVALID_ARGUMENT",
@@ -697,7 +753,9 @@ impl Application {
         let (_, payload) = self.decrypt_send(account, &existing.metadata.id)?;
         let same_target = if matches!(
             &content,
-            ClientContent::Moment(..) | ClientContent::MomentAction(..) | ClientContent::MomentVideo(..)
+            ClientContent::Moment(..)
+                | ClientContent::MomentAction(..)
+                | ClientContent::MomentVideo(..)
         ) {
             payload.context.target_id == payload.context.sender_id
         } else {
@@ -706,10 +764,14 @@ impl Application {
         let same = same_target
             && match content {
                 ClientContent::MomentVideo(text, video, cover, visibility) => {
-                    existing.metadata.schema_version == 12 && payload.text == text
-                        && payload.moment.as_ref().is_some_and(|m| m.visibility == visibility
-                            && m.video.as_ref().is_some_and(|v| v.file.asset_id == video)
-                            && m.images.len() == 1 && m.images[0].asset_id == cover)
+                    existing.metadata.schema_version == 12
+                        && payload.text == text
+                        && payload.moment.as_ref().is_some_and(|m| {
+                            m.visibility == visibility
+                                && m.video.as_ref().is_some_and(|v| v.file.asset_id == video)
+                                && m.images.len() == 1
+                                && m.images[0].asset_id == cover
+                        })
                 }
                 ClientContent::MomentAction(text, action) => {
                     existing.metadata.schema_version == 11
@@ -799,6 +861,7 @@ impl Application {
         scheduled_at: Option<i64>,
         approver: &str,
     ) -> AppResult<SendStatus> {
+        let _work = self.begin_background_work()?;
         let (metadata, payload) = self.decrypt_send(account, id)?;
         validate_text_limit(&payload)?;
         if metadata.request_digest != expected_digest {
@@ -847,7 +910,7 @@ impl Application {
         let proof = self
             .provider
             .protect_key(&protection("approval", account, id), &proof)?;
-        self.repository.approve_timed_send(
+        let status = self.repository.approve_timed_send(
             account,
             id,
             expected_digest,
@@ -857,7 +920,9 @@ impl Application {
                 expires_at: until,
             },
             &proof,
-        )
+        )?;
+        self.send_ready.notify_one();
+        Ok(status)
     }
     pub fn cancel_send_local(&self, account: &str, id: &str) -> AppResult<SendStatus> {
         self.ensure_account(account)?;
@@ -899,11 +964,11 @@ impl Application {
             deadline_unix: status.approval_expires_at.ok_or_else(corrupt)?,
         })
     }
-    fn save_send_receipt(
+    fn protect_send_receipt(
         &self,
         status: &SendStatus,
         receipt: SendReceipt,
-    ) -> AppResult<SendStatus> {
+    ) -> AppResult<ProtectedReceipt> {
         if receipt.outbox_id != status.metadata.id
             || Some(receipt.attempt_id.as_str()) != status.attempt_id.as_deref()
             || receipt.context_digest != status.metadata.context_digest
@@ -922,22 +987,85 @@ impl Application {
             &protection("receipt", &status.metadata.account_id, &status.metadata.id),
             &bytes,
         )?;
+        if protected.is_empty() || protected.len() > 16384 {
+            return Err(AppError::new("INVALID_ARGUMENT", "回执保护数据超限"));
+        }
+        Ok(ProtectedReceipt {
+            outbox_id: receipt.outbox_id,
+            attempt_id: receipt.attempt_id,
+            context_digest: receipt.context_digest,
+            evidence: receipt.evidence,
+            protected,
+        })
+    }
+
+    fn save_send_receipt(
+        &self,
+        status: &SendStatus,
+        receipt: SendReceipt,
+    ) -> AppResult<SendStatus> {
         self.repository.record_send_receipt(
             &status.metadata.account_id,
-            &ProtectedReceipt {
-                outbox_id: receipt.outbox_id,
-                attempt_id: receipt.attempt_id,
-                context_digest: receipt.context_digest,
-                evidence: receipt.evidence,
-                protected,
-            },
+            &self.protect_send_receipt(status, receipt)?,
         )
     }
+
+    fn flush_send_completion(
+        &self,
+        pending: &mut Option<PendingSendCompletion>,
+    ) -> AppResult<Option<SendStatus>> {
+        let Some(write) = pending.as_ref() else {
+            return Ok(None);
+        };
+        let result = match &write.completion {
+            SendCompletion::Receipt(receipt) => {
+                self.repository.record_send_receipt(&write.account, receipt)
+            }
+            SendCompletion::Unknown(code) => self.repository.mark_send_unknown(
+                &write.account,
+                &write.outbox_id,
+                &write.attempt,
+                code,
+            ),
+        };
+        let saved = match result {
+            Ok(saved) => saved,
+            Err(error)
+                if matches!(
+                    error.code.as_str(),
+                    "INVALID_TRANSITION" | "RECEIPT_MISMATCH"
+                ) =>
+            {
+                let current = self
+                    .repository
+                    .send_status(&write.account, &write.outbox_id)?;
+                if current.state == SendState::Submitting
+                    && current.attempt_id.as_deref() == Some(write.attempt.as_str())
+                {
+                    return Err(error);
+                }
+                current
+            }
+            Err(error) if error.code == "OUTBOX_NOT_FOUND" => {
+                *pending = None;
+                return Err(error);
+            }
+            Err(error) => return Err(error),
+        };
+        if saved.state == SendState::Unknown && write.native {
+            self.watch_recent_receipt(&write.account, &write.outbox_id);
+        }
+        *pending = None;
+        Ok(Some(saved))
+    }
+
     pub fn execute_send_local(&self, account: &str, id: &str) -> AppResult<SendStatus> {
-        let _guard = self
+        let _work = self.begin_background_work()?;
+        let mut pending = self
             .send_guard
             .try_lock()
             .map_err(|_| AppError::new("BUSY", "当前发送正在提交或回查"))?;
+        self.flush_send_completion(&mut pending)?;
         let ready = (|| {
             let status = self.repository.send_status(account, id)?;
             if status.state != SendState::Queued {
@@ -965,6 +1093,15 @@ impl Application {
                     "CONNECTION_CHANGED",
                     "批准后身份或提供方已变化，没有提交",
                 ));
+            }
+            if let Some(source) = payload.quote.as_ref().filter(|source| source.position.is_some())
+            {
+                self.verify_observed_quote_source(
+                    account,
+                    &current.target_id,
+                    source,
+                    &current.sender_id,
+                )?;
             }
             let proof = self
                 .repository
@@ -1056,12 +1193,7 @@ impl Application {
         let (prepared, payload, voice, image, file, video, emoticon, moment_images) = match ready {
             Ok(v) => v,
             Err(e) => {
-                if !matches!(
-                    e.code.as_str(),
-                    "INVALID_TRANSITION" | "BUSY" | "SEND_NOT_DUE"
-                ) {
-                    let _ = self.repository.cancel_send(account, id);
-                }
+                self.record_pre_submit_error(account, id, &e)?;
                 return Err(e);
             }
         };
@@ -1070,12 +1202,7 @@ impl Application {
         let status = match self.repository.start_send(&prepared, &attempt) {
             Ok(status) => status,
             Err(error) => {
-                if !matches!(
-                    error.code.as_str(),
-                    "BUSY" | "INVALID_TRANSITION" | "SEND_NOT_DUE"
-                ) {
-                    let _ = self.repository.cancel_send(account, id);
-                }
+                self.record_pre_submit_error(account, id, &error)?;
                 return Err(error);
             }
         };
@@ -1086,10 +1213,18 @@ impl Application {
             } else if let Some(moment) = &payload.moment {
                 if let Some(asset) = &moment.video {
                     let bytes = video.as_ref().ok_or_else(corrupt)?;
-                    return self.provider.submit_video_moment(MomentVideoSubmission {
-                        submission, video: asset, bytes: &bytes.bytes,
-                        cover: MomentImage { asset: &moment.images[0], png: &moment_images[0] },
-                    }, moment.visibility);
+                    return self.provider.submit_video_moment(
+                        MomentVideoSubmission {
+                            submission,
+                            video: asset,
+                            bytes: &bytes.bytes,
+                            cover: MomentImage {
+                                asset: &moment.images[0],
+                                png: &moment_images[0],
+                            },
+                        },
+                        moment.visibility,
+                    );
                 }
                 let images = moment
                     .images
@@ -1146,37 +1281,87 @@ impl Application {
                 self.provider.submit_text(submission)
             }
         }));
-        match result {
-            Ok(Ok(receipt)) => match self.save_send_receipt(&status, receipt) {
-                Ok(value) => Ok(value),
-                Err(error) => {
-                    self.repository.mark_send_unknown(account, id, &attempt)?;
-                    Err(error)
-                }
+        let (completion, invalid_receipt) = match result {
+            Ok(Ok(receipt)) => match self.protect_send_receipt(&status, receipt) {
+                Ok(receipt) => (SendCompletion::Receipt(receipt), None),
+                Err(error) => (SendCompletion::Unknown(error.code.clone()), Some(error)),
             },
-            _ => self.repository.mark_send_unknown(account, id, &attempt),
+            Ok(Err(error)) => (SendCompletion::Unknown(error.code), None),
+            Err(_) => (
+                SendCompletion::Unknown("PROVIDER_SUBMIT_PANIC".into()),
+                None,
+            ),
+        };
+        // Keep the same completed attempt until the database is writable again.
+        // A retry here only persists its outcome, never calls the provider.
+        *pending = Some(PendingSendCompletion {
+            account: account.into(),
+            outbox_id: id.into(),
+            attempt,
+            native: payload.context.execution_mode == SendExecutionMode::Native,
+            completion,
+        });
+        let saved = self
+            .flush_send_completion(&mut pending)?
+            .ok_or_else(corrupt)?;
+        if let Some(error) = invalid_receipt {
+            return Err(error);
         }
+        Ok(saved)
+    }
+    fn record_pre_submit_error(&self, account: &str, id: &str, e: &AppError) -> AppResult<()> {
+        if !(matches!(
+            e.code.as_str(),
+            "BUSY" | "SEND_NOT_DUE" | "NATIVE_NOT_CONNECTED" | "NATIVE_DISCONNECTED"
+        ) || e.code == "INVALID_TRANSITION")
+        {
+            match self.repository.fail_send(account, id, &e.code) {
+                Ok(_) => (),
+                Err(transition) if transition.code == "INVALID_TRANSITION" => (),
+                Err(storage) => return Err(storage),
+            }
+        }
+        Ok(())
     }
     pub fn run_send_once_local(&self) -> AppResult<bool> {
+        let Ok(_work) = self.begin_background_work() else {
+            return Ok(false);
+        };
+        {
+            let Ok(mut pending) = self.send_guard.try_lock() else {
+                return Ok(false);
+            };
+            if self.flush_send_completion(&mut pending)?.is_some() {
+                return Ok(true);
+            }
+        }
         let Some(status) = self.repository.next_queued_send()? else {
             return Ok(false);
         };
         match self.execute_send_local(&status.metadata.account_id, &status.metadata.id) {
             Ok(_) => Ok(true),
-            Err(e) if matches!(e.code.as_str(), "BUSY" | "SEND_NOT_DUE") => Ok(false),
-            Err(e) => {
-                let _ = self
-                    .repository
-                    .cancel_send(&status.metadata.account_id, &status.metadata.id);
-                Err(e)
+            Err(e)
+                if matches!(
+                    e.code.as_str(),
+                    "BUSY" | "SEND_NOT_DUE" | "NATIVE_NOT_CONNECTED" | "NATIVE_DISCONNECTED"
+                ) =>
+            {
+                Ok(false)
             }
+            Err(e) => Err(e),
         }
     }
     pub fn reconcile_send_local(&self, account: &str, id: &str) -> AppResult<SendStatus> {
-        let _guard = self
-            .send_guard
-            .try_lock()
-            .map_err(|_| AppError::new("BUSY", "当前发送正在提交或回查"))?;
+        let _work = self.begin_background_work()?;
+        if !self
+            .receipt_queries
+            .lock()
+            .map_err(|_| AppError::internal())?
+            .insert(id.into())
+        {
+            return Err(AppError::new("BUSY", "此任务的回执查询正在执行"));
+        }
+        let _guard = ReceiptQueryPermit { app: self, id };
         let status = self.repository.send_status(account, id)?;
         if !matches!(status.state, SendState::Unknown | SendState::ServerAccepted) {
             return Err(AppError::new("INVALID_TRANSITION", "此任务不需要回查"));
@@ -1205,31 +1390,56 @@ impl Application {
         }) {
             return Err(corrupt());
         }
-        if let Some(receipt) = self.reconcile_exact_receipt(&status, &payload)? {
-            // A later local deletion cannot downgrade a previously verified server acceptance.
-            if status.state == SendState::ServerAccepted
-                || (previous.as_ref() == Some(&receipt)
-                    && status.evidence == Some(receipt.evidence))
+        let proof_error = previous.as_ref().and_then(|previous| {
+            self.remember_exact_receipt(&status, &payload, previous)
+                .err()
+        });
+        let exact = if proof_error.is_none() {
+            self.reconcile_exact_receipt(&status, &payload)
+        } else {
+            Ok(None)
+        };
+        let (exact_checked, exact_error) = match exact {
+            Ok(Some(receipt))
+                if status.state == SendState::Unknown
+                    && receipt.evidence == SendEvidence::ServerAccepted =>
+            {
+                return self.save_send_receipt(&status, receipt);
+            }
+            Ok(result) => (result.is_some(), None),
+            Err(error) => (false, Some(error)),
+        };
+        // The archive read never takes the send lock. A failed archive path
+        // cannot suppress an independently verified same-attempt native receipt.
+        let native = self
+            .send_guard
+            .try_lock()
+            .map_err(|_| AppError::new("BUSY", "当前发送正在提交"))?;
+        let original_context =
+            self.checked_context(account, &payload.context.target_id, Some(&payload.context));
+        match original_context {
+            Ok((current, revision))
+                if current == payload.context && revision == metadata.connection_revision =>
+            {
+                ()
+            }
+            Err(ref e)
+                if exact_checked
+                    && matches!(e.code.as_str(), "CONNECTION_CHANGED" | "NATIVE_CONTEXT_CHANGED") =>
             {
                 return Ok(status);
             }
-            return self.save_send_receipt(&status, receipt);
+            Ok(_) if exact_checked => return Ok(status),
+            other => {
+                return Err(exact_error
+                    .or(proof_error)
+                    .or_else(|| other.err())
+                    .unwrap_or_else(|| {
+                        AppError::new("CONNECTION_CHANGED", "旧提交不能交给新身份回查或重发")
+                    }));
+            }
         }
-        let (current, revision) =
-            self.checked_context(account, &payload.context.target_id, Some(&payload.context))?;
-        if metadata != status.metadata
-            || current != payload.context
-            || revision != metadata.connection_revision
-        {
-            return Err(AppError::new(
-                "CONNECTION_CHANGED",
-                "旧提交不能交给新身份回查或重发",
-            ));
-        }
-        if let Some(previous) = &previous {
-            self.remember_exact_receipt(&status, &payload, previous)?;
-        }
-        let receipt = catch_unwind(AssertUnwindSafe(|| {
+        let mut receipt = catch_unwind(AssertUnwindSafe(|| {
             let query = TextReceiptQuery {
                 outbox_id: id,
                 attempt_id: status.attempt_id.as_deref().ok_or_else(corrupt)?,
@@ -1262,26 +1472,71 @@ impl Application {
             }
         }))
         .map_err(|_| AppError::new("PROVIDER_QUERY_FAILED", "回查异常；原结果保留，没有重发"))??;
-        let saved =
-            if previous.as_ref() == Some(&receipt) && status.evidence == Some(receipt.evidence) {
-                status
-            } else {
-                self.save_send_receipt(
-                    &status,
-                    SendReceipt {
-                        outbox_id: receipt.outbox_id.clone(),
-                        attempt_id: receipt.attempt_id.clone(),
-                        context_digest: receipt.context_digest.clone(),
-                        evidence: receipt.evidence,
-                        provider_reference: receipt.provider_reference.clone(),
-                    },
-                )?
-            };
-        self.remember_exact_receipt(&saved, &payload, &receipt)?;
-        if let Some(exact) = self.reconcile_exact_receipt(&saved, &payload)? {
-            if exact.evidence == SendEvidence::ServerAccepted {
-                return self.save_send_receipt(&saved, exact);
+        drop(native);
+        if receipt.outbox_id != id
+            || Some(receipt.attempt_id.as_str()) != status.attempt_id.as_deref()
+            || receipt.context_digest != metadata.context_digest
+        {
+            return Err(AppError::new("RECEIPT_MISMATCH", "原生回执不属于本次提交"));
+        }
+        let previous_identity = previous
+            .as_ref()
+            .and_then(|r| r.provider_reference.as_deref())
+            .and_then(NativeMessageIdentity::parse);
+        let identity = receipt
+            .provider_reference
+            .as_deref()
+            .and_then(NativeMessageIdentity::parse);
+        if let (Some(old), Some(new)) = (&previous_identity, &identity)
+            && old != new
+        {
+            return Err(AppError::new(
+                "RECEIPT_MISMATCH",
+                "原生回执的消息身份发生变化",
+            ));
+        }
+        if receipt.evidence == SendEvidence::RecipientConfirmed
+            || (receipt.evidence == SendEvidence::ServerAccepted
+                && status.state == SendState::Unknown)
+        {
+            return self.save_send_receipt(&status, receipt);
+        }
+        if status.state == SendState::ServerAccepted {
+            return Ok(status);
+        }
+        let evidence = match (status.evidence, receipt.evidence) {
+            (
+                Some(SendEvidence::NativeQueued),
+                SendEvidence::LocalAccepted | SendEvidence::Unknown,
+            ) => SendEvidence::NativeQueued,
+            (Some(SendEvidence::LocalAccepted), SendEvidence::Unknown) => {
+                SendEvidence::LocalAccepted
             }
+            (_, evidence) => evidence,
+        };
+        if let Some(old) = previous_identity {
+            receipt.provider_reference = Some(old.reference());
+        } else if evidence != receipt.evidence && identity.is_none() {
+            receipt.provider_reference =
+                previous.as_ref().and_then(|r| r.provider_reference.clone());
+        }
+        receipt.evidence = evidence;
+        let saved = if previous.as_ref() == Some(&receipt) {
+            status
+        } else {
+            self.save_send_receipt(&status, receipt.clone())?
+        };
+        if saved.state != SendState::Unknown {
+            return Ok(saved);
+        }
+        if let Some(error) = exact_error.or(proof_error) {
+            return Err(error);
+        }
+        if self.remember_exact_receipt(&saved, &payload, &receipt)?
+            && let Some(exact) = self.reconcile_exact_receipt(&saved, &payload)?
+            && exact.evidence == SendEvidence::ServerAccepted
+        {
+            return self.save_send_receipt(&saved, exact);
         }
         Ok(saved)
     }

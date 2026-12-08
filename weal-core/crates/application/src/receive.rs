@@ -4,7 +4,7 @@ use aes_gcm::{
     aead::{Aead, Payload},
 };
 use werc_domain::{AppError, AppResult, Principal, receive::*};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 fn corrupt() -> AppError {
     AppError::new("RECEIVE_CORRUPTED", "实时接收记录认证失败")
@@ -127,6 +127,8 @@ impl Application {
                 route: batch.route.clone(),
                 observed_at: chrono::Utc::now().to_rfc3339(),
                 message: message.clone(),
+                group_author_id: None,
+                group_at_user_list: None,
             };
             // Filehelper IDs/digests remain byte-for-byte compatible with schema1/2.
             // Compare any stored envelope separately so new filehelper route changes
@@ -177,31 +179,7 @@ impl Application {
                     ),
                 )?
             };
-            let aad = format!("{}/{}", scope(account, &id), content_digest);
-            let mut key = Zeroizing::new([0u8; 32]);
-            let mut nonce = [0u8; 12];
-            getrandom::fill(key.as_mut()).map_err(|_| AppError::internal())?;
-            getrandom::fill(&mut nonce).map_err(|_| AppError::internal())?;
-            let plaintext =
-                Zeroizing::new(serde_json::to_vec(&payload).map_err(|_| AppError::internal())?);
-            let ciphertext = Aes256Gcm::new_from_slice(key.as_ref())
-                .map_err(|_| AppError::internal())?
-                .encrypt(
-                    Nonce::from_slice(&nonce),
-                    Payload {
-                        msg: &plaintext,
-                        aad: aad.as_bytes(),
-                    },
-                )
-                .map_err(|_| AppError::internal())?;
-            Some(ProtectedReceivedText {
-                account_id: account.into(),
-                id,
-                content_digest,
-                wrapped_key: self.provider.protect_key(&aad, key.as_ref())?,
-                nonce: nonce.to_vec(),
-                ciphertext,
-            })
+            Some(self.encrypt_received_text(account, &payload, content_digest)?)
         } else {
             None
         };
@@ -249,6 +227,14 @@ impl Application {
         }
         let stored = self.repository.commit_receive(&ReceiveCommit {
             voice: voice.as_ref(),
+            resolve_author: batch.message.as_ref().is_some_and(|message| {
+                crate::receive_author::group_author_candidate(
+                    &context.sender_id,
+                    batch.route.as_ref(),
+                    message,
+                )
+                .is_some()
+            }),
             account_id: account,
             connection_revision: revision,
             expected: previous.as_ref(),
@@ -301,12 +287,134 @@ impl Application {
         self.repository
             .received_texts(account, after, limit)?
             .into_iter()
-            .map(|(position, record)| {
-                let payload = self.decrypt_received_text(account, record)?;
-                let card=payload.message.metadata.as_deref().and_then(|body|werc_domain::message_card::display(payload.message.message_type,body));
-                Ok(ReceivedTextRow { position, payload, card })
-            })
+            .map(|(position, record)| self.project_received_text(account, position, record))
             .collect()
+    }
+    fn project_received_text(
+        &self,
+        account: &str,
+        position: i64,
+        record: ProtectedReceivedText,
+    ) -> AppResult<ReceivedTextRow> {
+        let mut payload = self.decrypt_received_text(account, record)?;
+        let author = MessageAuthor::from_received(&payload);
+        if let Some(mut id) = payload.group_author_id.take() {
+            id.zeroize();
+        }
+        let mentions = werc_domain::receive::MessageMentions::from_database(
+            payload.group_at_user_list.as_deref(),
+        );
+        if let Some(mut users) = payload.group_at_user_list.take() {
+            users.zeroize();
+        }
+        let file = werc_domain::message_card::received_xml(&payload).and_then(|xml| {
+            werc_domain::message_card::display_file(payload.message.message_type, xml)
+        });
+        let (card, quote, app_subtype) = werc_domain::message_card::display_received(&payload);
+        Ok(ReceivedTextRow {
+            position,
+            message_type: payload.message.message_type,
+            app_subtype,
+            author,
+            mentions,
+            file,
+            payload,
+            card,
+            quote,
+        })
+    }
+    /// Indexed lookup of an observation belonging to the current authenticated
+    /// login. Exact archive lookup remains available with no active login.
+    pub fn locate_received_message_local(
+        &self,
+        account: &str,
+        conversation: &str,
+        server_id: &str,
+    ) -> AppResult<ReceivedTextRow> {
+        if !werc_domain::live::valid_live_username(conversation) {
+            return Err(AppError::new("INVALID_ARGUMENT", "会话标识无效"));
+        }
+        let key = |id: &str| -> Option<u64> {
+            id.parse::<u64>()
+                .ok()
+                .filter(|n| *n != 0 && n.to_string() == id)
+                .or_else(|| {
+                    id.parse::<i64>()
+                        .ok()
+                        .filter(|n| *n < 0 && n.to_string() == id)
+                        .map(|n| n as u64)
+                })
+        };
+        let server = key(server_id).ok_or_else(|| {
+            AppError::new("INVALID_ARGUMENT", "需要完整非零 64 位服务器消息 ID 字符串")
+        })?;
+        let (context, revision) = self.checked_send_context(account, "filehelper")?;
+        let id = self.send_digest(
+            account,
+            "receive-native-id",
+            &(&context.sender_id, conversation, server.to_string()),
+        )?;
+        let not_found = || {
+            AppError::new(
+                "MESSAGE_NOT_IN_OBSERVATIONS",
+                "该会话未观测到此完整服务器消息 ID",
+            )
+        };
+        let position = self
+            .repository
+            .received_text_position(account, &id)?
+            .ok_or_else(not_found)?;
+        let row = self
+            .received_texts_local(account, position - 1, 1)?
+            .into_iter()
+            .next()
+            .filter(|r| {
+                r.position == position
+                    && r.payload.id == id
+                    && r.payload.sender_id == context.sender_id
+                    && r.payload.target_id == conversation
+                    && key(&r.payload.message.native_message_id) == Some(server)
+            })
+            .ok_or_else(not_found)?;
+        if self.checked_send_context(account, "filehelper")? != (context, revision) {
+            return Err(AppError::new(
+                "RECEIVE_CONTEXT_CHANGED",
+                "查询期间登录已变化",
+            ));
+        }
+        Ok(row)
+    }
+    pub(crate) fn encrypt_received_text(
+        &self,
+        account: &str,
+        payload: &ReceivedTextPayload,
+        content_digest: String,
+    ) -> AppResult<ProtectedReceivedText> {
+        let aad = format!("{}/{}", scope(account, &payload.id), content_digest);
+        let mut key = Zeroizing::new([0u8; 32]);
+        let mut nonce = [0u8; 12];
+        getrandom::fill(key.as_mut()).map_err(|_| AppError::internal())?;
+        getrandom::fill(&mut nonce).map_err(|_| AppError::internal())?;
+        let plaintext =
+            Zeroizing::new(serde_json::to_vec(payload).map_err(|_| AppError::internal())?);
+        let ciphertext = Aes256Gcm::new_from_slice(key.as_ref())
+            .map_err(|_| AppError::internal())?
+            .encrypt(
+                Nonce::from_slice(&nonce),
+                Payload {
+                    msg: &plaintext,
+                    aad: aad.as_bytes(),
+                },
+            )
+            .map_err(|_| AppError::internal())?;
+        Ok(ProtectedReceivedText {
+            account_id: account.into(),
+            id: payload.id.clone(),
+            content_digest,
+            wrapped_key: self.provider.protect_key(&aad, key.as_ref())?,
+            nonce: nonce.to_vec(),
+            ciphertext,
+        })
     }
     pub(crate) fn decrypt_received_text(
         &self,

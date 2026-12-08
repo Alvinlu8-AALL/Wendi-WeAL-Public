@@ -6,7 +6,7 @@ const plain=(s,max)=>typeof s==='string'&&!/[\u0000-\u0008\u000b\u000c\u000e-\u0
 function fields(raw){
  if(typeof raw!=='string'||raw.length>65536||/<!\s*(?:DOCTYPE|ENTITY)/iu.test(raw))return null;
  const p=sax.parser(true,{strictEntities:true}),stack=[],out={};let roots=0,apps=0,refs=0;
- const wanted=new Set(['title','des','type','refermsg/type','refermsg/content','refermsg/displayname','refermsg/chatusr','refermsg/fromusr']);
+ const wanted=new Set(['title','des','type','refermsg/type','refermsg/content','refermsg/displayname','refermsg/chatusr','refermsg/fromusr','refermsg/svrid']);
  p.onopentag=t=>{stack.push(t.name);if(stack.length>24||stack.length===1&&++roots>1)throw Error();
   const s=stack.join('/').replace(/^msg\//,'');
   if(s==='appmsg'&&++apps>1||s==='appmsg/refermsg'&&++refs>1)throw Error();
@@ -38,4 +38,10 @@ function decodeAppCard(raw,depth=0){
   authorId:/^[A-Za-z0-9_.-]{1,127}$/.test(authorId)?authorId:'',
   ...(nested?.kind==='quote'&&nested.quoted_text?{nested_quote:{text:nested.quoted_text,name:nested.author,kind:nested.quoted_type}}:{})};
 }
-module.exports={decodeAppCard};
+// Only describes the reference embedded in this received card. It grants no
+// access to history and must never be used as a send locator or routing target.
+function quoteIdentity(raw){
+ const f=fields(raw);if(!f||f.type?.trim()!=='57'||f.refs!==1)return null;
+ return {from:f['refermsg/fromusr']||'',chat:f['refermsg/chatusr']||'',serverId:f['refermsg/svrid']||''};
+}
+module.exports={decodeAppCard,quoteIdentity};

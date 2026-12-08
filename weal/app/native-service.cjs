@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {spawn}=require('node:child_process');
 const {EventEmitter}=require('node:events');
 const {StringDecoder}=require('node:string_decoder');
+const {requestLimit,decodeReply}=require('./management-limits.cjs');
 const fault=(code,message='')=>Object.assign(new Error(code),{code,...(/Windows\s*状态\s*(\d{1,10})/.test(message)?{windowsStatus:Number(message.match(/Windows\s*状态\s*(\d{1,10})/)[1])}:{})});
 class NativeService extends EventEmitter{
  constructor(profile,{directory=path.resolve(__dirname,'../../native-core'),launch=spawn}={}){super();this.profile=profile;this.directory=directory;this.launch=launch;this.child=null;this.starting=null;this.pending=new Map();this.sequence=0;this.closing=false;}
@@ -23,7 +24,11 @@ class NativeService extends EventEmitter{
  start(){
   if(this.closing)return Promise.reject(fault('CORE_CLOSED'));
   if(!this.starting){
+   this.transportReady=new Promise((resolve,reject)=>{this.resolveTransport=resolve;this.rejectTransport=reject;});
+   this.transportReady.catch(()=>{});
+   const rejectTransport=this.rejectTransport;
    const attempt=this.open().catch(e=>{
+    rejectTransport(e);
     // The exit handler may have already allowed a newer recovery attempt.
     // A late rejection belongs only to the startup that created it.
     if(this.starting===attempt){this.child?.kill();this.starting=null;}
@@ -41,7 +46,7 @@ class NativeService extends EventEmitter{
    this.child=child;const decoder=new StringDecoder('utf8');let buffer='';
    // Cold WebView startup on ARM64/x64 emulation can exceed 30s; request deadlines stay unchanged.
    const timer=setTimeout(()=>reject(fault('CORE_START_TIMEOUT')),120000);
-   const fail=(code='CORE_EXITED')=>{clearTimeout(timer);if(this.child===child){this.child=null;this.starting=null;for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(fault(code));}this.pending.clear();}reject(fault(code));};
+   const fail=(code='CORE_EXITED')=>{clearTimeout(timer);if(this.child===child){this.rejectTransport?.(fault(code));this.child=null;this.starting=null;for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(fault(code));}this.pending.clear();}reject(fault(code));};
    const terminate=code=>{fail(code);child.kill();};
    child.once('error',()=>fail());child.once('exit',()=>fail());child.stderr.on('data',()=>{});
    for(const stream of [child.stdin,child.stdout,child.stderr])stream.on('error',()=>terminate('CORE_CLOSED'));
@@ -53,25 +58,31 @@ class NativeService extends EventEmitter{
      const line=buffer.slice(0,end);buffer=buffer.slice(end+1);let data;
      try{data=JSON.parse(line);}catch{terminate('CORE_PROTOCOL');return;}
      if(!data||typeof data!=='object'||Array.isArray(data)){terminate('CORE_PROTOCOL');return;}
-     if(data.event==='ready'){if(data.protocol!==1){terminate('CORE_PROTOCOL');return;}clearTimeout(timer);resolve();continue;}
+     if(data.event==='ready'){if(data.protocol!==1){terminate('CORE_PROTOCOL');return;}clearTimeout(timer);this.resolveTransport?.();resolve();continue;}
      if(data.event==='notification'){this.emit('notification',data.value);continue;}
+     if(data.event==='service-event'&&['key-scan-progress','werc-lock-changed'].includes(data.name)){this.emit('service-event',{name:data.name,value:data.value});continue;}
      const p=this.pending.get(data.id);if(!p)continue;
      if(typeof data.ok!=='boolean'){terminate('CORE_PROTOCOL');return;}
      this.pending.delete(data.id);clearTimeout(p.timer);
-     data.ok?p.resolve(data.value):p.reject(fault(data.value?.code||'CORE_ERROR',typeof data.value?.message==='string'?data.value.message:''));
+     if(data.ok){try{p.resolve(decodeReply(data.value));}catch(e){p.reject(e);}}else p.reject(fault(data.value?.code||'CORE_ERROR',typeof data.value?.message==='string'?data.value.message:''));
     }
    });
   });
-  const deadline=Date.now()+60000;
-  while(Date.now()<deadline){const status=await this.send('startup_status',{});if(status.phase==='ready')return;if(status.phase==='failed')throw fault('CORE_START_FAILED');await new Promise(r=>setTimeout(r,200));}
+  // Storage migration can outlast an ordinary command. Keep progress/cancel IPC
+  // responsive while all actual management operations remain behind startup.
+  let progress='',deadline=Date.now()+120000;
+  while(Date.now()<deadline){const status=await this.send('startup_status',{});if(status.phase==='ready')return;if(status.phase==='failed')throw fault('CORE_START_FAILED');
+   const next=JSON.stringify([status.phase,status.copied,status.total]);if(next!==progress){progress=next;deadline=Date.now()+(['migrating','canceling','verifying'].includes(status.phase)?600000:120000);}
+   await new Promise(r=>setTimeout(r,500));}
   throw fault('CORE_START_TIMEOUT');
  }
- async call(command,args={},timeout=30000){await this.start();return this.send(command,args,timeout);}
+ async call(command,args={},timeout=30000){const starting=this.start();if(['startup_status','cancel_startup_migration'].includes(command)){starting.catch(()=>{});await this.transportReady;}else await starting;return this.send(command,args,timeout);}
  send(command,args={},timeout=30000){
   if(!this.child||this.child.stdin.destroyed)return Promise.reject(fault('CORE_NOT_RUNNING'));
   if(this.pending.size>=8)return Promise.reject(fault('BUSY'));
+  let limit;try{limit=requestLimit(command,args);}catch(e){return Promise.reject(e);}
   const id=String(++this.sequence),payload=JSON.stringify({id,command,args})+'\n';
-  if(Buffer.byteLength(payload)>1024*1024)return Promise.reject(fault('REQUEST_TOO_LARGE'));
+  if(Buffer.byteLength(payload)>limit)return Promise.reject(fault('REQUEST_TOO_LARGE'));
   return new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>{this.pending.delete(id);reject(fault('CORE_TIMEOUT'));},timeout);
    this.pending.set(id,{resolve,reject,timer});

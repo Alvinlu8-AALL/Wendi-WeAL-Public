@@ -126,7 +126,7 @@ static void image_on_task(const ImageLease* lease){
         reinterpret_cast<Factory>(core_address(core_base,0x3d9d990))(nullptr,&message,&qstring);
         if(!message.object || !message.control)__leave;
         auto object=static_cast<unsigned char*>(message.object);
-        if(*reinterpret_cast<uint32_t*>(object+factory_message_layout().type)!=3)__leave;
+        if(*reinterpret_cast<uint32_t*>(object+0x118)!=3)__leave;
         const auto prepared=reinterpret_cast<const ImageWideString*>(object+0x120);
         if(!prepared->length || prepared->length>=1024 || prepared->capacity<prepared->length)__leave;
         const wchar_t* chars=prepared->capacity>7?*reinterpret_cast<const wchar_t*const*>(prepared->data):prepared->data;
@@ -139,7 +139,7 @@ static void image_on_task(const ImageLease* lease){
         using CopyWide=void*(__fastcall*)(void*,const ImageWideString*);
         reinterpret_cast<CopyWide>(core_address(core_base,0x9b5d0))(original,prepared);
         if(!image_wide_equals(original,destination) || !image_wide_equals(prepared,destination))__leave;
-        if(!set_native_string(reinterpret_cast<SmallString*>(object+factory_message_layout().recipient),p.target))__leave;
+        if(!set_native_string(reinterpret_cast<SmallString*>(object+0xb0),p.target))__leave;
         if((!same_account(p.account) || !target_allowed(p)) || closing || uint64_t(std::time(nullptr))>=p.deadline || WaitForSingleObject(controller,0)!=WAIT_TIMEOUT)__leave;
         if(lease->probe){evidence=8;__leave;}
         copy=CreateFileW(destination,GENERIC_WRITE|DELETE,FILE_SHARE_READ,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);

@@ -1,18 +1,17 @@
-mod asr;
-pub mod articles;
 pub mod article_jobs;
+pub mod articles;
+mod asr;
 pub mod backfill;
-pub mod capture_tools;
-pub mod capture_timeline;
 pub mod capture_social;
+pub mod capture_timeline;
+pub mod capture_tools;
 mod connections;
 pub use connections::RevealedDatabaseKey;
+mod account_removal;
 pub mod contact_avatars;
 pub mod conversation_card;
 pub mod conversation_media;
 mod current;
-mod wechat_settings;
-mod account_removal;
 pub mod directory_export;
 mod emoticon_send;
 mod exact_receipts;
@@ -22,8 +21,8 @@ mod file_send;
 mod history;
 mod history_export;
 mod history_stream;
-mod image_media;
 pub mod image_cache_keys;
+mod image_media;
 mod image_send;
 mod keyring;
 pub mod library;
@@ -47,8 +46,8 @@ pub mod live_view;
 mod live_voice;
 mod media;
 pub mod mention_send;
-pub mod moment_preservation;
 pub mod message_preservation;
+pub mod moment_preservation;
 mod moment_send;
 mod onboarding;
 mod outbox;
@@ -56,6 +55,7 @@ pub mod ports;
 pub mod quote_send;
 pub mod receipt_sweep;
 mod receive;
+mod receive_author;
 mod received_emoticon;
 mod received_media;
 mod received_video;
@@ -64,9 +64,10 @@ mod recovery;
 mod recovery_multi;
 mod send_wait;
 pub mod source_capture;
-mod tasks;
 mod source_gate;
+mod tasks;
 mod video_send;
+mod wechat_settings;
 use chrono::{Datelike, Duration, Utc};
 use ports::{CapabilityProvider, Repository};
 use serde::{Deserialize, Serialize};
@@ -127,7 +128,10 @@ pub enum TokenValidity {
 }
 
 fn invalid_token_duration() -> AppError {
-    AppError::new("INVALID_ARGUMENT", "有效期需要为正数，且到期时间不能超出可表示范围")
+    AppError::new(
+        "INVALID_ARGUMENT",
+        "有效期需要为正数，且到期时间不能超出可表示范围",
+    )
 }
 
 pub struct Application {
@@ -138,7 +142,12 @@ pub struct Application {
     projection_guard: std::sync::Mutex<()>,
     setup_guard: std::sync::Mutex<()>,
     setup_active: AtomicBool,
-    send_guard: std::sync::Mutex<()>,
+    send_guard: std::sync::Mutex<Option<outbox::PendingSendCompletion>>,
+    receipt_queries: std::sync::Mutex<std::collections::HashSet<String>>,
+    recent_receipts: std::sync::Mutex<std::collections::VecDeque<receipt_sweep::RecentReceipt>>,
+    receipt_ready: tokio::sync::Notify,
+    update_gate: tokio::sync::RwLock<()>,
+    send_ready: tokio::sync::Notify,
     settings_guard: std::sync::Mutex<()>,
     receive_guard: std::sync::Mutex<()>,
     backfill_guard: std::sync::Mutex<()>,
@@ -171,7 +180,12 @@ impl Application {
             projection_guard: std::sync::Mutex::new(()),
             setup_guard: std::sync::Mutex::new(()),
             setup_active: AtomicBool::new(false),
-            send_guard: std::sync::Mutex::new(()),
+            send_guard: std::sync::Mutex::new(None),
+            receipt_queries: std::sync::Mutex::new(std::collections::HashSet::new()),
+            recent_receipts: std::sync::Mutex::new(std::collections::VecDeque::new()),
+            receipt_ready: tokio::sync::Notify::new(),
+            update_gate: tokio::sync::RwLock::new(()),
+            send_ready: tokio::sync::Notify::new(),
             settings_guard: std::sync::Mutex::new(()),
             receive_guard: std::sync::Mutex::new(()),
             backfill_guard: std::sync::Mutex::new(()),
@@ -190,6 +204,17 @@ impl Application {
         }
     }
 
+    pub fn begin_background_work(&self) -> AppResult<tokio::sync::RwLockReadGuard<'_, ()>> {
+        self.update_gate
+            .try_read()
+            .map_err(|_| AppError::new("UPDATE_IN_PROGRESS", "WeRC 正在安装更新"))
+    }
+    pub fn pause_background_work(&self) -> Option<tokio::sync::RwLockWriteGuard<'_, ()>> {
+        self.update_gate.try_write().ok()
+    }
+    pub async fn wait_for_send(&self) {
+        self.send_ready.notified().await;
+    }
     pub fn status(&self) -> RuntimeStatus {
         RuntimeStatus {
             product: "WeRC_Mon3trBot".into(),
@@ -256,8 +281,15 @@ impl Application {
         scopes: Vec<String>,
         valid_days: i64,
     ) -> AppResult<IssuedToken> {
-        let seconds = valid_days.checked_mul(86_400).ok_or_else(invalid_token_duration)?;
-        self.issue_token_with_validity_local(label, account_ids, scopes, TokenValidity::Timed { seconds })
+        let seconds = valid_days
+            .checked_mul(86_400)
+            .ok_or_else(invalid_token_duration)?;
+        self.issue_token_with_validity_local(
+            label,
+            account_ids,
+            scopes,
+            TokenValidity::Timed { seconds },
+        )
     }
 
     pub fn issue_token_with_validity_local(
@@ -280,10 +312,7 @@ impl Application {
             || scopes.is_empty()
             || scopes.iter().any(|s| !SCOPES.contains(&s.as_str()))
         {
-            return Err(AppError::new(
-                "INVALID_ARGUMENT",
-                "需要明确账号和有效权限",
-            ));
+            return Err(AppError::new("INVALID_ARGUMENT", "需要明确账号和有效权限"));
         }
         let current = self.current_connection_local()?;
         if account_ids.len() != 1 || current.account_id.as_ref() != account_ids.first() {
@@ -373,5 +402,5 @@ pub mod moment_media;
 
 pub mod moment_bundle;
 
-pub mod article_images;
 mod article_bundle;
+pub mod article_images;

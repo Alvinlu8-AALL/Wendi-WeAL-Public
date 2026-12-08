@@ -3,7 +3,7 @@ const {ipcMain,clipboard,dialog,Notification}=require('electron');
 const fs=require('node:fs');
 const {Backend}=require('./backend.cjs');
 const {NativeRuntime}=require('./native-runtime.cjs');
-function install(dir,windowFor){
+function install(dir,windowFor,options={}){
   let instance,busy=false,speechJob=null,closing=false,archiveError=null,nextArchiveRetry=0;
   function archive(required=false){
     if(instance)return instance;
@@ -13,6 +13,8 @@ function install(dir,windowFor){
   }
   function archiveState(query){try{return {archiveRows:archive()?.rows(query)||[],archiveUnavailable:!!archiveError};}catch{archiveError='ARCHIVE_UNAVAILABLE';return {archiveRows:[],archiveUnavailable:true};}}
   const native=new NativeRuntime(dir);
+  const closeManagement=require('./management-ipc.cjs').install(native,windowFor,options.onPreferences);
+  if(options.onPreferences)void native.core.call('desktop_preferences').then(options.onPreferences).catch(()=>{});
   const stopMonitor=require('./connection-monitor.cjs').startConnectionMonitor(native,{canRun:()=>!closing&&!busy});
   let lastNotice='';
   native.core.on('notification',value=>{
@@ -74,6 +76,6 @@ function install(dir,windowFor){
     }catch(e){return {ok:false,error:/^[A-Z][A-Z_0-9]{1,70}$/.test(e.code||'')?e.code:e.message==='format'?'format':'unavailable'};}
     finally{busy=false;}
   });
-  return async()=>{closing=true;speechJob?.abort();await stopMonitor();await native.close();if(instance)await instance.close();};
+  return async()=>{closing=true;closeManagement();speechJob?.abort();await stopMonitor();await native.close();if(instance)await instance.close();};
 }
 module.exports={install};

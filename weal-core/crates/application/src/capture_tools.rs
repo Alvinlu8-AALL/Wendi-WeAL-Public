@@ -436,11 +436,16 @@ impl Application {
         }
         let status = self.source_capture_status_local(account, id)?;
         let mut digest = Sha256::new();
-        digest.update(serde_json::to_vec(&(account, id, root.revision, status.pages))
-            .map_err(|_| AppError::internal())?);
+        digest.update(
+            serde_json::to_vec(&(account, id, root.revision, status.pages))
+                .map_err(|_| AppError::internal())?,
+        );
         for index in 0..status.pages {
             check()?;
-            let page = self.repository.library_get(account, &format!("{id}:{index}"))?.header;
+            let page = self
+                .repository
+                .library_get(account, &format!("{id}:{index}"))?
+                .header;
             if page.kind != "capture_page" {
                 return Err(AppError::new("DOCUMENT_CORRUPTED", "归档页类型无效"));
             }
@@ -448,7 +453,10 @@ impl Application {
         }
         let current = self.repository.library_get(account, id)?.header;
         if current.revision != root.revision || current.kind != root.kind {
-            return Err(AppError::new("DOCUMENT_CONFLICT", "读取期间归档已变化，请重新读取"));
+            return Err(AppError::new(
+                "DOCUMENT_CONFLICT",
+                "读取期间归档已变化，请重新读取",
+            ));
         }
         check()?;
         Ok(hex::encode(digest.finalize()))
@@ -474,13 +482,44 @@ impl Application {
         let lease = self.browse_lease(request_id)?.for_local_archive();
         self.visit_capture_positions_checked(account, id, filter, || lease.check(), visit)
     }
+    pub(crate) fn visit_capture_positions_for_identity_local(
+        &self,
+        account: &str,
+        id: &str,
+        filter: &CaptureFilter,
+        request_id: &str,
+        visit: impl FnMut(u64, usize, CaptureRow) -> AppResult<()>,
+    ) -> AppResult<(bool, u64, u64)> {
+        let lease = self.browse_lease(request_id)?.for_local_archive();
+        self.visit_capture_positions_with(
+            account,
+            id,
+            filter,
+            || lease.check(),
+            visit,
+            |index| self.source_capture_identity_page_local(account, id, index),
+        )
+    }
     pub(crate) fn visit_capture_positions_checked(
         &self,
         account: &str,
         id: &str,
         filter: &CaptureFilter,
         check: impl Fn() -> AppResult<()>,
+        visit: impl FnMut(u64, usize, CaptureRow) -> AppResult<()>,
+    ) -> AppResult<(bool, u64, u64)> {
+        self.visit_capture_positions_with(account, id, filter, check, visit, |index| {
+            self.source_capture_page_local(account, id, index)
+        })
+    }
+    fn visit_capture_positions_with(
+        &self,
+        account: &str,
+        id: &str,
+        filter: &CaptureFilter,
+        check: impl Fn() -> AppResult<()>,
         mut visit: impl FnMut(u64, usize, CaptureRow) -> AppResult<()>,
+        page_at: impl Fn(u64) -> AppResult<crate::source_capture::CapturePage>,
     ) -> AppResult<(bool, u64, u64)> {
         if !filter.valid() {
             return Err(AppError::new("INVALID_ARGUMENT", "会话或日期筛选无效"));
@@ -492,7 +531,7 @@ impl Application {
         let mut revisions = Vec::new();
         for index in 0..status.pages {
             check()?;
-            let page = self.source_capture_page_local(account, id, index)?;
+            let page = page_at(index)?;
             revisions.push(page.revision);
             for (position, row) in page.rows.into_iter().enumerate() {
                 if row.message.content_status == "deleted_local" || !filter.matches(&row) {

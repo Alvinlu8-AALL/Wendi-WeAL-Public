@@ -186,19 +186,13 @@ struct DownloadTask {
     explicit DownloadTask(std::shared_ptr<DownloadResult> v):value(std::move(v)){_InterlockedIncrement(&live_tasks);}
     ~DownloadTask(){_InterlockedDecrement(&live_tasks);}
 };
-// New client enables received medium images only. Original/file/video/favorite
-// calls stay closed independently of the common download implementation.
-static bool download_begin_supported(LONG profile,uint32_t operation){
-    if(profile==15)return operation==uint32_t(WercOp::DownloadImageBegin);
-    return profile==1||profile==5||profile==14;
-}
 static DWORD download_dispatch(WercPacket& p){
     const auto op=static_cast<WercOp>(p.operation);
     if(std::memcmp(p.target,"filehelper",11) || !ascii_id(p.attempt,64) || !digest_valid(p.digest))return ERROR_INVALID_PARAMETER;
     if(op==WercOp::DownloadImageBegin || op==WercOp::DownloadFileBegin || op==WercOp::DownloadVideoBegin || op==WercOp::DownloadOriginalImageBegin || op==WercOp::DownloadFavoriteBegin){
         if(op==WercOp::DownloadFavoriteBegin ? !(p.dropped==2 || p.dropped==4 || p.dropped==5) : p.dropped!=(op==WercOp::DownloadFileBegin?5u:op==WercOp::DownloadVideoBegin?4u:op==WercOp::DownloadOriginalImageBegin?1u:2u))return ERROR_INVALID_PARAMETER;
         const auto now=uint64_t(std::time(nullptr));
-        if(!download_begin_supported(core_profile_id,p.operation) || p.deadline<=now || p.deadline>now+120 || !download_descriptor_valid(p))return ERROR_INVALID_PARAMETER;
+        if((core_profile_id!=1&&(core_profile_id!=5&&core_profile_id!=14)&&core_profile_id!=15) || p.deadline<=now || p.deadline>now+120 || !download_descriptor_valid(p))return ERROR_INVALID_PARAMETER;
         if(download_result || live_tasks || live_completions)return ERROR_BUSY;
         const DWORD status=download_factory_install();if(status)return status;
         auto value=std::make_shared<DownloadResult>();value->packet=p;

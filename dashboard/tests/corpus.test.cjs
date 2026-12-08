@@ -20,18 +20,31 @@ test('a cached WeChat reader observes edits, all switches and deletion from the 
 });
 test('builtin references are predominantly everyday human dialogue and bounded per request',t=>{
  const lib=setup(t,{builtin:true,character:true}),snap=lib.snapshot();
- assert.equal(snap.rows.length,75);assert(snap.counts.human>snap.rows.length/2);assert(snap.counts.daily>snap.counts.character*10);
- assert.equal(snap.rows.filter(r=>r.category==='character').length,4);
+ assert(snap.rows.length>=30);assert.equal(snap.counts.human,snap.rows.length);
+ assert(snap.rows.every(r=>r.source.kind==='human'&&r.source.record&&r.source.url));
+ assert.equal(snap.rows.filter(r=>r.category==='character').length,0);
+ assert(!snap.rows.some(r=>/^builtin-kd-|authored|adapted/.test(r.id)||r.source.kind!=='human'));
  for(const row of snap.rows){const picked=lib.select(row.input);assert(picked.length<=5);assert(JSON.stringify(picked).length<=1400);}
  assert.equal(lib.select('离线三维拉普拉斯算子求解').length,0);
- const greeting=lib.select('晚上好');assert(greeting.some(r=>r.reply==='晚上好呀'));assert(!JSON.stringify(greeting).includes('作业'));
+ const greeting=lib.select('晚上好');assert(greeting.some(r=>r.reply==='晚上好'));assert(!JSON.stringify(greeting).includes('作业'));
 });
 test('builtin choices persist across readers and source switches do not alter the seeds',t=>{
  const lib=setup(t,{builtin:true,character:true}),reader=new StyleExamples(path.dirname(lib.file),{builtin:true,character:true});
- const row=lib.catalog().find(r=>r.input==='晚上好');lib.toggle(row.id,false);
+ const row=lib.catalog().find(r=>r.reply==='晚上好');lib.toggle(row.id,false);
  assert(!reader.select(row.input).some(r=>r.reply===row.reply));
  lib.configure({daily:false,character:false});assert.deepEqual(reader.select('你是谁'),[]);
  lib.toggle(row.id,true);lib.configure({daily:true});assert(reader.select('晚上好').length);
+});
+test('brief greetings cannot borrow a different time or a longer unrelated intent',t=>{
+ const lib=setup(t,{builtin:true,character:true});
+ assert.deepEqual(lib.select('晚上好').map(r=>r.reply),['晚上好']);
+ assert.deepEqual(lib.select('早上好').map(r=>r.reply),['早上好！']);
+ assert.deepEqual(lib.select('你好'),[]);
+ for(const q of ['给我推荐一首歌','解释一下二次函数','今天发生了什么新闻'])assert.deepEqual(lib.select(q),[]);
+ assert(lib.select('我好饿').some(r=>r.reply==='点个宵夜'));
+ // User-authored preference matching is not silently tightened along with public examples.
+ lib.upsert({input:'bruh',reply:'bruh',enabled:true,shared:true});
+ assert.equal(lib.select('bruh')[0].reply,'bruh');
 });
 test('other personas have no Venti examples and retain separate custom character examples',t=>{
  const a=setup(t,{builtin:true,character:true}),b=setup(t,{builtin:true,character:false});

@@ -1,5 +1,5 @@
+mod articles;
 mod backfill;
-mod wechat_settings;
 mod bot;
 mod bot_send;
 mod browse;
@@ -13,18 +13,18 @@ mod files;
 mod groups;
 mod images;
 mod library;
-mod articles;
 mod live_calendar;
 mod live_export;
 mod live_search;
 mod mcp;
+mod message_preservation;
 mod moments;
 mod outbox;
 mod receive;
-mod message_preservation;
 mod send_text;
 mod sessions;
 mod special_records;
+mod wechat_settings;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Multipart, Path, Query, Request, State},
@@ -36,9 +36,11 @@ use axum::{
     },
     routing::{get, post},
 };
+use futures_util::{Stream, StreamExt};
 use serde::Deserialize;
 use serde_json::json;
 use std::{convert::Infallible, sync::Arc, time::Duration};
+use tokio::sync::watch;
 use uuid::Uuid;
 use werc_application::Application;
 use werc_domain::{AppError, Principal};
@@ -49,6 +51,7 @@ pub struct ApiState {
     uploads: Arc<tokio::sync::Semaphore>,
     history: Arc<tokio::sync::Semaphore>,
     send_waiters: Arc<tokio::sync::Semaphore>,
+    listener_shutdown: Option<watch::Receiver<bool>>,
 }
 
 struct ApiError(AppError);
@@ -59,24 +62,45 @@ impl From<AppError> for ApiError {
 }
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let status = match self.0.code.as_str() {
+        let mut error = self.0;
+        if matches!(
+            error.code.as_str(),
+            "BUSY" | "RECEIVED_MEDIA_BUSY" | "UPDATE_IN_PROGRESS"
+        ) {
+            error.retryable = true;
+        }
+        let status = match error.code.as_str() {
             "UNAUTHORIZED" | "AUTH_REVOKED" => StatusCode::UNAUTHORIZED,
             "INVALID_TARGET" | "MENTION_SELECTION_INVALID" | "QUOTE_SOURCE_INVALID" => {
                 StatusCode::BAD_REQUEST
             }
             "IDENTITY_UNVERIFIED"
             | "CONNECTION_CHANGED"
+            | "RECEIVE_CONTEXT_CHANGED"
+            | "NATIVE_CONTEXT_CHANGED"
+            | "RECEIPT_MISMATCH"
+            | "RECEIPT_AMBIGUOUS"
             | "APPROVAL_EXPIRED"
             | "APPROVAL_MISMATCH"
-            | "CURRENT_CONNECTION_REQUIRED" => StatusCode::CONFLICT,
+            | "CURRENT_CONNECTION_REQUIRED"
+            | "QUOTE_SOURCE_CONFLICT"
+            | "QUOTE_SOURCE_IDENTITY_MISMATCH"
+            | "NATIVE_BRIDGE_RESTART_REQUIRED" => StatusCode::CONFLICT,
             "NOT_FOUND" | "OUTBOX_NOT_FOUND" | "RECEIVED_MEDIA_NOT_FOUND" => StatusCode::NOT_FOUND,
             "FORBIDDEN" | "ORIGIN_REJECTED" => StatusCode::FORBIDDEN,
-            "API_PAUSED" | "NATIVE_DISCONNECTED" | "NATIVE_NOT_CONNECTED" | "NATIVE_COMPONENT_UNAVAILABLE" => {
-                StatusCode::SERVICE_UNAVAILABLE
-            }
-            "WECHAT_SETTINGS_UNAVAILABLE" | "CAPABILITY_NOT_IMPLEMENTED" | "LIVE_QUERY_UNAVAILABLE" | "SCHEDULING_UNAVAILABLE" => {
-                StatusCode::NOT_IMPLEMENTED
-            }
+            "API_PAUSED"
+            | "UPDATE_IN_PROGRESS"
+            | "NATIVE_DISCONNECTED"
+            | "NATIVE_NOT_CONNECTED"
+            | "NATIVE_COMPONENT_UNAVAILABLE" => StatusCode::SERVICE_UNAVAILABLE,
+            "QUOTE_SOURCE_UNVERIFIED" => StatusCode::SERVICE_UNAVAILABLE,
+            "WECHAT_SETTINGS_UNAVAILABLE"
+            | "NATIVE_FEATURE_UNAVAILABLE"
+            | "NATIVE_ADAPTER_PENDING"
+            | "NATIVE_BUILD_UNSUPPORTED"
+            | "CAPABILITY_NOT_IMPLEMENTED"
+            | "LIVE_QUERY_UNAVAILABLE"
+            | "SCHEDULING_UNAVAILABLE" => StatusCode::NOT_IMPLEMENTED,
             "INVALID_ARGUMENT"
             | "INVALID_EXECUTABLE"
             | "LIVE_QUERY_INVALID"
@@ -85,7 +109,10 @@ impl IntoResponse for ApiError {
             "ACCOUNT_NOT_FOUND"
             | "ASSET_NOT_FOUND"
             | "OPERATION_NOT_FOUND"
-            | "SOURCE_NOT_FOUND" => StatusCode::NOT_FOUND,
+            | "SOURCE_NOT_FOUND"
+            | "MESSAGE_NOT_IN_CAPTURE"
+            | "QUOTE_SOURCE_NOT_FOUND"
+            | "MESSAGE_NOT_IN_OBSERVATIONS" => StatusCode::NOT_FOUND,
             "EMOTICON_LAYOUT_UNSUPPORTED"
             | "RECEIVED_EMOTICON_INVALID"
             | "FORWARD_MEDIA_INVALID"
@@ -105,7 +132,8 @@ impl IntoResponse for ApiError {
             | "SOURCE_CONFLICT"
             | "LIVE_CONTACT_ANCHOR_CHANGED"
             | "LIVE_SESSION_ANCHOR_CHANGED"
-            | "LIVE_SOURCE_REPLACED" => StatusCode::CONFLICT,
+            | "LIVE_SOURCE_REPLACED"
+            | "MESSAGE_ID_AMBIGUOUS" => StatusCode::CONFLICT,
             "QUERY_CANCELED" => StatusCode::CONFLICT,
             "QUERY_TIMEOUT" | "LIVE_READ_TIMEOUT" | "LIVE_WORKER_TIMEOUT" => {
                 StatusCode::REQUEST_TIMEOUT
@@ -114,24 +142,34 @@ impl IntoResponse for ApiError {
             | "FORWARD_FILE_CACHE_UNAVAILABLE"
             | "MESSAGE_NOT_FOUND" => StatusCode::NOT_FOUND,
             "BUSY" | "RECEIVED_MEDIA_BUSY" | "NATIVE_TARGET_LIMIT" => StatusCode::TOO_MANY_REQUESTS,
-            "RECEIVED_MEDIA_INVALID" => StatusCode::UNPROCESSABLE_ENTITY,
+            "RECEIVED_MEDIA_INVALID" | "QUOTE_SOURCE_TYPE_UNSUPPORTED" => {
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
             "RECOVERY_SOURCES_PENDING" => StatusCode::CONFLICT,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (
             status,
-            Json(json!({"error": self.0, "request_id": Uuid::new_v4()})),
+            Json(json!({"error": error, "request_id": Uuid::new_v4()})),
         )
             .into_response()
     }
 }
 
 pub fn router(application: Arc<Application>) -> Router {
+    listener_router(application, None)
+}
+
+fn listener_router(
+    application: Arc<Application>,
+    listener_shutdown: Option<watch::Receiver<bool>>,
+) -> Router {
     let state = ApiState {
         application,
         uploads: Arc::new(tokio::sync::Semaphore::new(2)),
         history: Arc::new(tokio::sync::Semaphore::new(2)),
         send_waiters: Arc::new(tokio::sync::Semaphore::new(16)),
+        listener_shutdown,
     };
     let api = api_routes(state.clone());
     let mcp_routes = Router::new()
@@ -167,12 +205,18 @@ pub fn router(application: Arc<Application>) -> Router {
 
 fn api_routes(state: ApiState) -> Router<ApiState> {
     Router::new()
-        .route("/wechat/settings/capabilities", get(wechat_settings::capabilities))
+        .route(
+            "/wechat/settings/capabilities",
+            get(wechat_settings::capabilities),
+        )
         .route("/wechat/settings/read", post(wechat_settings::read))
         .route("/wechat/settings/plan", post(wechat_settings::plan))
         .route("/wechat/settings/apply", post(wechat_settings::apply))
         .route("/wechat/settings/changes", get(wechat_settings::changes))
-        .route("/wechat/settings/changes/{id}/restore", post(wechat_settings::restore))
+        .route(
+            "/wechat/settings/changes/{id}/restore",
+            post(wechat_settings::restore),
+        )
         .route("/messages/live/emoticon", post(emoticon::live_save))
         .route("/messages/emoticon/cancel", post(emoticon::cancel))
         .route(
@@ -183,13 +227,13 @@ fn api_routes(state: ApiState) -> Router<ApiState> {
         )
         .route("/accounts", get(accounts))
         .route("/connections", get(connection))
-        .route("/connections/native-identity", get(native_connection_identity))
         .route("/capabilities", get(capabilities))
         .route("/openapi.json", get(openapi))
         .route("/events", get(events))
         .route("/events/stream", get(event_stream))
         .route("/messages", get(messages))
         .route("/messages/native", get(receive::list))
+        .route("/messages/native/lookup", get(receive::lookup))
         .route("/messages/native/stream", get(bot::message_stream))
         .route("/recipients/prepare", post(bot::prepare_recipient))
         .route("/outbox/{outbox_id}/submit", post(bot::submit))
@@ -297,7 +341,10 @@ fn api_routes(state: ApiState) -> Router<ApiState> {
         .route("/exports/messages", get(export_history))
         .route("/outbox", get(outbox::list))
         .route("/outbox/history", get(outbox::history))
-        .route("/outbox/{outbox_id}/local-record", get(outbox::local_record))
+        .route(
+            "/outbox/{outbox_id}/local-record",
+            get(outbox::local_record),
+        )
         .route(
             "/outbox/{outbox_id}",
             get(outbox::status).delete(outbox::cancel),
@@ -392,6 +439,14 @@ fn bearer(headers: &HeaderMap) -> Result<&str, ApiError> {
         })
 }
 
+fn stopped_listener_error(state: &ApiState) -> Option<ApiError> {
+    state
+        .listener_shutdown
+        .as_ref()
+        .filter(|stop| *stop.borrow())
+        .map(|_| ApiError(AppError::new("API_PAUSED", "本机已暂停 API 访问")))
+}
+
 async fn authenticate(State(state): State<ApiState>, mut request: Request, next: Next) -> Response {
     if request.headers().contains_key(header::ORIGIN) {
         return ApiError(AppError::new(
@@ -400,10 +455,28 @@ async fn authenticate(State(state): State<ApiState>, mut request: Request, next:
         ))
         .into_response();
     }
-    let principal = bearer(request.headers())
-        .and_then(|token| state.application.authenticate(token).map_err(Into::into));
+    if let Some(error) = stopped_listener_error(&state) {
+        return error.into_response();
+    }
+    let token = match bearer(request.headers()) {
+        Ok(token) => token.to_owned(),
+        Err(error) => return error.into_response(),
+    };
+    let application = state.application.clone();
+    let principal =
+        match tokio::task::spawn_blocking(move || application.authenticate(&token)).await {
+            Ok(result) => result.map_err(ApiError),
+            Err(_) => Err(ApiError(AppError::internal())),
+        };
     match principal {
         Ok(principal) => {
+            let _work = match state.application.begin_background_work() {
+                Ok(work) => work,
+                Err(e) => return ApiError(e).into_response(),
+            };
+            if let Some(error) = stopped_listener_error(&state) {
+                return error.into_response();
+            }
             request.extensions_mut().insert(principal);
             let mut response = next.run(request).await;
             response.headers_mut().insert(
@@ -437,24 +510,6 @@ async fn connection(
     Ok(Json(
         json!({"data":state.application.binding(&principal, &query.account_id)?, "current_connection":state.application.current_connection_local()?}),
     ))
-}
-
-async fn native_connection_identity(
-    State(state): State<ApiState>,
-    axum::Extension(principal): axum::Extension<Principal>,
-    headers: HeaderMap,
-    Query(query): Query<AccountQuery>,
-) -> Result<Json<serde_json::Value>, ApiError> {
-    let app = state.application.clone();
-    let account = query.account_id.clone();
-    let identity = tokio::task::spawn_blocking(move || app.native_connection_identity(&principal, &query.account_id))
-        .await.map_err(|_| werc_domain::AppError::internal())??;
-    // Native verification can take time; revoked access must not return an identity.
-    let current = state.application.authenticate(bearer(&headers)?)?;
-    current.require("connections:read")?;
-    current.require("messages:read")?;
-    current.require_account(&account)?;
-    Ok(Json(json!({"data":identity})))
 }
 
 async fn capabilities(
@@ -498,6 +553,40 @@ async fn events(
     Ok(Json(json!({"data":data,"next_cursor":next})))
 }
 
+fn finish_on_listener_stop<S>(
+    stream: S,
+    shutdown: Option<watch::Receiver<bool>>,
+) -> impl Stream<Item = Result<SseEvent, Infallible>>
+where
+    S: Stream<Item = Result<SseEvent, Infallible>>,
+{
+    let shutdown = async move {
+        match shutdown {
+            Some(mut signal) => {
+                let _ = signal.wait_for(|stopped| *stopped).await;
+            }
+            None => std::future::pending::<()>().await,
+        }
+    };
+    async_stream::stream! {
+        tokio::pin!(stream);
+        tokio::pin!(shutdown);
+        loop {
+            tokio::select! {
+                biased;
+                _ = &mut shutdown => {
+                    yield Ok(SseEvent::default().event("stream.closed").data(r#"{"code":"API_PAUSED"}"#));
+                    break;
+                }
+                event = stream.next() => match event {
+                    Some(event) => yield event,
+                    None => break,
+                }
+            }
+        }
+    }
+}
+
 async fn event_stream(
     State(state): State<ApiState>,
     headers: HeaderMap,
@@ -516,6 +605,7 @@ async fn event_stream(
     state
         .application
         .events(&principal, &query.account_id, cursor, query.limit)?;
+    let shutdown = state.listener_shutdown.clone();
     let stream = async_stream::stream! {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
         loop {
@@ -542,11 +632,13 @@ async fn event_stream(
             }
         }
     };
-    Ok(Sse::new(stream).keep_alive(
-        KeepAlive::new()
-            .interval(Duration::from_secs(10))
-            .text("keep-alive"),
-    ))
+    Ok(
+        Sse::new(finish_on_listener_stop(stream, shutdown)).keep_alive(
+            KeepAlive::new()
+                .interval(Duration::from_secs(10))
+                .text("keep-alive"),
+        ),
+    )
 }
 
 #[derive(Deserialize)]
@@ -687,6 +779,7 @@ mod history_admission_tests {
             uploads: Arc::new(tokio::sync::Semaphore::new(2)),
             history: Arc::new(tokio::sync::Semaphore::new(2)),
             send_waiters: Arc::new(tokio::sync::Semaphore::new(16)),
+            listener_shutdown: None,
         };
         let (started_tx, started_rx) = tokio::sync::oneshot::channel();
         let (finish_tx, finish_rx) = std::sync::mpsc::channel();
@@ -854,12 +947,6 @@ async fn send_voice(
             AppError::new("INVALID_ARGUMENT", "需要有效的账号、目标、音频资产和幂等键").into(),
         );
     }
-    state.application.require_wechat_capability(
-        &principal,
-        &input.account_id,
-        "messages:send_voice",
-        "messages.send_voice",
-    )?;
     let key = key.ok_or_else(AppError::internal)?.to_owned();
     let secret = bearer(&headers)?.to_owned();
     let application = state.application.clone();
@@ -965,8 +1052,15 @@ async fn publish(
             if input.image_asset_ids.len() != 1 {
                 return Err(AppError::new("INVALID_ARGUMENT", "视频动态需要一张封面"));
             }
-            return app.create_video_moment(&principal, &input.account_id, &input.text,
-                video, &input.image_asset_ids[0], input.visibility, &key);
+            return app.create_video_moment(
+                &principal,
+                &input.account_id,
+                &input.text,
+                video,
+                &input.image_asset_ids[0],
+                input.visibility,
+                &key,
+            );
         }
         app.create_moment(
             &principal,
@@ -985,10 +1079,30 @@ async fn publish(
     Ok(Json(json!({"data":data})))
 }
 
+struct ApiListener {
+    // Drop the socket before notifying waiters that the port can be reused.
+    listener: tokio::net::TcpListener,
+    _released: watch::Sender<()>,
+}
+
+impl axum::serve::Listener for ApiListener {
+    type Io = tokio::net::TcpStream;
+    type Addr = std::net::SocketAddr;
+
+    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+        axum::serve::Listener::accept(&mut self.listener).await
+    }
+
+    fn local_addr(&self) -> std::io::Result<Self::Addr> {
+        self.listener.local_addr()
+    }
+}
+
 pub async fn serve(
     listener: tokio::net::TcpListener,
     application: Arc<Application>,
-    shutdown: tokio::sync::oneshot::Receiver<()>,
+    mut shutdown: watch::Receiver<bool>,
+    released: watch::Sender<()>,
 ) -> std::io::Result<()> {
     if !listener.local_addr()?.ip().is_loopback() {
         return Err(std::io::Error::new(
@@ -996,9 +1110,16 @@ pub async fn serve(
             "当前版本仅允许回环监听",
         ));
     }
-    axum::serve(listener, router(application))
-        .with_graceful_shutdown(async {
-            let _ = shutdown.await;
-        })
-        .await
+    let router = listener_router(application, Some(shutdown.clone()));
+    axum::serve(
+        ApiListener {
+            listener,
+            _released: released,
+        },
+        router,
+    )
+    .with_graceful_shutdown(async move {
+        let _ = shutdown.wait_for(|stopped| *stopped).await;
+    })
+    .await
 }

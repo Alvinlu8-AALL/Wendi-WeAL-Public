@@ -231,13 +231,21 @@ pub(super) async fn native_processes(
             .into_iter()
             .find(|i| i.id == binding.installation.id);
         let candidates = if let Some(installation) = current {
-            if installation.sha256 != binding.installation.sha256 && !installation.process_ids.is_empty() {
+            if installation.sha256 != binding.installation.sha256
+                && !installation.process_ids.is_empty()
+            {
                 app.refresh_upgraded_binding_local(&account_id, &installation)?;
             }
             installation.process_ids
-        } else { Vec::new() };
+        } else {
+            Vec::new()
+        };
         let main = werc_wechat_win::setup::main_window_processes(&candidates);
-        Ok(if main.is_empty() { candidates } else { main })
+        Ok(if main.is_empty() {
+            werc_wechat_win::setup::main_process_candidates(&candidates)
+        } else {
+            main
+        })
     })
     .await
 }
@@ -246,8 +254,16 @@ pub(super) fn native_status(state: State<'_, DesktopState>) -> Result<NativeStat
     state.native_provider.status()
 }
 #[tauri::command]
-pub(super) async fn native_current_profile(state:State<'_,DesktopState>,account_id:String,view_id:String,request_id:String)->Result<werc_application::live_contacts::CurrentProfile,AppError>{
-    run_local(state,move|app|app.current_profile_local(&account_id,&view_id,&request_id)).await
+pub(super) async fn native_current_profile(
+    state: State<'_, DesktopState>,
+    account_id: String,
+    view_id: String,
+    request_id: String,
+) -> Result<werc_application::live_contacts::CurrentProfile, AppError> {
+    run_local(state, move |app| {
+        app.current_profile_local(&account_id, &view_id, &request_id)
+    })
+    .await
 }
 #[tauri::command]
 pub(super) async fn native_connect(
@@ -264,6 +280,7 @@ pub(super) async fn native_connect(
     let provider = state.native_provider.clone();
     let started = std::time::Instant::now();
     let result = tauri::async_runtime::spawn_blocking(move || {
+        let _work = application.begin_background_work()?;
         let slot = application.current_connection_local()?;
         if slot.account_id.as_deref() != Some(&account_id) || slot.revision != revision {
             return Err(AppError::new("CONNECTION_CHANGED", "当前微信配置已变化"));
@@ -291,7 +308,12 @@ pub(super) async fn native_connect(
     .flatten();
     match &result {
         Ok(status) if status.connected => {
-            diagnostics::event(&app, "native-connection", "CONNECTED", Some(started.elapsed()));
+            diagnostics::event(
+                &app,
+                "native-connection",
+                "CONNECTED",
+                Some(started.elapsed()),
+            );
         }
         Err(error) => diagnostics::record(&app, "native-connection", error),
         _ => {}
@@ -433,13 +455,28 @@ pub(super) async fn native_live_contacts(
 }
 
 #[tauri::command]
-pub(super) async fn native_contact_avatar(state: State<'_,DesktopState>,account_id:String,view_id:String,username:String,request_id:String)->Result<werc_application::contact_avatars::ContactAvatar,AppError>{
-    run_local(state,move|app|app.contact_avatar_local(&account_id,&view_id,&username,&request_id)).await
+pub(super) async fn native_contact_avatar(
+    state: State<'_, DesktopState>,
+    account_id: String,
+    view_id: String,
+    username: String,
+    request_id: String,
+) -> Result<werc_application::contact_avatars::ContactAvatar, AppError> {
+    run_local(state, move |app| {
+        app.contact_avatar_local(&account_id, &view_id, &username, &request_id)
+    })
+    .await
 }
 
 #[tauri::command]
-pub(super) async fn reveal_database_keys(state:State<'_,DesktopState>,account_id:String)->Result<Vec<werc_application::RevealedDatabaseKey>,AppError>{
-    run_local(state,move|app|app.reveal_database_keys_local(&account_id)).await
+pub(super) async fn reveal_database_keys(
+    state: State<'_, DesktopState>,
+    account_id: String,
+) -> Result<Vec<werc_application::RevealedDatabaseKey>, AppError> {
+    run_local(state, move |app| {
+        app.reveal_database_keys_local(&account_id)
+    })
+    .await
 }
 #[tauri::command]
 pub(super) async fn native_live_sessions(
@@ -539,9 +576,20 @@ pub(super) async fn native_live_multi_prepare(
     .map_err(|_| AppError::internal())?
 }
 #[tauri::command]
-pub(super) async fn native_live_auto_prepare(app:tauri::AppHandle,state:State<'_,DesktopState>,account_id:String,request_id:String,single:bool)->Result<werc_application::backfill::AutomaticLivePage,AppError>{
-    if app.config().identifier=="local.werc.mon3trbot.smoke" {return Err(AppError::new("FORBIDDEN","隔离桌面测试不读取真实微信来源"));}
-    run_local(state,move|app|app.prepare_automatic_live_local(&account_id,&request_id,single)).await
+pub(super) async fn native_live_auto_prepare(
+    app: tauri::AppHandle,
+    state: State<'_, DesktopState>,
+    account_id: String,
+    request_id: String,
+    single: bool,
+) -> Result<werc_application::backfill::AutomaticLivePage, AppError> {
+    if app.config().identifier == "local.werc.mon3trbot.smoke" {
+        return Err(AppError::new("FORBIDDEN", "隔离桌面测试不读取真实微信来源"));
+    }
+    run_local(state, move |app| {
+        app.prepare_automatic_live_local(&account_id, &request_id, single)
+    })
+    .await
 }
 #[tauri::command]
 pub(super) async fn native_live_multi_continue(
