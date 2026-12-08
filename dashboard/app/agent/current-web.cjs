@@ -12,9 +12,27 @@ function validQuery(args){
  if(!query||[...query].length>128||/[\p{Cc}\p{Cf}]/u.test(query)||isOverrideRequest(query)||/https?:|www\.|wxid_|@chatroom|[\w.+-]+@[\w.-]+|(?:\d[ -]?){10,}|密钥|密碼|密码|令牌|身份证|身份證|手机号|手機號|API.?key|token|bearer|\bsk[-_]|[A-Z]:\\|\\\\|(?:我的|你的|他的|她的|我们的).{0,12}(?:地址|电话|微信|聊天|账户|账号)/iu.test(query))throw Error('invalid_web_query');
  return {query};
 }
+function hasSensitiveParameter(raw){
+ // Query names may be encoded, and OAuth links can put their fields in a fragment.
+ const decoded=decodeURIComponent(raw);
+ return decoded.split(/[?&#;]/).some(field=>{
+  const equals=field.indexOf('=');if(equals<0)return false;
+  const name=field.slice(0,equals).replace(/([a-z])([A-Z])/g,'$1_$2').toLowerCase();
+  return /(?:^|[-_.])(?:token|key|auth|authorization|password|passwd|secret|sig|signature|credential|sessionid)(?:$|[-_.])/u.test(name)||/^(?:key\d[\w-]*|apikey|accesskey|session_id|bearer)$/u.test(name);
+ });
+}
 function safeUrl(raw){
  if(typeof raw!=='string'||raw.length>650||/[\s\p{Cc}\p{Cf}]/u.test(raw))return null;
- try{const u=new URL(raw),h=u.hostname.toLowerCase().replace(/\.+$/,'');if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.port||net.isIP(h)||h.includes(':')||!h.includes('.')||/\.(?:local|internal|localhost|test|invalid|example)$/.test(h)||/(^|\.)(?:localhost|example\.com)$/.test(h)||/(?:token|key|auth|password|signature)=/i.test(u.search))return null;return u.href;}catch{return null;}
+ try{
+  const u=new URL(raw),h=u.hostname.toLowerCase().replace(/\.+$/,'');
+  if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.port||net.isIP(h)||h.includes(':')||!h.includes('.')||/\.(?:local|internal|localhost|test|invalid|example)$/.test(h)||/(^|\.)(?:localhost|example\.com)$/.test(h))return null;
+  if(hasSensitiveParameter(u.search)||hasSensitiveParameter(u.hash))return null;
+  // Preserve the exact encoding and order of functional parameters and anchors.
+  const fields=u.search.slice(1).split('&');
+  const retained=fields.filter(field=>!/^(?:utm_[a-z0-9_]+|fbclid|gclid|msclkid)$/i.test(decodeURIComponent(field.split('=',1)[0])));
+  if(retained.length!==fields.length)u.search=retained.join('&');
+  return u.href;
+ }catch{return null;}
 }
 function plain(s,max){return typeof s==='string'?s.replace(/<[^>]*>/g,' ').replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,max):'';}
 function extract(value,now=Date.now()){

@@ -18,7 +18,13 @@ const { fileURLToPath } = require('node:url');
 const { createStorage } = require('./storage.cjs');
 const {StyleExamples}=require('./ai/style-examples.cjs');
 const { applyPersonaAddon, applyNaturalComebackAddon, applyCommunicationAddon, applyPunctuationLanguageAddon } = require('./ai/persona-addon.cjs');
-app.setName('温迪 公开版');app.setPath('userData',path.join(app.getPath('appData'),'WendiPublic')); 
+app.setName('温迪 公开版');
+const testDataDir = process.env.WENDI_PUBLIC_TEST_DATA;
+const publicProfile = testDataDir
+  ? path.resolve(testDataDir) + '.electron-profile'
+  : path.join(app.getPath('appData'), 'WendiPublic');
+app.setPath('userData', publicProfile);
+if (testDataDir) app.setPath('sessionData', publicProfile); 
 app.setAppUserModelId('local.wendi.public');
 const baseDir = path.dirname(process.execPath);
 // Public edition uses an isolated per-user data directory.
@@ -37,7 +43,7 @@ const personas=new Personas(dataDir,path.join(__dirname,'state.seed.json'));
 const storage=personas;
 let switchingPersona=false,activeOperations=0;
 function handle(channel,handler){ipcMain.handle(channel,async(...args)=>{if(switchingPersona)throw Error('正在切换人格，请稍后');activeOperations++;try{return await handler(...args);}finally{activeOperations--;}});}
-let styleLibrary=null;try{styleLibrary=new StyleExamples(path.join(personas.directory(),'表达范例'));}catch{}
+let styleLibrary=null;try{styleLibrary=new StyleExamples(path.join(personas.directory(),'表达范例'),{builtin:true,character:personas.active==='wendi'});}catch{}
 const getExamples=text=>styleLibrary?.select(text)||[];
 let mainWindow;
 function isAppFrame(frame) {
@@ -85,9 +91,9 @@ function initializeManagers(){
  const runtime=new PersonaRuntime(personas,()=>require('./wechat-native/manager.cjs').loadPair(dataDir,safeStorage).account);
  const memories=new Map(),styles=new Map(),musics=new Map();memoryManagers=memories;
  const memoryFor=id=>{if(!memories.has(id))memories.set(id,makePersonaMemory(personas.directory(id)));return memories.get(id);};
- const runtimeExamples=text=>{const id=runtime.id();if(!styles.has(id))styles.set(id,new StyleExamples(path.join(personas.directory(id),'表达范例')));return styles.get(id).select(text);};
+ const runtimeExamples=text=>{const id=runtime.id();if(!styles.has(id))styles.set(id,new StyleExamples(path.join(personas.directory(id),'表达范例'),{builtin:true,character:id==='wendi'}));return styles.get(id).select(text);};
  const runtimeMusic=()=>{const id=runtime.id();if(!musics.has(id))musics.set(id,createMusicManager({dataDir,safeStorage}));return musics.get(id);};
- styleLibrary=new StyleExamples(path.join(contentDir,'表达范例'));
+ styleLibrary=new StyleExamples(path.join(contentDir,'表达范例'),{builtin:true,character:personas.active==='wendi'});
   musicManager=createMusicManager({dataDir,safeStorage,stopWechat:()=>wechatManager?.dispose(),openAuth:()=>shell.openExternal('https://y.qq.com/n/ryqq_v2/qqmusic_skills')});
   wechatManager=createNativeManager({window:mainWindow,dataDir,contentDir,contextRouter:runtime,safeStorage,makeTransport:createWechatTransport,notice:showNativeNotice,getExamples:runtimeExamples,getMemory:()=>memoryFor(runtime.id()),getMusic:runtimeMusic,getConfig:()=>runtime.config()});
   const nativeDispose=wechatManager.dispose;wechatManager.dispose=()=>{for(const m of musics.values())m.cancel();return nativeDispose();};
@@ -182,25 +188,46 @@ handle('wechat:action',async(event,message)=>{if(!mainWindow||event.sender!==mai
 handle('examples:action',async(event,message)=>{
  if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw new Error('不允许的请求');
  try{
-  if(!styleLibrary)return {ok:false,message:'范例库读取失败，已停用参考。原文件保留，请从备份恢复。'};
+  const library=styleLibrary;
+  if(!library)return {ok:false,message:'语料库读取失败，已停用参考。原文件保留，请从备份恢复。'};
   const p=message.payload||{};
   switch(message.action){
-   case 'list':return {ok:true,rows:styleLibrary.list()};
-   case 'save':styleLibrary.upsert(p);break;
-   case 'toggle':styleLibrary.toggle(p.id,p.enabled===true);break;
-   case 'remove':styleLibrary.remove(p.id);break;
+   case 'list':break;
+   case 'settings':library.configure(p);break;
+   case 'preview':
+    if(typeof p.text!=='string'||p.text.length>1500)throw Error('input_invalid');
+    return {ok:true,selected:library.preview(p.text),...library.snapshot()};
+   case 'save':library.upsert(p);break;
+   case 'toggle':library.toggle(p.id,p.enabled===true);break;
+   case 'remove':library.remove(p.id);break;
    case 'export':{
-    const r=await dialog.showSaveDialog(mainWindow,{title:'备份表达范例',defaultPath:'wendi-expression-examples.json',filters:[{name:'表达范例 JSON',extensions:['json']}]});
-    if(r.canceled||!r.filePath)return {ok:true,canceled:true};fs.writeFileSync(r.filePath,styleLibrary.export(),'utf8');break;
+    const content=library.export();
+    const r=await dialog.showSaveDialog(mainWindow,{title:'备份我的语料',defaultPath:'wendi-expression-examples.json',filters:[{name:'语料 JSON',extensions:['json']}]});
+    if(r.canceled||!r.filePath)return {ok:true,canceled:true};fs.writeFileSync(r.filePath,content,'utf8');break;
    }
    case 'import':{
-    const r=await dialog.showOpenDialog(mainWindow,{title:'导入表达范例（合并为未启用草稿）',properties:['openFile'],filters:[{name:'表达范例 JSON',extensions:['json']}]});
-    if(r.canceled||!r.filePaths.length)return {ok:true,canceled:true};if(fs.statSync(r.filePaths[0]).size>2000000)throw Error('large');styleLibrary.import(fs.readFileSync(r.filePaths[0],'utf8'));break;
+    const r=await dialog.showOpenDialog(mainWindow,{title:'选择语料文件，先预览再导入',properties:['openFile'],filters:[{name:'语料 JSON / TXT',extensions:['json','txt']}]});
+    if(r.canceled||!r.filePaths.length)return {ok:true,canceled:true};
+    const file=r.filePaths[0],format=path.extname(file).toLowerCase();
+    if(!['.json','.txt'].includes(format))throw Error('invalid_library');
+    if(fs.statSync(file).size>4000000)throw Error('example_file_large');
+    return {ok:true,preview:library.prepareImport(fs.readFileSync(file,'utf8'),format.slice(1))};
    }
+   case 'import-confirm':{
+    const imported=library.commitImport(p.token);return {ok:true,imported,...library.snapshot()};
+   }
+   case 'import-cancel':library.pendingImport=null;break;
    default:throw Error('invalid');
   }
-  return {ok:true,rows:styleLibrary.list()};
- }catch{return {ok:false,message:'范例未保存：请检查必填内容、共享确认及文件格式。绕规则指令或明显密钥不能作为表达范例。'};}
+  return {ok:true,...library.snapshot()};
+ }catch(e){
+  const errors={invalid_txt:'TXT 格式不匹配：每段使用“用户：…”和下一行“回复：…”，段落之间空一行。',
+   example_file_large:'文件超过 4 MB，尚未保存。',example_full:'我的语料最多 1000 条，请减少后重试。',
+   import_expired:'预览已过期或人格已切换，请重新选择文件。',example_sharing_required:'请先确认这条语料可以共享，再启用。',
+   unsafe_example:'语料包含覆盖指令或明显私人标识、密钥，不能作为表达参考。',
+   example_incomplete:'请填写对方的话和期望回复。'};
+  return {ok:false,message:errors[e.message]||'语料操作未完成：请检查文件格式与内容。原文件保留；如读取失败，模型会停用语料参考。'};
+ }
 });
 const {MediaLibrary}=require('./agent/media-library.cjs');
 const media=()=>new MediaLibrary(path.join(personas.directory(),'素材库'));

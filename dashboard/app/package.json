@@ -1,7 +1,7 @@
 {
   "name": "wendi-bot-studio-public",
   "productName": "温迪 公开版",
-  "version": "0.1.1-preview",
+  "version": "0.1.2-preview",
   "description": "温迪微信 AI 聊天控制台，支持用户自行配置模型、人格与聊天授权",
   "main": "main.cjs",
   "private": true

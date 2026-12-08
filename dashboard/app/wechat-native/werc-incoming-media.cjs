@@ -47,6 +47,30 @@ function visualRequest(text){
  if(requestedAttachments(text).length)return null;
  return /表情|动图/u.test(text)?'emoticon':'image';
 }
+// An incoming photo can complete the speaker's request. Discussing images in
+// general, referring back, or asking the bot to produce one is already a full turn.
+const photoNoun=/(?:截[图圖]|[图圖]片|照片|相片|[张張幅][^，。！？\n]{0,6}[图圖]|[图圖][中里裡上]|看[图圖]|\b(?:photos?|pictures?|images?|screenshots?)\b)/iu;
+const announcesPhoto=/(?:我.{0,8}(?:[发發传傳]|[贴貼])(?:[给給]你|你|[过過来來]|一|[张張幅]|个|個|下|的)|(?:接下[来來]|一[会會][儿兒]?|等[下会會]|稍[后後]|下面|下一[张張条條]).{0,12}(?:[发發传傳贴貼]|[图圖照])|(?:i.ll|i will|i.m (?:about to send|sending)|about to (?:send|upload))).{0,28}/iu;
+const cancelsPhoto=/^(?:(?:那|先|我|图片|圖片|照片|图|圖|这次|這次|你)[，, ]*)*(?:算了|取消|不[发發传傳]了|(?:不用|别|別|不要|不必)(?:再)?看(?:[图圖]片?)?(?:了)?|never mind|cancel)[啦吧啊。.!！\s]*$/iu;
+function expectsPhoto(text){
+ const clauses=text?.split(/[，,；;。\n]+/u).map(c=>c.trim()).filter(Boolean);
+ if(clauses?.length>1){
+  if(negative.test(clauses.at(-1)))return false;
+  text=clauses.filter(c=>!negative.test(c)).join('\n');
+ }
+ if(!text||negative.test(text)||recallOrFeedback.test(text)||/(?:[刚剛]才|上次|上一|之前|先前|[发發][过過]的).{0,12}(?:[图圖照]|那[张張])|\b(?:previous|earlier) (?:photo|image|screenshot)\b/iu.test(text))return false;
+ if(/(?:什[么麼]是|什[么麼]叫|[图圖]片[识識]別|[图圖]片[识識]别).{0,12}(?:[图圖]片[识識][别別]|原理|技[术術])|(?:图片|圖片|照片).{0,8}(?:有什么区别|有什麼區別)/u.test(text))return false;
+ if(/(?:[发發传傳画畫找搜][^，。！？\n]{0,14}[给給]我|[给給帮幫]我(?:[发發传傳画畫找搜]|生成)|(?:^|你|[请請])[发發传傳]一?[张張]|[你您][发發传傳][给給]我的|我[发發](?:的|了的))|\b(?:send|show|draw|generate) me\b|\b(?:generate|draw) (?:a|an)\b/iu.test(text))return false;
+ if(/(?:能不能|[会會能]不[会會能]|支[持援]|能|可以)(?:直接)?(?:[看读讀識识辨]|接收)[^，。！？\n]{0,5}(?:[图圖]片?|照(?:片)?)[吗嗎么麼？?。!！ ]*$|(?:怎么|怎麼|如何).{0,9}(?:截图|截圖|拍照|[发發][图圖])|\b(?:how (?:do|can) i|can you (?:see|process|receive) (?:images|photos)\b)/iu.test(text))return false;
+ if(/(?:文件|文[档檔]|视频|視頻|表情包|动图|動圖|\b(?:pdf|docx?|pptx?|xlsx?|gif|video|sticker)\b)/iu.test(text)&&!photoNoun.test(text.split(/里|裡|中|内|內/u)[0]))return false;
+ if(photoNoun.test(text)){
+  if(announcesPhoto.test(text))return true;
+  const task=/(?:看[图圖一看下]|看看|看一下|瞧瞧|帮我|幫我|请|請|麻烦|麻煩|识别|識別|辨[认認]|[读讀]|分析|翻[译譯]|提取|[检檢]查|[解講讲]一下|求解|指出|找出|\b(?:read|translate|analy[sz]e|check|explain|identify|extract|describe|look at)\b)/iu;
+  return task.test(text)||/(?:看|瞧)(?:[这這那下张張幅一]){1,4}(?:照片|[图圖])|(?:(?:[图圖]片?|照片|相片)[中里裡上]|[这這那][张張幅].{0,5}[图圖照]).{0,24}(?:什么|什麼|啥|怎[么麼]|哪|几|幾|多少|对不对|對不對)|\bwhat.{0,36}(?:this|the) (?:photo|image|screenshot)\b/iu.test(text);
+ }
+ // A deictic exercise with no supplied problem is often followed by a screenshot.
+ return /^(?:(?:[请請]|麻[烦煩](?:你)?|[帮幫]我|你|看看|看一下|解一下|做一下|[，, ])*)(?:下面|接下[来來]|[这這]|第[一二三四五六七八九十0-9]+)(?:一|[个個道]){0,2}[题題](?:目)?(?:[该該]?[怎咋][么麼]?(?:做|解|算|写|寫)|求解|[帮幫]我看看)?[呀啊呢呗唄吧?？!！。\s]*$/u.test(text.trim());
+}
 function attachment(raw){
  if(typeof raw!=='string'||raw.length>65536||/<!DOCTYPE|<!ENTITY/i.test(raw))return null;
  const parser=sax.parser(true,{strictEntities:true}),tags=[],fields={};let roots=0,apps=0;
@@ -68,18 +92,29 @@ function withSource(item,ref){
  Object.defineProperty(item,source,{value:ref,enumerable:false});return item;
 }
 class IncomingMedia{
- constructor(root){this.root=root;this.offers=new Map();this.files=new Map();}
+ constructor(root){this.root=root;this.offers=new Map();this.privatePhotos=new Map();this.files=new Map();}
  key(item){return JSON.stringify([item.chatId,item.senderId]);}
  remember(item,grant){
   if(!grant||item.quote||item.groupTrigger==='probability')return;
-  const key=this.key(item),ref=item[source];
+  const key=this.key(item),ref=item[source],privateChat=item.kind==='private';
   if(ref){
+   if(privateChat&&ref.kind==='image'){
+    this.put(key,{recentPhoto:true,grant,until:item.receivedAtMs+90000},this.privatePhotos);return;
+   }
    if(ref.waiting)this.put(key,{pending:ref,grant,until:item.receivedAtMs+300000});
+   else if(ref.kind==='image')this.put(key,{recentPhoto:true,grant,until:item.receivedAtMs+90000});
    else this.offers.delete(key);
    return;
   }
   const text=item.text;
-  if(negative.test(text)||/(?:别|不必|不用|不要|无需|先不|暂不).{0,8}(?:听|转写|转文字)|(?:don't|do not).{0,8}(?:listen|transcrib)/iu.test(text)){this.offers.delete(key);return;}
+  if(privateChat){
+   if(item.imagePurposeCandidate){
+    this.put(key,{allowed:['image'],text,grant,until:item.receivedAtMs+90000},this.privatePhotos);return;
+   }
+   if(this.privatePhotos.get(key)?.allowed)this.privatePhotos.delete(key);
+   if(item.cancelPendingPhoto)return;
+  }
+  if(item.cancelPendingPhoto||!item.imagePurposeCandidate&&(negative.test(text)||/(?:别|不必|不用|不要|无需|先不|暂不).{0,8}(?:听|转写|转文字)|(?:don't|do not).{0,8}(?:listen|transcrib)/iu.test(text))){this.offers.delete(key);return;}
   let allowed=requestedAttachments(text);
   if(item.kind==='group'){
    if(!['name','mention'].includes(item.groupTrigger))return;
@@ -87,23 +122,30 @@ class IncomingMedia{
    const voice=!negative.test(text)&&/语音|voice|audio/iu.test(text)&&/听|转写|转文字|识别|listen|transcrib/iu.test(text);
    allowed=voice?['voice']:visual?[visual]:item.groupTrigger==='mention'?allowed:[];
   }
+  if(item.imagePurposeCandidate)allowed=['image'];
   if(allowed.length)this.put(key,{allowed,grant,text,trigger:item.groupTrigger,until:item.receivedAtMs+90000});
+  else if(this.offers.get(key)?.allowed?.includes('image'))this.offers.delete(key);
  }
- put(key,value){
-  this.offers.delete(key);
-  if(this.offers.size>=128)this.offers.delete(this.offers.keys().next().value);
-  this.offers.set(key,value);
+ put(key,value,map=this.offers){
+  map.delete(key);
+  if(map.size>=128)map.delete(map.keys().next().value);
+  map.set(key,value);
  }
  project(item,type,raw,position,grant){
   if(!grant)return null;
-  const key=this.key(item),offer=this.offers.get(key);
-  const active=offer?.grant===grant&&offer.until>=item.receivedAtMs&&offer.until>=Date.now()?offer:null;
+  const key=this.key(item);
+  const current=offer=>offer?.grant===grant&&offer.until>=item.receivedAtMs&&offer.until>=Date.now()?offer:null;
+  const active=current(this.offers.get(key));
+  const photoOffer=item.kind==='private'?current(this.privatePhotos.get(key)):active;
   if(type===1){
+   if(photoOffer?.allowed?.includes('image')&&!item.quote&&cancelsPhoto.test(item.text.trim()))item.cancelPendingPhoto=true;
    if(item.kind==='private'&&!item.quote&&active?.pending&&requestedAttachments(item.text,true).includes(active.pending.ext)){
     const ref={...active.pending,waiting:false};
     return withSource({...item,...ref.fields,documentTaskKnown:true},ref);
    }
-   if(item.kind==='private'&&requestedAttachments(item.text).length)item.documentPurposeCandidate=true;
+   if(!item.quote&&(item.kind==='private'||['name','mention'].includes(item.groupTrigger))&&expectsPhoto(item.text)&&
+      (!photoOffer?.recentPhoto||announcesPhoto.test(item.text)))item.imagePurposeCandidate=true;
+   if(item.kind==='private'&&!item.imagePurposeCandidate&&requestedAttachments(item.text).length)item.documentPurposeCandidate=true;
    return item;
   }
   let kind,name,ext,viaFile=false;
@@ -118,11 +160,12 @@ class IncomingMedia{
    }
    default:return null;
   }
-  const armed=active?.allowed?.includes(ext||kind);
+  const taskOffer=kind==='image'?photoOffer:active;
+  const armed=taskOffer?.allowed?.includes(ext||kind);
   if(item.kind==='group'&&!armed)return null;
   const fields=ext?{mediaType:ext==='mp4'?'video':'document',documentName:name,documentKind:ext}:{mediaType:kind};
   const waiting=Boolean(ext&&!armed);
-  const text=kind==='voice'?'[对方发来一条语音，尚未转写]':armed?active.text:ext?'收到一份文档，尚未说明用途':kind==='image'?'[对方发来一张图片]':'对方发来一个表情，结合这段聊天自然接话';
+  const text=kind==='voice'?'[对方发来一条语音，尚未转写]':armed?taskOffer.text:ext?'收到一份文档，尚未说明用途':kind==='image'?'[对方发来一张图片]':'对方发来一个表情，结合这段聊天自然接话';
   const result={...item,...fields,text};
   if(ext)result.documentTaskKnown=!waiting;
   if(item.kind==='group')result.groupTrigger=active.trigger;
@@ -161,9 +204,13 @@ class IncomingMedia{
  }
  release(id){
   const entry=this.files.get(id);if(!entry)return;
-  if(entry.ext==='gif')fs.rmSync(entry.file+'.png',{force:true});
-  fs.rmSync(entry.file,{force:true});this.files.delete(id);
+  // These are individual files we created, never directory trees. On x64
+  // Node 24 under Windows emulation, rmSync(force) can silently leave files
+  // behind after a parent junction has been resolved. unlink is unambiguous.
+  const remove=file=>{try{fs.unlinkSync(file);}catch(e){if(e.code!=='ENOENT')throw e;}};
+  if(entry.ext==='gif')remove(entry.file+'.png');
+  remove(entry.file);this.files.delete(id);
  }
- clear(){this.offers.clear();for(const id of this.files.keys())this.release(id);}
+ clear(){this.offers.clear();this.privatePhotos.clear();for(const id of this.files.keys())this.release(id);}
 }
 module.exports={IncomingMedia,source};

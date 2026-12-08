@@ -15,9 +15,13 @@ WeAL 基于并修改了 [RulerCor/WeRC](https://github.com/RulerCor/WeRC) 的本
 
 两款程序配套运行。你可以使用默认温迪人格，也可以自行创建人格，按聊天分配默认语言与人格。正常使用主要在界面里配置，不需要先改源码。
 
-## 2026-12-03 公开版更新
+## 2026-12-08 公开版更新
 
-温迪工作台更新至 0.1.1-preview，WeAL 桌面界面更新至 0.4.3-public-preview。本次为 Windows x64 增量更新，适用于 12 月 2 日的公开便携版。退出两个程序，将更新包内的两个同名应用文件夹合并到原便携目录，选择替换同名文件后重新启动。完整说明见 [本版更新记录](docs/UPDATE-20261203.md)。
+温迪工作台已更新到 **0.1.2-preview**，WeAL 桌面已更新到 **0.4.4-public-preview**。本版新增可开关的表达语料库、分组侧栏和连续发图合并回复，并改进学习问题识别、公式与代码排版及连接恢复。[本版更新记录](docs/UPDATE-20261208.md)
+
+**已有用户**可以直接从 12 月 2 日完整便携版或 12 月 3 日更新版升级。退出温迪和 WeAL，把更新包解压合并到原便携目录即可。[下载 Windows x64 更新包](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/download/v0.1.2-preview.20261208/Wendi-WeAL-windows-x64-update-20261208.zip)
+
+**首次安装**先完整解压 12 月 2 日的便携包，再应用本次更新，然后在「首次设置」连接自己的模型与微信。[下载 Windows x64 完整便携包](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/download/v0.1.0-preview.20261202/Wendi-WeAL-windows-x64-20261202-preview.zip)
 
 ## 下载前要知道
 

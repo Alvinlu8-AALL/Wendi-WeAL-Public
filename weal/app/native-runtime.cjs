@@ -56,8 +56,14 @@ class NativeRuntime{
   if(this.settings)try{fs.writeFileSync(path.join(path.dirname(this.settings),'native-runtime-status.json'),JSON.stringify({at:new Date().toISOString(),online:snapshot.online,port:snapshot.port,native:snapshot.native,botCount:snapshot.bots.filter(x=>!x.revoked).length,receiveCount:rows.length,resumeError:this.resumeError}));}catch{}
   return snapshot;
  }
- async detect(){
-  const r=await this.core.call('discover_clients');this.installations=r.installations;this.lastDetection=Date.now();
+ detect(){
+  if(this.detecting)return this.detecting;
+  this.detecting=this.detectOnce().finally(()=>{this.detecting=null;});return this.detecting;
+ }
+ async detectOnce(){
+  const r=await this.core.call('discover_clients');
+  if(this.closed)throw fault('CORE_CLOSED');
+  this.installations=r.installations;this.lastDetection=Date.now();
   const key=JSON.stringify(this.installations.map(i=>[i.id,i.version,i.sha256,i.compatibility,i.process_ids]));
   if(key!==this.detectionKey){this.detectionKey=key;this.nextAttempt=0;this.autoFailures=0;this.resumeError=null;}
   return this.installations;

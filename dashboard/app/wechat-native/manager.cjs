@@ -2,6 +2,9 @@ const {richChat}=require('../ai/client.cjs');
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {LearnedStyle,stylePolicy}=require('../ai/learned-style.cjs');
+const {shouldLeaveAcknowledgementQuiet}=require('../ai/turn-taking.cjs');
+const PHOTO_JOIN_MS=8000;
+const PHOTO_POLL_GRACE_MS=900; // Match on message timestamps; allow one poll for a photo in transit.
 const {NativeTransport}=require('./transport.cjs');
 const {localBase}=require('../wechat-test/alpha-client.cjs');
 const {createReceiverMonitor}=require('./receiver-monitor.cjs');
@@ -155,11 +158,14 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
   if(retryTimer!==null){clearReconnect(retryTimer);retryTimer=null;}
  }
  function waitForWerc(intent,code){
-  const gaps=[10000,30000,60000,120000];
+  // These retries only reopen the local receive stream. Native attachment and
+  // uncertain sends retain their own guards; do not miss a recovered channel
+  // for two minutes merely because an earlier health read failed.
+  const gaps=[10000,30000];
   const ms=gaps[Math.min(intent.attempts++,gaps.length-1)];
   intent.offlineSince??=now();
   update({receiveInterruption:{start:intent.offlineSince,end:null},stage:'reconnecting',connected:false,error:code,retryAt:now()+ms,
-   message:'WeRC 接收暂时中断，'+ms/1000+' 秒后复查。原生通道恢复后，温迪会接收新消息。可在此停止重连。'});
+   message:'微信接收暂时中断，'+ms/1000+' 秒后复查。通道恢复后，温迪会接收新消息。可在此停止重连。'});
   retryTimer=scheduleReconnect(async()=>{
    if(recovery!==intent)return;
    retryTimer=null;
@@ -215,7 +221,7 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
      next.receivedAtMs<item.receivedAtMs||next.receivedAtMs-item.receivedAtMs>8000||
      !item.stickerGrant||next.stickerGrant!==item.stickerGrant||replyPermit(next)!==item.stickerGrant)return null;
   const [sticker,words]=item.mediaType==='emoticon'?[item,next]:[next,item];
-  if(sticker[captureKey]||sticker.mediaType!=='emoticon'||words.mediaType||words.groupTrigger==='probability'||words.documentPurposeCandidate||words.pendingDocument)return null;
+  if(sticker[captureKey]||sticker.mediaType!=='emoticon'||words.mediaType||words.groupTrigger==='probability'||words.imagePurposeCandidate||words.documentPurposeCandidate||words.pendingDocument)return null;
   return next;
  }
  function runItem(item,g,observeOnly=false){return contextRouter?contextRouter.run(item,()=>runScopedItem(item,g,observeOnly)):runScopedItem(item,g,observeOnly);}
@@ -266,7 +272,7 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
    // This already-authorized event may take longer than the normal 10-second ingestion window.
    if(item.kind==='group'&&transport.scene&&now()-item.receivedAtMs<=120000)transport.scene.observe({chatId:item.chatId,senderId:item.senderId,text:item.text,at:item.receivedAtMs,key:'voice:'+item.messageId},transport.groupSceneGrant?.(item.chatId),false,item.receivedAtMs);
   }
-  if(state.mode==='ai'){try{memorySession=await getMemory()?.prepare({...item,languageSince:getConfig().chatLanguage?.since||0},()=>{
+  if(state.mode==='ai'){try{memorySession=await getMemory()?.prepare({...item,...item.joinedPhotoTask?{text:'[对方发来一张图片]'}:{},languageSince:getConfig().chatLanguage?.since||0},()=>{
    active(g);if(replyPermit(item)!==permit)throw error('permission_revoked');if(digest()!==settingsHash)throw error('ai_settings_changed');
   },transport.backend==='werc'?(id,text,asOf,status)=>sendJournal().contextText(item.chatId,id,text,asOf,status):undefined);active(g);update({memoryError:null,memoryPhase:null,memoryOperation:null});}catch(e){active(g);const code=e.code||e.message;
    if(code==='permission_revoked'){clientDiscard(item);return;}
@@ -276,6 +282,11 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
     update({stage:'listening',skipped:state.skipped+1,memoryError:code,memoryPhase:e.memoryPhase,memoryOperation:null,lastIssue:{phase:'memory_start',code,at:now()},message:'本机聊天记忆启动超时，这条消息未提交发送，继续监听新消息。'});return;
    }
    update({memoryError:['memory_closed','memory_busy','memory_timeout','memory_start_timeout','memory_unavailable','memory_protocol','tool_timeout','memory_operation_failed','permission_revoked','memory_stale'].includes(code)?code:'memory_unavailable',memoryPhase:['open_space','reset_sender','recent','revision','append','read_context'].includes(e.memoryPhase)?e.memoryPhase:null,memoryOperation:['open_space','append','receipt','recent','search','revision','reference','snapshot','close'].includes(e.operation)?e.operation:null});throw error('native_operation_failed');}}
+  if(state.mode==='ai'&&(item.pairedWithIncomingPhoto||item.photoWaitCancelled)){
+   // prepare() already saved this text. The photo or the cancellation owns the reply.
+   await transport.request('discard',{messageId:item.messageId},5000).catch(()=>{});active(g);return;
+  }
+  if(item.mediaType==='image'&&item.joinedPhotoTask)item={...item,text:item.joinedPhotoTask};
   if(state.mode==='ai'&&item.kind==='private'&&!item.mediaType&&item.documentPurposeCandidate===true){
    await new Promise(resolve=>setTimeout(resolve,1000));active(g);
    if(replyPermit(item)!==permit){clientDiscard(item);return;}
@@ -289,6 +300,10 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
    if(typeof resolved?.task==='string'&&resolved.task.trim()&&resolved.task.length<=2000)item={...item,text:resolved.task,documentTaskKnown:true};
   }
   let accent=item[stickerLink]?.grant===permit?item[stickerLink]:null;
+  if(state.mode==='ai'&&!observeOnly&&!accent&&!stickerNeighbour(item)&&shouldLeaveAcknowledgementQuiet(item,memorySession?.recent)){
+   await transport.request('discard',{messageId:item.messageId},5000).catch(()=>{});active(g);
+   update({stage:'listening',quietAcknowledgements:(state.quietAcknowledgements||0)+1});return;
+  }
   if(state.mode==='ai'){
    if(!observeOnly&&!accent?.prepaid&&!daily().reserve()){await transport.request('discard',{messageId:item.messageId},5000).catch(()=>{});active(g);update({stage:'listening',dailyBudget:daily().snapshot(),skipped:state.skipped+1,message:'今日处理额度已用完；微信接收保留，次日自动处理新消息，不补发已跳过的消息。'});return;}
    update({dailyBudget:daily().snapshot()});
@@ -306,7 +321,7 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
    }
   }
   const incidental=item.groupTrigger==='probability';
-  const pictureQuery=state.mode==='ai'&&!incidental&&!item.mediaType?pictureRequest(item.text,cfg.name||'温迪'):null;
+  const pictureQuery=state.mode==='ai'&&!incidental&&!item.mediaType&&!item.imagePurposeCandidate?pictureRequest(item.text,cfg.name||'温迪'):null;
   if(pictureQuery!==null){
    let asset;try{asset=choosePicture(new MediaLibrary(path.join(contentRoot(),'素材库')).list(),pictureQuery,transport.backend==='werc');}catch{}
    if(asset){
@@ -339,7 +354,7 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
     modelMetadata??=client.models().then(()=>new Map(client.modelEfforts));client.modelEfforts=new Map(await modelMetadata);active(g);
    }
    const speaker=item.kind==='group'?crypto.createHash('sha256').update(item.chatId+'\0'+item.senderId).digest('hex').slice(0,8):undefined;
-   let offeredPictures=[],requestedPictures=[],musicEvidence;const musicRequest=!incidental&&!item.mediaType?requestedMusic(item.text):null;
+   let offeredPictures=[],requestedPictures=[],musicEvidence;const musicRequest=!incidental&&!item.mediaType&&!item.imagePurposeCandidate?requestedMusic(item.text):null;
    let stickerCue,stickerFacts;
    const consumeSticker=async(silent=false)=>{
     if(item.mediaType!=='emoticon')return false;
@@ -423,7 +438,7 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
     if(speakerName)await getMemory()?.name(memorySession,speakerName);active(g);
     const readTools=!incidental&&item.mediaType!=='emoticon'&&getMemory()?.agentTools?.(memorySession,()=>{active(g);if(replyPermit(item)!==permit)throw Error('permission_revoked');if(digest()!==settingsHash)throw Error('cancelled');});
     const musicScope=JSON.stringify([pair.account,item.kind,item.chatId,item.senderId]);
-    const semanticMusic=!incidental&&!item.mediaType&&!item.pendingDocument&&richChat(client.connection)&&!!getMusic()&&!musicRequest?.error&&!directMusicCommand(item.text);
+    const semanticMusic=!item.imagePurposeCandidate&&!incidental&&!item.mediaType&&!item.pendingDocument&&richChat(client.connection)&&!!getMusic()&&!musicRequest?.error&&!directMusicCommand(item.text);
     const musicCheck=()=>{active(g);if(replyPermit(item)!==permit)throw Object.assign(Error('permission_revoked'),{code:'permission_revoked'});if(digest()!==settingsHash)throw Object.assign(Error('cancelled'),{code:'cancelled'});};
     const feedback=!item.mediaType&&selectedByUser(item.text,memorySession?.recent,now(),item.quote);
     if(feedback&&memorySession){musicCheck();await getMemory()?.rememberSong?.(memorySession,feedback);musicCheck();}
@@ -433,23 +448,23 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
      musicCheck();update({musicStatus:result.status,musicResults:result.songs?.length||0});return result;
     };
     if(musicRequest&&!semanticMusic)musicEvidence=await lookup();
-    if(!incidental&&!musicRequest&&readTools&&richChat(client.connection)){try{offeredPictures=picturePolicy().offer(item.chatId,item,new MediaLibrary(path.join(contentRoot(),'素材库')).list(),memorySession?.recent||[],transport.backend==='werc');}catch{}}
-    if(!incidental&&!musicRequest&&richChat(client.connection)){try{requestedPictures=requestPictureChoices(item,new MediaLibrary(path.join(contentRoot(),'素材库')).list(),transport.backend==='werc');}catch{}}
+    if(!item.imagePurposeCandidate&&!incidental&&!musicRequest&&readTools&&richChat(client.connection)){try{offeredPictures=picturePolicy().offer(item.chatId,item,new MediaLibrary(path.join(contentRoot(),'素材库')).list(),memorySession?.recent||[],transport.backend==='werc');}catch{}}
+    if(!item.imagePurposeCandidate&&!incidental&&!musicRequest&&richChat(client.connection)){try{requestedPictures=requestPictureChoices(item,new MediaLibrary(path.join(contentRoot(),'素材库')).list(),transport.backend==='werc');}catch{}}
     active(g);if(replyPermit(item)!==permit){clientDiscard(item);return;}
     // Only advertise image tools which this live backend can actually execute.
     // A model change must not route a normal greeting into an unavailable sender.
-    let pictureCapability=!incidental,gifCapability=transport.backend==='werc';
+    let pictureCapability=!item.imagePurposeCandidate&&!incidental,gifCapability=transport.backend==='werc';
     if(typeof transport.pictureSupport==='function'){
      const support=await transport.pictureSupport().catch(()=>({image:false,gif:false}));
      active(g);if(replyPermit(item)!==permit){clientDiscard(item);return;}
-     pictureCapability=!incidental&&(support.image===true||support.gif===true);gifCapability=support.gif===true;
+     pictureCapability=!item.imagePurposeCandidate&&!incidental&&(support.image===true||support.gif===true);gifCapability=support.gif===true;
      const kinds=new Map(new MediaLibrary(path.join(contentRoot(),'素材库')).list().map(p=>[p.id,p.kind]));
      const usable=p=>kinds.get(p.id)==='gif'?support.gif===true:['png','jpeg'].includes(kinds.get(p.id))&&support.image===true;
      offeredPictures=offeredPictures.filter(usable);requestedPictures=requestedPictures.filter(usable);
     }
     syncStyle();
     let outcome;
-    if(musicRequest&&!semanticMusic&&musicEvidence?.status!=='ok'){const local=failureReply(musicEvidence?.status,memorySession?.replyLanguage||getConfig().chatLanguage?.locale);client.turns.push({text:item.text,reply:local,parts:[local],contextSpeaker:speaker||null,persona:personaKey(getConfig()),at:now(),model:client.connection.model});client.turns=client.turns.slice(-20);}else outcome=await client.send(item.text,{...memorySession?{savedLanguage:memorySession.replyLanguage,saveLanguage:locale=>{active(g);if(replyPermit(item)!==permit)throw error('permission_revoked');return getMemory()?.saveReplyLanguage?.(memorySession,locale);}}:{},learnedStyle:learned.hint(),stickerAccent:!item.mediaType?accent?.cue:undefined,quote:item.quote,incidentalGroupTurn:incidental,pictureCapability,wechatFaces:true,gifCapability,...semanticMusic?{musicLookup:lookup}:{},...musicEvidence?{musicEvidence}:{},requestedPictureChoices:requestedPictures,pictureChoices:offeredPictures,speaker,messageAt:item.receivedAtMs,...incidental?{persistedRecent:item.groupScene||[]}:
+    if(musicRequest&&!semanticMusic&&musicEvidence?.status!=='ok'){const local=failureReply(musicEvidence?.status,memorySession?.replyLanguage||getConfig().chatLanguage?.locale);client.turns.push({text:item.text,reply:local,parts:[local],contextSpeaker:speaker||null,persona:personaKey(getConfig()),at:now(),model:client.connection.model});client.turns=client.turns.slice(-20);}else outcome=await client.send(item.text,{awaitingPhoto:item.imagePurposeCandidate===true,...memorySession?{savedLanguage:memorySession.replyLanguage,saveLanguage:locale=>{active(g);if(replyPermit(item)!==permit)throw error('permission_revoked');return getMemory()?.saveReplyLanguage?.(memorySession,locale);}}:{},learnedStyle:learned.hint(),stickerAccent:!item.mediaType?accent?.cue:undefined,quote:item.quote,incidentalGroupTurn:incidental,pictureCapability,wechatFaces:true,gifCapability,...semanticMusic?{musicLookup:lookup}:{},...musicEvidence?{musicEvidence}:{},requestedPictureChoices:requestedPictures,pictureChoices:offeredPictures,speaker,messageAt:item.receivedAtMs,...incidental?{persistedRecent:item.groupScene||[]}:
       memorySession?{persistedRecent:memorySession.recent,memoryReference:memorySession.reference}:item.kind==='group'?{persistedRecent:item.groupScene||[]}: {},...readTools?{readTools}:{},...speakerName?{speakerName}:{},...conversationName?{conversationName}:{},...imageDescription?{imageDescription}:{},...item.mediaType==='emoticon'?{emoticonTurn:true}:{},...item.mediaType==='video'?{videoTurn:true}:{},...documentObservation?{documentObservation,documentName:item.documentName}:{},...item.pendingDocument?{pendingDocument:item.pendingDocument}:{}});
     if(item.mediaType==='emoticon'&&await consumeSticker(outcome?.stickerAcknowledgedSilently===true)){if(!outcome?.stickerAcknowledgedSilently)client.turns.pop();return stickerCue;}
    }catch(e){
@@ -567,9 +582,22 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
    if(state.mode==='collection'&&!offer){clientDiscard(item);return;}
    const fresh=remember(item.messageId,item.chatId);
    if(offer?.paused){void transport.request('discard',{messageId:item.messageId}).catch(()=>{});return;}
-   if(!fresh||!scheduler.enqueue(item.chatId,item,offer?.batch?Math.max(64,scheduler.perChatLimit):scheduler.perChatLimit)){
+   const queue=scheduler.queues.get(item.chatId);
+   const waiting=queue?.findLast(previous=>previous.photoWaitOpen&&previous.senderId===item.senderId);
+   const waitForPhoto=state.mode==='ai'&&item.imagePurposeCandidate===true&&!item.quote&&!item.mediaType&&item.groupTrigger!=='probability';
+   if(waitForPhoto){item.photoWaitOpen=true;item.photoScope=contentRoot();}
+   const holdMs=waitForPhoto?Math.max(0,Math.min(PHOTO_JOIN_MS+PHOTO_POLL_GRACE_MS,item.receivedAtMs+PHOTO_JOIN_MS+PHOTO_POLL_GRACE_MS-now())):0;
+   if(!fresh||!scheduler.enqueue(item.chatId,item,offer?.batch?Math.max(64,scheduler.perChatLimit):scheduler.perChatLimit,holdMs)){
     if(fresh&&offer?.batch){offer.paused=true;stickerReport='接收队列已满，已排队的继续编号，结束本批后可从遗漏处续编。';}
     update({skipped:state.skipped+1});void transport.request('discard',{messageId:item.messageId}).catch(()=>{});return;
+   }
+   if(waiting){
+    const interval=item.receivedAtMs-waiting.receivedAtMs;
+    if(waiting.stickerGrant===item.stickerGrant&&waiting.photoScope===contentRoot()&&interval>=0&&interval<=PHOTO_JOIN_MS){
+     if(item.mediaType==='image'&&!item.quote){waiting.pairedWithIncomingPhoto=true;item.joinedPhotoTask=waiting.text;}
+     else if(item.cancelPendingPhoto)waiting.photoWaitCancelled=true;
+    }
+    waiting.photoWaitOpen=false;scheduler.release(waiting);
    }
    if(offer){
     item[captureKey]=offer;

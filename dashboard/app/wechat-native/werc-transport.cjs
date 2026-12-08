@@ -15,6 +15,7 @@ const {decodeAppCard}=require('./group-card.cjs');
 const {IncomingMedia,source:mediaSource}=require('./werc-incoming-media.cjs');
 const quotes = require('./werc-quotes.cjs');
 const { NativeTransport } = require('./transport.cjs');
+const {createConfigReader}=require('./werc-config.cjs');
 const run = promisify(execFile);
 const failure = code => Object.assign(Error(code), { code });
 function sendFailure(e,signal){
@@ -111,7 +112,7 @@ function quoteFor(quote,account,sender){
   ...quote.nested_quote?{nested:quote.nested_quote}:{}};
 }
 
-async function readConfig(file) {
+async function decryptConfig(file) {
   const command = "Add-Type -AssemblyName System.Security; $ErrorActionPreference='Stop';" +
     "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);" +
     "[Console]::Write([Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect(" +
@@ -119,11 +120,15 @@ async function readConfig(file) {
   try {
     const ps = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe');
     const {stdout} = await run(ps, ['-NoProfile','-NonInteractive','-Command',command], {
-      windowsHide:true, timeout:12000, maxBuffer:32768, env:{...process.env,WENDI_WERC_CONFIG:file},
+      // A cold PowerShell startup under Windows emulation measured about 11s.
+      // Keep a bounded startup allowance; subsequent reads use the sealed-file cache.
+      windowsHide:true, timeout:20000, maxBuffer:32768, env:{...process.env,WENDI_WERC_CONFIG:file},
     });
     return JSON.parse(stdout);
   } catch(e) { throw failure(e?.code==='ETIMEDOUT'||e?.killed?'werc_status_unavailable':'werc_credentials_unavailable'); }
 }
+
+const readConfig=createConfigReader(decryptConfig);
 
 class WercTransport extends EventEmitter {
   constructor(file,libraryRoot=path.join(path.dirname(path.dirname(file)),'素材库'),mediaRoot=path.join(path.dirname(path.dirname(file)),'微信原生连接')) {

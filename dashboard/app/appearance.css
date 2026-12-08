@@ -286,3 +286,99 @@ html[data-detail-mode="simple"] .profile small {
 :root[data-theme=light] .swatch-light{background:linear-gradient(110deg,#cce8f3,#d2ebdf)}
 :root[data-theme=light] .swatch-light span{background:#edf9fb}
 :root[data-theme=light] .swatch-light span:last-child{border-top-color:#9bcfda}
+
+/* Sidebar groups keep their state and semantics through native disclosure controls. */
+#nav{gap:0;margin-block-start:16px}
+#nav .nav-group{min-inline-size:0}
+#nav .nav-group + .nav-group{margin-block-start:7px;padding-block-start:7px;border-block-start:1px solid var(--line)}
+#nav .nav-group summary{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ padding:5px 12px;min-height:28px;list-style:none;cursor:pointer;border-radius:7px;
+ color:var(--muted);font-size:12px;font-weight:650;line-height:1.4;letter-spacing:.025em
+}
+#nav .nav-group summary::-webkit-details-marker{display:none}
+#nav .nav-group summary::after{
+ content:"";width:6px;height:6px;flex:none;margin-inline-end:3px;
+ border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+ transform:rotate(-45deg)
+}
+#nav .nav-group[open] summary::after{transform:rotate(45deg) translate(-1px,-1px)}
+#nav .nav-group:not([open]):has(a[aria-current=page]) summary{color:var(--blue);background:var(--blue-wash)}
+#nav summary:hover{background:var(--wash);color:var(--text)}
+#nav summary:focus-visible,#nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+#nav .nav-links{display:grid;gap:2px;padding-block-start:3px}
+#nav .nav-links a{min-height:36px;padding-block:6px;column-gap:10px}
+#nav .nav-glyph{display:inline-grid;place-items:center;flex:0 0 18px;font-size:16px;line-height:1}
+@media(prefers-reduced-motion:no-preference){
+ #nav .nav-group{--fold-time:260ms;--fold-ease:cubic-bezier(.24,.72,.2,1)}
+ #nav .nav-group summary{
+  position:relative;
+  transition:padding-inline-start 180ms ease-out,color 180ms ease-out,background-color 180ms ease-out
+ }
+ #nav .nav-group summary::before{
+  content:"";position:absolute;inset-inline-start:4px;top:calc(50% - 5px);
+  width:2px;height:10px;border-radius:2px;background:var(--blue);
+  opacity:0;transform:scaleY(.35);transition:opacity 160ms ease,transform 180ms ease-out
+ }
+ #nav .nav-group summary:focus-visible{padding-inline-start:16px}
+ #nav .nav-group summary:focus-visible::before{opacity:.8;transform:scaleY(1)}
+ #nav .nav-group summary::after{transition:transform var(--fold-time) var(--fold-ease)}
+ @media(any-hover:hover){
+  #nav .nav-group summary:hover{padding-inline-start:16px}
+  #nav .nav-group summary:hover::before{opacity:.8;transform:scaleY(1)}
+ }
+ @supports selector(details::details-content) and (interpolate-size:allow-keywords){
+  #nav .nav-group{interpolate-size:allow-keywords}
+  #nav .nav-group::details-content{
+   overflow:clip;block-size:0;opacity:0;
+   transition:block-size var(--fold-time) var(--fold-ease),opacity 180ms ease,
+    content-visibility var(--fold-time) allow-discrete
+  }
+  #nav .nav-group[open]::details-content{block-size:auto;opacity:1}
+ }
+}
+@media(max-width:700px){
+ :root .sidebar,:root[lang^=en] .sidebar{width:100%}
+ #nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;align-items:start;max-height:45vh;overflow:auto}
+ #nav .nav-group + .nav-group{margin:0;padding:0;border:0}
+ #nav .nav-links a{white-space:normal}
+}
+
+/* One animated length keeps the sliding rail, page and scenery aligned on reversal. */
+@property --nav-space{syntax:"<length>";inherits:true;initial-value:236px}
+:root{--nav-width:236px;--nav-space:var(--nav-width)}
+@media(min-width:701px) and (max-width:1100px){:root:not([lang^=en]){--nav-width:200px}}
+:root[data-sidebar-collapsed]{--nav-space:0px}
+.top-location{display:flex;align-items:center}
+#sidebarToggle{position:relative;flex:0 0 32px;width:32px;height:32px;margin-inline-end:10px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer}
+#sidebarToggle::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
+ background:radial-gradient(circle at 48% 42%,color-mix(in srgb,var(--mint) 84%,white),var(--mint) 74%);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 17%,transparent),0 0 9px color-mix(in srgb,var(--green) 18%,transparent)}
+#sidebarToggle:is(:hover,:focus-visible){color:var(--green)}
+#sidebarToggle:is(:hover,:focus-visible)::before{opacity:1}
+#sidebarToggle:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#sidebarToggle span{position:relative;display:block;width:14px;height:14px}
+#sidebarToggle span::before,#sidebarToggle span::after{content:"";position:absolute;top:3px;width:7px;height:7px;border:solid currentColor;border-width:0 0 1.6px 1.6px;transform:rotate(45deg)}
+#sidebarToggle span::before{left:2px}
+#sidebarToggle span::after{left:7px;opacity:.62}
+:root[data-sidebar-collapsed] #sidebarToggle span{transform:rotate(180deg)}
+@media(min-width:701px){
+ :root .shell{grid-template-columns:var(--nav-space) minmax(0,1fr)}
+ :root #mainSidebar{width:var(--nav-width);transform:translateX(calc(var(--nav-space) - var(--nav-width)));padding-top:10px}
+ #mainSidebar .brand{min-height:47px}
+ :root[data-scenery=city][data-decoration=true]:has(.live-hero){--city-width:max(calc(100vw - var(--nav-space) + 14px),115vh)}
+ :root[data-scenery=wind][data-decoration=true]{--wind-width:max(calc(100vw - var(--nav-space)),680px)}
+ :root body::before{inset-inline-start:var(--nav-space)}
+ :root[data-decoration=true]:is([data-scenery=city],[data-scenery=wind]):has(.live-hero,.appearance-intro) body::before{inset-inline-start:0}
+}
+@media(max-width:700px){
+ :root[data-sidebar-collapsed] #mainSidebar{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ @media(min-width:701px){:root[data-sidebar-motion]{transition:--nav-space 260ms cubic-bezier(.24,.74,.2,1)}}
+ #sidebarToggle,#sidebarToggle::before{transition-duration:420ms;transition-timing-function:ease-in-out}
+ #sidebarToggle{transition-property:color}
+ #sidebarToggle::before{transition-property:opacity}
+ #sidebarToggle:is(:hover,:focus-visible),#sidebarToggle:is(:hover,:focus-visible)::before{transition-duration:620ms}
+ #sidebarToggle span{transition:transform 220ms cubic-bezier(.24,.74,.2,1)}
+}

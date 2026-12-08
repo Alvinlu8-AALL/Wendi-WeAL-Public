@@ -5,6 +5,26 @@
  const textOrigins=new WeakMap(),attrOrigins=new WeakMap();
  const locales=window.WendiLocales;
  const t=text=>locales.translate(text,state.locale);
+ const sidebar=document.getElementById('mainSidebar'),sidebarToggle=document.getElementById('sidebarToggle');
+ if(sidebar&&sidebarToggle){
+  const key='wendi.ui.sidebarCollapsed';
+  function setCollapsed(collapsed){
+   if(collapsed&&sidebar.contains(document.activeElement))sidebarToggle.focus();
+   document.documentElement.toggleAttribute('data-sidebar-collapsed',collapsed);
+   sidebar.inert=collapsed;
+   sidebarToggle.setAttribute('aria-expanded',String(!collapsed));
+   sidebarToggle.setAttribute('aria-label',collapsed?'展开侧边栏':'收起侧边栏');
+   sidebarToggle.title=sidebarToggle.getAttribute('aria-label');
+  }
+  let collapsed=false;
+  try{collapsed=localStorage.getItem(key)==='1';}catch{}
+  setCollapsed(collapsed);
+  sidebarToggle.addEventListener('click',()=>{
+   document.documentElement.setAttribute('data-sidebar-motion','');
+   collapsed=!collapsed;setCollapsed(collapsed);
+   try{localStorage.setItem(key,collapsed?'1':'0');}catch{}
+  });
+ }
  const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  // Only application chrome is translated. Editable content and data displays are excluded.
  const exclude='script,style,textarea,code,pre,[translate="no"],[data-no-i18n],[data-bot-name],.bubble,.quote,.chat-name,.persona-tab,.activity-item p,#memorySearchResults,#memoryDetails,#musicMessage,#aiMessages,.ai-chat,[data-example-row] p,[data-example-row] b,#personaAssignments option,#memoryChatList option,[data-access-row] b,[data-access-row] strong';

@@ -6,7 +6,7 @@ let config={...defaults},history=[],storageOK=true,mode='group';
 try{const saved=JSON.parse(window.desktopState||'null');if(saved){config={...defaults,...cleanConfig(saved.config)};history=Array.isArray(saved.history)?saved.history.filter(x=>x&&typeof x.text==='string'&&typeof x.reply==='string').slice(-100):[];}}catch(e){storageOK=false;}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const titles={setup: '首次设置',runtimeLog:'运行日志',replyPrompt:'回复规则提示词',appearance:'外观设置',overview:'工作台',persona:'角色与人设',rules:'回复规则',playground:'聊天测试',connection:'微信接入',activity:'测试记录',expression:'表达调教',memory:'记忆管理',sources:'公开资料',media:'素材库',help:'功能检索',music:'QQ音乐'};
+const titles={setup: '首次设置',runtimeLog:'运行日志',replyPrompt:'回复规则提示词',appearance:'外观设置',overview:'工作台',persona:'角色与人设',rules:'回复规则',playground:'聊天测试',connection:'微信接入',activity:'测试记录',expression:'语料库',memory:'记忆管理',sources:'公开资料',media:'素材库',help:'功能检索',music:'QQ音乐'};
 function cleanConfig(raw){const o={};if(!raw||typeof raw!=='object')return o;for(const k of ['personaId','name','role','greeting','groups','ventiRevision','comebackRevision','comebackNaturalRevision','communicationRevision','punctuationLanguageRevision','nativeScope'])if(typeof raw[k]==='string')o[k]=raw[k].slice(0,k==='name'?20:k==='role'?200000:5000);for(const k of ['privateReply','groupReply','mentionOnly','quoteReply','paused','personaSaved','naturalDialogue','smallBubbles','webSearchEnabled'])if(typeof raw[k]==='boolean')o[k]=raw[k];if(Array.isArray(raw.promptLayout)&&raw.promptLayout.length<=2048&&raw.promptLayout.every(Number.isSafeInteger))o.promptLayout=raw.promptLayout;if(['friendly','concise','playful'].includes(raw.style))o.style=raw.style;if(Number.isInteger(raw.maxLength)&&raw.maxLength>=50&&raw.maxLength<=2000)o.maxLength=raw.maxLength;return o;}
 async function persist(){try{await window.desktopBridge.postMessage({action:'save',payload:JSON.stringify({config,history})});storageOK=true;return true;}catch(e){storageOK=false;toast('保存失败：'+(e.message||'请检查数据文件夹权限'));return false;}}
 let guideTarget=null,guideQuery='';
@@ -55,11 +55,44 @@ async function bindSharedRules(){
   };
  }catch(e){status.textContent=e.message;}
 }
-function renderRules(){return heading('CONVERSATION RULES','什么时候开口，由你决定。','先从私聊直答、群聊 @回复开始，让它自然地参与对话。')+`<form id="rulesForm"><div class="form-layout"><div class="stack">${card('消息触发','<p class="hint" id="groupMentionHelp">'+"在微信输入 @ 后，从群成员列表选中当前登录的机器人账号。按账号 ID 判断，改昵称也有效；手打 @文字、@其他人或@所有人均不算。叫已分配的人格名和本群概率接话是独立触发方式。"+'</p>'+toggle('privateReply','私聊自动回复','收到其他人的新私聊时直接回复。')+toggle('groupReply','启用群聊回复','在允许的群里回复。普通消息的接话概率在微信接入的群聊授权列表逐群设置。')+toggle('mentionOnly','本地预览仅在被提及时回复','微信实聊按真正 @ 当前账号、叫人格名字和本群概率设置触发。')+toggle('quoteReply','显示引用效果','仅控制本地预览的引用样式。微信原生引用状态和规则请到“微信接入 → 微信原生引用”查看。'))}${card('实时联网查询',toggle('webSearchEnabled','按需查询最新公开消息','需要当前连接支持联网查询。温迪按问题意思决定是否联网，新闻、最新进展等会查来源；普通聊天不必查。每轮最多一次联网任务，查证后自然分享真实来源链接，必要时说明事件日期。搜索本身按当前官方说明不另收费，模型处理资料会消耗 token。失败或资料过旧时说明未核实；不能保证覆盖刚发生的所有事情。仅提炼公开主题，不把私人聊天作为检索词。'))}${card('回复气泡',toggle('smallBubbles','小气泡发送','开启：按自然句子、长句的合适停顿分条发送。建议、计划、步骤和代码沿用原方式；文学按完整句子拆分。关闭：恢复原来的回复排版。不会为凑气泡增加字数，完整语义优先；保存后对下一次生成生效。'))}${card('测试群与回复长度',field('允许回复的群名',`<textarea id="groups" name="groups" rows="3" maxlength="2000">${esc(config.groups)}</textarea>`,'仅用于本地演示；原生接入作用于已加入的群，按真正 @ 当前账号、叫人格名字或本群概率接话设置触发。')+field('本地固定示例最大字数',`<input id="maxLength" name="maxLength" type="number" min="50" max="2000" required value="${config.maxLength}">`,'仅本地固定示例使用。真实 AI：完整句子优先，日常一次回复总量参考23字，复杂内容按需展开。文学按内容自然展开，过长才按完整句子或停顿分条，不用省略号硬截；近期上下文与长期记忆可在“记忆管理”调整；群聊同时参考本群近期多人对话。发送“清空上下文”可重新开始，群内只清空该发言人的独立上下文。'))}</div><div class="stack">${card('回复总开关',toggle('paused','暂停所有回复','保存后暂停本地演示及微信自动回复。'))}<div class="note">“私聊自动回复”和“暂停所有回复”也控制真实微信自动回复。原生微信最多五个会话并行，每个会话分别记忆，同一会话按顺序回复。</div>${card('推荐的第一版规则',`<ul class="tips"><li>私聊：直接回复。</li><li>群聊：真正 @ 当前账号；叫人格名和本群概率另行触发。</li><li>先只启用一个测试群。</li><li>每个私聊与群聊分别维护上下文。</li></ul>`)}</div></div><div class="save-bar"><span class="saved-label">保存后，去聊天测试检查触发效果</span>${button('保存回复规则','type="submit"',true)}</div></form>`;}
+function renderRules(){return heading('CONVERSATION RULES','什么时候开口，由你决定。','先从私聊直答、群聊 @回复开始，让它自然地参与对话。')+`<form id="rulesForm"><div class="form-layout"><div class="stack">${card('消息触发','<p class="hint" id="groupMentionHelp">'+"在微信输入 @ 后，从群成员列表选中当前登录的机器人账号。按账号 ID 判断，改昵称也有效；手打 @文字、@其他人或@所有人均不算。叫已分配的人格名和本群概率接话是独立触发方式。"+'</p>'+toggle('privateReply','私聊自动回复','收到其他人的新私聊时直接回复。')+toggle('groupReply','启用群聊回复','在允许的群里回复。普通消息的接话概率在微信接入的群聊授权列表逐群设置。')+toggle('mentionOnly','本地预览仅在被提及时回复','微信实聊按真正 @ 当前账号、叫人格名字和本群概率设置触发。')+toggle('quoteReply','显示引用效果','仅控制本地预览的引用样式。微信原生引用状态和规则请到“微信接入 → 微信原生引用”查看。'))}${card('实时联网查询',toggle('webSearchEnabled','按需查询最新公开消息','需要当前连接支持联网查询。温迪按问题意思决定是否联网，新闻、最新进展等会查来源；普通聊天不必查。每轮最多一次联网任务，查证后自然分享真实来源链接，必要时说明事件日期。搜索本身按当前官方说明不另收费，模型处理资料会消耗 token。失败或资料过旧时说明未核实；不能保证覆盖刚发生的所有事情。仅提炼公开主题，不把私人聊天作为检索词。'))}${card('回复气泡',toggle('smallBubbles','小气泡发送','开启后，纯文字概念解释和闲聊可以在自然停顿处分条。含公式的讲解按约 150 字分条，优先保留完整句子和公式。建议、计划和代码沿用常规排版。关闭后，闲聊和纯文字解释恢复常规排版。保存后生效。'))}${card('测试群与回复长度',field('允许回复的群名',`<textarea id="groups" name="groups" rows="3" maxlength="2000">${esc(config.groups)}</textarea>`,'仅用于本地演示；原生接入作用于已加入的群，按真正 @ 当前账号、叫人格名字或本群概率接话设置触发。')+field('本地固定示例最大字数',`<input id="maxLength" name="maxLength" type="number" min="50" max="2000" required value="${config.maxLength}">`,'仅本地固定示例使用。真实 AI：完整句子优先，日常一次回复总量参考23字，复杂内容按需展开。文学按内容自然展开，过长才按完整句子或停顿分条，不用省略号硬截；近期上下文与长期记忆可在“记忆管理”调整；群聊同时参考本群近期多人对话。发送“清空上下文”可重新开始，群内只清空该发言人的独立上下文。'))}</div><div class="stack">${card('回复总开关',toggle('paused','暂停所有回复','保存后暂停本地演示及微信自动回复。'))}<div class="note">“私聊自动回复”和“暂停所有回复”也控制真实微信自动回复。原生微信最多五个会话并行，每个会话分别记忆，同一会话按顺序回复。</div>${card('推荐的第一版规则',`<ul class="tips"><li>私聊：直接回复。</li><li>群聊：真正 @ 当前账号；叫人格名和本群概率另行触发。</li><li>先只启用一个测试群。</li><li>每个私聊与群聊分别维护上下文。</li></ul>`)}</div></div><div class="save-bar"><span class="saved-label">保存后，去聊天测试检查触发效果</span>${button('保存回复规则','type="submit"',true)}</div></form>`;}
 function renderPlayground(){return heading('PLAYGROUND','发一句，看看会发生什么。','这里使用固定示例文案检查规则，不会发送微信消息，也不会调用真实 AI。',button('清空当前对话','id="clearChat"'))+`<div class="form-layout"><section class="card"><div class="card-head"><h2>和 ${esc(config.name)} 聊聊</h2><div class="segmented"><button type="button" data-mode="group" class="${mode==='group'?'active':''}">群聊测试</button><button type="button" data-mode="private" class="${mode==='private'?'active':''}">私聊测试</button></div></div><div class="test-options"><span id="modeDescription">${mode==='group'?'测试群：'+esc(config.groups.trim().split('\n')[0]||'未设置'):'测试好友：你'}</span><label><input id="mentionCheck" type="checkbox" checked ${mode==='private'?'disabled':''}>模拟真正的 @提及</label><span class="chip">固定文案演示</span></div><div class="chat-surface" id="chatMessages"><div class="empty-state"><strong>从一句「你好」开始</strong><span>试试 @提及，以及不 @时是否保持安静。</span></div></div><form class="chat-compose" id="chatForm"><input id="chatInput" maxlength="2000" placeholder="输入一条测试消息…" aria-label="测试消息" autocomplete="off" required><button class="button primary" type="submit">发送 ↗</button></form></section><div class="stack">${card('灵感，从这里开始',`<p class="hint">点击填入示例，再按发送。勾选上方 @提及可模拟微信里的真实提及。</p><button class="sample" data-sample="给新来的打声招呼">给新来的打声招呼 ↗</button><button class="sample" data-sample="你是谁呀？">你是谁呀？ ↗</button><button class="sample" data-sample="今天有什么有趣的事情？">今天有什么有趣的事情？ ↗</button>`)}${card('当前生效规则',`<div class="mini-status"><span>私聊回复</span><span>${config.privateReply?'开启':'关闭'}</span></div><div class="mini-status"><span>群聊回复</span><span>${config.groupReply?'开启':'关闭'}</span></div><div class="mini-status"><span>群聊触发</span><span>${config.groupReply?'点名或按群概率':'已关闭'}</span></div><div class="mini-status"><span>全局暂停</span><span>${config.paused?'已暂停':'未暂停'}</span></div><div class="mini-status"><span>演示模式</span><span>不调用模型</span></div>`)}<div class="note">本页只演示触发规则。返回真实试聊可使用已配置的模型回答问题。</div></div></div>`;}
 function renderConnection(){return heading('WECHAT CONNECTION','给它一个真正的微信号。','使用一个专门的新账号，先完成小范围的私聊与群聊测试。')+`<div class="form-layout"><div class="stack">${card('普通微信号',`<div class="connection-main"><div class="connection-icon">⌁</div><div><h2>等待连接专用账号</h2><p>请在 Windows 微信登录温迪小号，再通过连接面板开启监听。</p><div style="margin-top:18px">${button('查看接入步骤','id="openGuide"',true)}</div></div></div>`,`<span class="status-pill">尚未接入</span>`)}${card('接入前的准备',`<ol class="checklist"><li><b>01</b><div>使用官方微信 App 注册新账号<br><small class="hint">注册及身份验证需要你本人完成。</small></div></li><li><b>02</b><div>添加测试好友并创建测试群<br><small class="hint">先只验证一位好友和一个群。</small></div></li><li><b>03</b><div>确认可用的消息接入方案<br><small class="hint">新号不保证支持网页登录，需核实系统、版本与账号限制。</small></div></li><li><b>04</b><div>运行消息服务，再连接 AI 模型<br><small class="hint">依次验证接收、触发、生成、发送四个步骤。</small></div></li></ol>`)}</div><div class="stack">${card('服务状态',`<div class="mini-status"><span>微信消息服务</span><span>未连接</span></div><div class="mini-status"><span>AI 模型</span><span>未连接</span></div><div class="mini-status"><span>配置存储</span><span>${storageOK?'本机应用':'保存不可用'}</span></div><div class="mini-status"><span>真实微信消息</span><span>尚无数据</span></div>`)}<div class="note">个人号自动化接入可能遇到登录限制及账号受限风险，需先验证可行性。此应用不会要求输入微信密码、验证码或模型密钥。</div>${card('配置备份',`<p class="hint" style="margin-top:0;margin-bottom:17px">导出角色与规则，换电脑前留一份备份。备份不包含聊天测试记录。</p><div class="spaced-actions">${button('导出配置','id="exportConfig"')}${button('导入配置','id="importConfig"')}</div>`)}</div></div>`;}
 function renderActivity(){return heading('LOCAL ACTIVITY','每次测试，都有迹可循。','只展示本机应用中的演示记录，不包含任何真实微信聊天。',button('清空测试记录','id="clearHistory"'))+card('本地测试记录',history.length?history.slice().reverse().map(h=>`<div class="activity-item"><div class="meta"><span>${h.mode==='group'?'群聊':'私聊'} · ${h.responded?'已回复（示例）':'未触发'}</span><span>${esc(new Date(h.time).toLocaleString('zh-CN'))}</span></div><p>${esc(h.text)}</p><p class="reply">${esc(h.reply)}</p></div>`).join(''):'<div class="empty-state"><strong>还没有测试记录</strong>先到聊天测试发送第一条消息吧。<p><a href="#playground" class="text-link">去测试 →</a></p></div>',`<span class="badge">${history.length} 条 · 最多保留 100 条</span>`);}
 let lastMotionPage=null, lastActivityTime=null;
+function initializeSidebarGroups(){
+ const groups=[...document.querySelectorAll('#nav details[data-nav-group]')];
+ if(!groups.length)return;
+ const key='wendi.sidebar.closed-groups.v1';
+ let closed=[];
+ try{
+  const saved=JSON.parse(window.localStorage.getItem(key));
+  if(Array.isArray(saved))closed=saved;
+ }catch{/* The navigation also works when storage is unavailable. */}
+ for(const group of groups){
+  group.open=!closed.includes(group.dataset.navGroup);
+  group.addEventListener('toggle',()=>{
+   const value=JSON.stringify(groups.filter(item=>!item.open).map(item=>item.dataset.navGroup));
+   try{
+    if(window.localStorage.getItem(key)!==value)window.localStorage.setItem(key,value);
+   }catch{/* Keep the current window's choices in the DOM. */}
+  });
+ }
+}
+function syncSidebarPage(page){
+ for(const link of document.querySelectorAll('#nav a[data-page]')){
+  const selected=link.dataset.page===page;
+  link.classList.toggle('active',selected);
+  if(selected){
+   link.setAttribute('aria-current','page');
+   // A deep link reveals its destination. Status refreshes respect a manual collapse.
+   const group=link.closest('details');
+   if(group&&page!==lastMotionPage&&!group.open)group.open=true;
+  }else if(link.hasAttribute('aria-current')){
+   link.removeAttribute('aria-current');
+  }
+ }
+}
 function animateView(page){
  const previous=lastMotionPage;
  lastMotionPage=page;
@@ -75,7 +108,7 @@ function animateView(page){
   const from=previous&&nav?.querySelector('[data-page="'+previous+'"]');
   const to=nav?.querySelector('a.active');
   nav?.querySelectorAll('.nav-travel').forEach(el=>el.remove());
-  if(from&&to&&from!==to){
+  if(from&&to&&from!==to&&from.getClientRects().length&&to.getClientRects().length){
    const delta=from.getBoundingClientRect().top-to.getBoundingClientRect().top;
    const marker=document.createElement('i');marker.className='nav-travel';marker.setAttribute('aria-hidden','true');to.append(marker);
    const movement=marker.animate([{transform:'translateY('+delta+'px)'},{transform:'translateY(0)'}],{duration:320,easing:'cubic-bezier(.2,.75,.2,1)'});
@@ -83,7 +116,7 @@ function animateView(page){
   }
  }else if(freshActivity){content.querySelector('.activity-item')?.classList.add('fresh-activity');}
 }
-function render(){const rawPage=location.hash.slice(1),page=rawPage==='personas'?'persona':rawPage;const p=titles[page]?page:'overview';$('#pageLabel').textContent=titles[p];document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.dataset.page===p));$('#content').innerHTML=({setup:renderPublicSetup,appearance:()=>window.WendiAppearance.render(),overview:renderOverview,persona:renderPersona,replyPrompt:renderSharedRules,rules:renderRules,playground:renderPlayground,connection:renderConnection,runtimeLog:window.WendiRuntimeLog.render,activity:renderActivity,expression:renderExpression,memory:renderMemory,sources:renderSources,media:renderMedia,help:renderGuide,music:renderMusic})[p]();syncName();bind();window.WendiRuntimeLog.mount();positionGuide(p);animateView(p);}
+function render(){const rawPage=location.hash.slice(1),page=rawPage==='personas'?'persona':rawPage;const p=titles[page]?page:'overview';$('#pageLabel').textContent=titles[p];syncSidebarPage(p);$('#content').innerHTML=({setup:renderPublicSetup,appearance:()=>window.WendiAppearance.render(),overview:renderOverview,persona:renderPersona,replyPrompt:renderSharedRules,rules:renderRules,playground:renderPlayground,connection:renderConnection,runtimeLog:window.WendiRuntimeLog.render,activity:renderActivity,expression:renderExpression,memory:renderMemory,sources:renderSources,media:renderMedia,help:renderGuide,music:renderMusic})[p]();syncName();bind();window.WendiRuntimeLog.mount();positionGuide(p);animateView(p);}
 function bind(){void bindSharedRules();window.WendiAppearance?.bind();bindGuide();bindPersonas();bindPersonaAssignments();const restore=$('#restorePrompt');if(restore)restore.onclick=async()=>{
  const form=restore.form;
  if(!confirm('载入此人格原稿？点击保存后生效。'))return;
@@ -96,6 +129,7 @@ function bind(){void bindSharedRules();window.WendiAppearance?.bind();bindGuide(
 async function sendTest(e){e.preventDefault();const input=$('#chatInput'),text=input.value.trim();if(!text)return;const mention=mode==='group'&&$('#mentionCheck').checked;const display=mention?'@'+config.name+' '+text:text;let reason='';if(config.paused)reason='全局回复已暂停';else if(mode==='private'&&!config.privateReply)reason='私聊回复已关闭';else if(mode==='group'&&!config.groupReply)reason='群聊回复已关闭';else if(mode==='group'&&!config.groups.trim())reason='尚未设置允许回复的测试群';else if(mode==='group'&&config.mentionOnly&&!mention)reason='未被 @，保持安静';let reply='';if(reason)reply=reason;else if(/招呼|你好|hello|嗨/i.test(text))reply=intro();else if(/谁|名字|介绍/.test(text))reply=`我是${config.name}。这是一条用于检查触发规则的固定示例。`;else reply=config.style==='concise'?'这是一条固定示例回复。当前只测试消息触发规则，不调用已配置的模型。':config.style==='playful'?'收到你的消息啦～这次先练习接话！这是一条固定示例回复，不代表真实模型的回答。':'我收到你的消息啦。这是一条固定示例回复，返回真实试聊即可根据你的问题生成回答。';if(!reason)reply=reply.slice(0,config.maxLength);const surface=$('#chatMessages');if($('.empty-state'))surface.innerHTML='';surface.insertAdjacentHTML('beforeend',`<div class="chat-row user"><div class="face">你</div><div><div class="chat-name">你 · ${mode==='group'?'群聊测试':'私聊测试'}</div><div class="bubble">${esc(display)}</div></div></div>${reason?`<div class="preview-title">${esc(reason)} · 未生成回复</div>`:`<div class="chat-row bot"><div class="face">${botPicture()}</div><div><div class="chat-name">${esc(config.name)} <span class="badge">固定示例</span></div><div class="bubble">${esc(reply)}</div>${config.quoteReply&&mode==='group'?`<div class="quote">你：${esc(display)}</div>`:''}</div></div>`}`);history.push({time:new Date().toISOString(),mode,text:display,reply,responded:!reason});history=history.slice(-100);await persist();input.value='';surface.scrollTop=surface.scrollHeight;}
 async function exportConfig(){try{const saved=await window.desktopBridge.postMessage({action:'export',payload:JSON.stringify({version:1,config},null,2)});if(saved)toast('配置已导出');}catch(e){toast('导出失败：'+(e.message||'无法写入文件'));}}
 async function importNativeConfig(){try{const payload=await window.desktopBridge.postMessage({action:'import'});if(!payload)return;const raw=JSON.parse(payload);if(raw.version!==1||!raw.config||typeof raw.config.name!=='string'||!raw.config.name.trim())throw Error('请选择本应用导出的配置文件');if(!confirm('用此文件覆盖当前角色和规则？测试记录会保留。'))return;config={...defaults,...cleanConfig(raw.config)};if(await persist()){render();toast('配置已导入');}}catch(e){toast('导入失败：'+(e.message||'文件格式不正确'));}}
+initializeSidebarGroups();
 $('#exportTop').onclick=exportConfig;$('#closeGuide').onclick=()=>$('#guide').close();$('#guideDone').onclick=()=>$('#guide').close();for(const event of ['pointerdown','wheel','keydown'])window.addEventListener(event,abandonGuide,{passive:true,capture:true});window.addEventListener('hashchange',render);render();
 
 function renderExpression(){return heading("EXPRESSION","表达调教","正在读取范例库…");}
@@ -192,7 +226,7 @@ function renderGuide(){
 
   ['回复规则提示词','回复规则提示词','所有人格共用。保存后，下一次试聊和微信回复会使用新规则。','replyPrompt','sharedPromptText','通用 全局 提示词 隐私 开发者 长度 标点'],
   ['角色、人设与说话方式','角色与人设','修改温迪的提示词、名字和语气，最多200,000字符；点“保存角色设定”后生效。微信昵称仍在微信里改。','persona','botRole','人格 提示词 标点 长度 称呼 外语 英语 日语'],
-  ['小气泡发送','回复规则 → 回复气泡','切换“小气泡发送”后保存。开启时按自然句子和合适停顿分条；建议、计划和代码沿用原方式。关闭恢复原排版，不为凑气泡增加字数。','rules','rule-smallBubbles','拆条 分句 断句 消息 排版'],
+  ['小气泡发送','回复规则 → 回复气泡','在回复规则中切换并保存。纯文字概念可用小气泡，含公式的讲解按约 150 字自然分条。','rules','rule-smallBubbles','拆条 分句 断句 消息 排版'],
   ['暂停或恢复自动回复','回复规则／微信接入','“暂停所有回复”要保存；微信接入的“停止自动回复”停止本次连接。恢复总开关后，到微信接入重新开启。','rules','rule-paused','总开关 停止 开启'],
   ['私聊与群聊回复开关','回复规则 → 消息触发','开关私聊和群聊，保存后按提示重新开启微信接收。群里用微信 @ 菜单选中当前账号才算真正提及，手打 @文字不算。普通文字叫已分配的人格名仍可触发；可在聊天授权为指定群另开概率回复。','rules','rule-privateReply','触发 提及 at'],
   ['私聊备注','微信接入 → 好友私聊 → 添加备注','为已有好友添加或修改温迪本机备注；留空保存可清除。备注重启保留，微信昵称刷新不会覆盖，不改变授权或记忆。可按备注、昵称和ID搜索。','connection','accessPrivateTab','备注 改名 私聊名称 好友名字 名称暂未获取'],
@@ -211,8 +245,8 @@ function renderGuide(){
   ['查看资料库和转移公开资料','公开资料 → 公开资料库','在同一页管理公开条目、导入或导出资料。导入先看预览，恢复前核对替换范围。','sources','publicSourcesRefresh','公开资料备份 批量导入 资料库恢复 导出 json'],
   ['AI服务、模型和密钥','聊天测试 → AI连接设置','展开设置，可选服务、模型和地址；密钥只填本机API Key框，可用Windows加密保存。保存后按提示重新开启微信接收，不把密钥写进人设。','playground','aiSettings','DeepSeek DS 模型 更换 key token 接口'],
   ['本机真实AI试聊','聊天测试','输入问题检验当前模型与人设，不发送到微信；请求按所选服务计费。“新对话”只清本页临时交流，不清微信记忆。','playground','aiChatForm','测试 提问 取消等待'],
-  ['表达范例与说话调教','表达调教 → 添加范例','保存你喜欢的提问和回复例子，配场景标签，按需启停。相关时参考，核心人设保持独立；共享内容要适合所有授权聊天。','expression','expressionForm','风格 微调 教学 训练 像人 自然'],
-  ['范例导入、导出和对照','表达调教 → 我的范例','可以备份范例或合并导入停用草稿，不覆盖已有范例。下方回答对照目前仅支持OFM，生成会请求模型，跳转本身不会生成。','expression','exampleExport','范例备份 对比'],
+  ['语料库与表达参考','语料库 → 参考设置','按人格开关语料库，筛选日常、角色或我的语料。优先参考日常表达，下一次回复即时生效，不改核心人设。','expression','expressionForm','风格 微调 教学 训练 像人 自然'],
+  ['语料导入、导出和对照','语料库 → 全部语料','TXT / JSON 导入先预览、去重并确认为停用草稿。可先做免费本地检索预览；下方回答对照使用当前模型，按实际请求计费。','expression','exampleExport','范例备份 对比'],
   ['聊天记忆总开关','记忆管理 → 保存并使用聊天记忆','控制实际接收消息和回复的持久保存与使用；关闭后保留旧记录。更改后需重新开启微信接收，不能读取未触发的群历史。','memory','memoryEnabled','上下文 持久化'],
   ['近期上下文窗口','记忆管理 → 近期消息条数','调整近期保存到请求中的消息窗口，含双方消息，范围4至100；与整理间隔一起保存。2048是输出预算，不是这里的上下文条数。','memory','memoryRecent','多轮 最近 忘记 衔接'],
   ['长期记忆与来源','记忆管理 → 查看与编辑长期记忆','先选择聊天，群聊再选发言人。可编辑候选与事实、看来源、删除或标记过时；候选核对确认后才作为长期事实引用。','memory','memoryFacts','兴趣 偏好 项目 过时 冲突 确认'],

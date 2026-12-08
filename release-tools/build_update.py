@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -21,12 +22,15 @@ def build(repo, base, target, old_manifest, output):
     entries = {}
     for status, source in zip(changes[::2], changes[1::2]):
         p = PurePosixPath(source)
-        if status not in ('A', 'M') or p.suffix not in ('.css', '.html', '.js', '.cjs', '.py', '.json'):
+        corpus_file = source in {'dashboard/app/ai/corpus/starter.json', 'dashboard/app/ai/corpus/LICENSE-KdConv.txt', 'dashboard/app/ai/corpus/SOURCES.md'}
+        if status not in ('A', 'M') or (not corpus_file and p.suffix not in ('.css', '.html', '.js', '.cjs', '.py', '.json')):
             raise ValueError('Update requires a separately reviewed full install: '+source)
-        if p.suffix == '.json' and p.parts[2:] != ('package.json',):
+        if p.suffix == '.json' and p.parts[2:] != ('package.json',) and not corpus_file:
             raise ValueError('Unexpected configuration file')
         entries[str(PurePosixPath(APPS[p.parts[0]], 'resources', 'app', *p.parts[2:]))] = git('show',target+':'+source)
-    for name in ('README.md','NOTICE.md','LICENSE','docs/UPDATE-20261203.md'):
+    notes = git('ls-tree', '-r', '--name-only', target, 'docs').decode().splitlines()
+    update_notes = [n for n in notes if re.fullmatch(r'docs/UPDATE-[0-9]{8}\.md', n)]
+    for name in ('README.md', 'NOTICE.md', 'LICENSE', *update_notes):
         entries[name] = git('show',target+':'+name)
 
     previous = json.loads(old_manifest.read_text(encoding='utf-8-sig'))

@@ -116,13 +116,13 @@ function createAiManager({dataDir,safeStorage,getConfig,getExamples=()=>[],getMu
      case 'compare-style':{
       if(payload.consent!==true)throw fail('consent_required');if(client.pending||comparisonClient)throw fail('busy');
       if(typeof payload.text!=='string'||!payload.text.trim()||payload.text.length>1500)throw fail('input_invalid');
-      if(!client.secret)throw fail('not_configured');if(!client.connection.provider.startsWith('ofm'))throw fail('invalid_settings');
+      if(!client.secret)throw fail('not_configured');
       const own=generation,results=[];
       try{for(const withExamples of [false,true]){
        if(own!==generation)throw fail('cancelled');if(client.attempts>=client.requestLimit)throw fail('session_limit');
-       comparisonClient=createClient({directory:path.join(dataDir,'AI 本机连接'),safeStorage,getConfig,getExamples:withExamples?getExamples:()=>[],requestLimit:1,timeoutMs:60000});
+       comparisonClient=createClient({directory:path.join(dataDir,'AI 本机连接'),safeStorage,getConfig,getExamples:withExamples?getExamples:()=>[],requestLimit:richChat(client.connection)?Math.min(12,client.requestLimit-client.attempts):1,timeoutMs:60000});
        comparisonClient.configure({...client.connection,key:client.secret,remember:false,consent:true});comparisonClient.modelEfforts=new Map(client.modelEfforts);
-       const start=Date.now();try{await comparisonClient.send(payload.text);results.push({withExamples,reply:comparisonClient.turns.at(-1).reply,elapsedMs:Date.now()-start});}
+       const start=Date.now();try{await comparisonClient.send(payload.text);results.push({withExamples,reply:comparisonClient.turns.at(-1).reply,elapsedMs:Date.now()-start,modelRequests:comparisonClient.attempts});}
        finally{client.attempts+=comparisonClient.attempts;comparisonClient.dispose();comparisonClient=null;}
       }return {ok:true,results,state:client.summary()};}
       finally{comparisonClient?.dispose();comparisonClient=null;}

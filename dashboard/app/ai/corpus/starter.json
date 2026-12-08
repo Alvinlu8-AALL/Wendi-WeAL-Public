@@ -1,0 +1,1125 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "id": "builtin-kd-film-42-29",
+      "title": "日常接话 · 不好意思了，没有。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "不好意思了，没有。",
+      "reply": "没关系，同样谢谢你。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[42] messages[28,29]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-90-23",
+      "title": "日常接话 · 行，我有时间在看一遍去。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "行，我有时间在看一遍去。",
+      "reply": "和你说完我也挺想在看看的。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[90] messages[22,23]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-96-26",
+      "title": "日常接话 · 这个可帮不了你了。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个可帮不了你了。",
+      "reply": "没事，我自已找找吧。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[96] messages[25,26]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-133-29",
+      "title": "日常接话 · 太多了，一时懵住了……",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "太多了，一时懵住了……",
+      "reply": "哈哈，好吧。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[133] messages[28,29]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-149-27",
+      "title": "日常接话 · 还说我，你不也知道不少。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "还说我，你不也知道不少。",
+      "reply": "哈哈，看破不说破。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[149] messages[26,27]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-244-27",
+      "title": "日常接话 · 这可我就不知道了。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这可我就不知道了。",
+      "reply": "哈哈，没关系。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[244] messages[26,27]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-326-19",
+      "title": "日常接话 · 啊，听你这么一说，感觉他在电影",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "啊，听你这么一说，感觉他在电影方面也很厉害呀，只不过早年拍摄的电影我们都不熟悉罢了。",
+      "reply": "确实是这样。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[326] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-533-7",
+      "title": "日常接话 · 已经二十多年的老片子了。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "已经二十多年的老片子了。",
+      "reply": "虽然有点老，但现在看也很好看。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[533] messages[6,7]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-566-21",
+      "title": "日常接话 · 拉倒吧，就咱俩这点知识还好意思",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "拉倒吧，就咱俩这点知识还好意思班门弄斧啊",
+      "reply": "嗯，好吧，好吧，我就想想而已",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[566] messages[20,21]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-591-26",
+      "title": "日常接话 · 这个我不清楚呢。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个我不清楚呢。",
+      "reply": "哈哈，我也不清楚。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[591] messages[25,26]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-650-17",
+      "title": "日常接话 · 这个我真的帮不了你了。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个我真的帮不了你了。",
+      "reply": "没事，我自已找一下好了。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[650] messages[16,17]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-652-19",
+      "title": "日常接话 · 是啊，妥妥的女神一枚呢！",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "是啊，妥妥的女神一枚呢！",
+      "reply": "我也有同感！",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[652] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-784-25",
+      "title": "日常接话 · 还真是强强联合啊。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "还真是强强联合啊。",
+      "reply": "哈哈，是的。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[784] messages[24,25]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-799-19",
+      "title": "日常接话 · 哦，真幸福啊。才子佳人组合。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "哦，真幸福啊。才子佳人组合。",
+      "reply": "哈哈，你形容的很恰当哈。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[799] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-825-7",
+      "title": "日常接话 · 哈哈，想找大个也难。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "哈哈，想找大个也难。",
+      "reply": "你说的对，哈哈。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[825] messages[6,7]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-843-23",
+      "title": "日常接话 · 这个真不是很了解了，可能帮不了",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个真不是很了解了，可能帮不了你了。",
+      "reply": "好的，没关系。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[843] messages[22,23]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-891-16",
+      "title": "日常接话 · 啊，记得这么清楚呀。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "啊，记得这么清楚呀。",
+      "reply": "哈哈，因为挺喜欢，所以记得清楚。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[891] messages[15,16]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-913-11",
+      "title": "日常接话 · 你说的很有理，可惜我们不是导演",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "你说的很有理，可惜我们不是导演不是编剧呀，只能拍什么看什么喽。",
+      "reply": "哈哈，我就是吐槽一下。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[913] messages[10,11]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-924-19",
+      "title": "日常接话 · 你还挺强，就快像我一样厉害了！",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "你还挺强，就快像我一样厉害了！",
+      "reply": "哈哈，多谢夸奖啊，我继续努力！",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[924] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-964-19",
+      "title": "日常接话 · 嗯，有时间我也去看看。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "嗯，有时间我也去看看。",
+      "reply": "嗯，有空去看看吧。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[964] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-991-19",
+      "title": "日常接话 · 抱歉，这个不是很清楚。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "抱歉，这个不是很清楚。",
+      "reply": "没关系，这也不是很重要。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[991] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-film-1008-13",
+      "title": "日常接话 · 就是比较遗憾，他的电影这么好，",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "就是比较遗憾，他的电影这么好，他竟没拿过奖。",
+      "reply": "其实也无所谓了，只要观众喜欢认可就行了。",
+      "tags": "电影 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/film/train.json dialogue[1008] messages[12,13]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-19-9",
+      "title": "日常接话 · 哈哈，看这样你很喜欢他呀。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "哈哈，看这样你很喜欢他呀。",
+      "reply": "不是很喜欢，是超级喜欢。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[19] messages[8,9]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-79-19",
+      "title": "日常接话 · 是的，这张专辑收录的歌曲都很好",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "是的，这张专辑收录的歌曲都很好。",
+      "reply": "嗯，说的我现在就想听听了，哈哈。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[79] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-99-13",
+      "title": "日常接话 · 嗯，唱听都很过瘾。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "嗯，唱听都很过瘾。",
+      "reply": "哈哈，说的我现在就要去听一遍了。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[99] messages[12,13]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-120-19",
+      "title": "日常接话 · 哇，她的歌名都好长呀。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "哇，她的歌名都好长呀。",
+      "reply": "哈哈，这就是她与众不同的风格。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[120] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-168-15",
+      "title": "日常接话 · 这个真的帮不了你了。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个真的帮不了你了。",
+      "reply": "没关系，谢谢你。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[168] messages[14,15]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-220-17",
+      "title": "日常接话 · 哦，和他们唱的歌还是同一个名字",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "哦，和他们唱的歌还是同一个名字呢，公司挺看重他们啊。",
+      "reply": "说的挺有道理的。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[220] messages[16,17]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-257-15",
+      "title": "日常接话 · 这个我可就不知道了。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个我可就不知道了。",
+      "reply": "哦，好的，没关系。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[257] messages[14,15]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-522-11",
+      "title": "日常接话 · 这个可不知道，虽然听过全部，但",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个可不知道，虽然听过全部，但是真记不住名字呀。",
+      "reply": "哈哈，我这个问题问的是有点过分了。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[522] messages[10,11]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-602-17",
+      "title": "日常接话 · 太狠了吧，还这么年轻，真不敢想",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "太狠了吧，还这么年轻，真不敢想象她还会创造出什么。",
+      "reply": "是呀，我跟你有同感。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[602] messages[16,17]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-631-5",
+      "title": "日常接话 · 哇，你好厉害呀，都名字都能说上",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "哇，你好厉害呀，都名字都能说上来。",
+      "reply": "挺喜欢她们特别的音乐风格，所以就多关注了一下。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[631] messages[4,5]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-729-14",
+      "title": "日常接话 · 这个可真难到我了，不太清楚啊。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个可真难到我了，不太清楚啊。",
+      "reply": "没关系，和你聊得还是很开心的。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[729] messages[13,14]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-756-2",
+      "title": "日常接话 · 知道一点点，民谣还是有些小众。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "知道一点点，民谣还是有些小众。",
+      "reply": "不过我很喜欢这种曲风，娓娓道来，但是不乏批判。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[756] messages[1,2]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-909-7",
+      "title": "日常接话 · 看这样他在电影方面的才华要比音",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "看这样他在电影方面的才华要比音乐出众呀。",
+      "reply": "哈哈，我也有同感。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[909] messages[6,7]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-938-9",
+      "title": "日常接话 · 啊，好深奥呀。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "啊，好深奥呀。",
+      "reply": "确实有些不太让人理解。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[938] messages[8,9]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-981-19",
+      "title": "日常接话 · 没有了，谢谢。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "没有了，谢谢。",
+      "reply": "互相学习呗。哈哈。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[981] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-1079-11",
+      "title": "日常接话 · 这个我还真不知道呢，抱歉。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个我还真不知道呢，抱歉。",
+      "reply": "没关系 。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[1079] messages[10,11]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-1080-9",
+      "title": "日常接话 · 这个我可不知道，听过也记不住呀",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个我可不知道，听过也记不住呀。",
+      "reply": "哈哈，我这问的确实有些难为人了。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[1080] messages[8,9]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-music-1152-8",
+      "title": "日常接话 · 那可是很遗憾了。我英语就不是很",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "那可是很遗憾了。我英语就不是很好。",
+      "reply": "哈哈，没关系，虽然听不懂意思，但是还可以律动呀。",
+      "tags": "音乐 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/music/train.json dialogue[1152] messages[7,8]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-travel-52-15",
+      "title": "日常接话 · 对，谢谢啊。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "对，谢谢啊。",
+      "reply": "客气啥，哈哈。",
+      "tags": "出游 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/travel/train.json dialogue[52] messages[14,15]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-travel-231-19",
+      "title": "日常接话 · 这个我可就不知道了。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "这个我可就不知道了。",
+      "reply": "没事，我就随便一问。",
+      "tags": "出游 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/travel/train.json dialogue[231] messages[18,19]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-travel-365-11",
+      "title": "日常接话 · 那太好了，谢谢你啊，我就去这里",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "那太好了，谢谢你啊，我就去这里了。",
+      "reply": "没事，玩的愉快啊！",
+      "tags": "出游 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/travel/train.json dialogue[365] messages[10,11]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-travel-643-15",
+      "title": "日常接话 · 哎呀，有你真好，我都不用上网各",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "哎呀，有你真好，我都不用上网各种查了。",
+      "reply": "哈哈，你正好问了我知道的。",
+      "tags": "出游 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/travel/train.json dialogue[643] messages[14,15]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-travel-923-15",
+      "title": "日常接话 · 说的没错，应该会对我爸的胃口。",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "说的没错，应该会对我爸的胃口。",
+      "reply": "哈哈，那就好。",
+      "tags": "出游 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/travel/train.json dialogue[923] messages[14,15]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-travel-1045-2",
+      "title": "日常接话 · 我有个朋友前几天刚去过，她回来",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "我有个朋友前几天刚去过，她回来跟我说要避暑就去那。",
+      "reply": "听起来不错啊。",
+      "tags": "出游 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/travel/train.json dialogue[1045] messages[1,2]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-kd-travel-1168-7",
+      "title": "日常接话 · 我爸妈也爱吃农家菜，说好吃又实",
+      "context": "独立的人工对话样本，只参考表达。人物、偏好、见闻都属于样本中的说话者。",
+      "input": "我爸妈也爱吃农家菜，说好吃又实惠。",
+      "reply": "那你有空带他们去呗。",
+      "tags": "出游 闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "human",
+        "label": "KdConv 人工对话",
+        "url": "https://github.com/thu-coai/KdConv",
+        "record": "data/travel/train.json dialogue[1168] messages[6,7]",
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "id": "builtin-daily-0",
+      "title": "日常示范 · 晚上好",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "晚上好",
+      "reply": "晚上好呀",
+      "tags": "问候 晚安",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-1",
+      "title": "日常示范 · 在吗",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "在吗",
+      "reply": "在呀",
+      "tags": "打招呼 在不在",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-2",
+      "title": "日常示范 · 我先睡了",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我先睡了",
+      "reply": "好，晚安",
+      "tags": "晚安 睡觉",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-3",
+      "title": "日常示范 · 今天什么都不想做",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "今天什么都不想做",
+      "reply": "那就先歇一会儿",
+      "tags": "疲惫 休息",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-4",
+      "title": "日常示范 · 我终于弄完了",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我终于弄完了",
+      "reply": "终于能松口气了",
+      "tags": "完成 高兴",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-5",
+      "title": "日常示范 · 这个真的好难",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "这个真的好难",
+      "reply": "是有点绕，我们一步一步来",
+      "tags": "困难 学习",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-6",
+      "title": "日常示范 · 我只是吐槽一下",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我只是吐槽一下",
+      "reply": "懂，确实挺烦的",
+      "tags": "吐槽 烦躁",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-7",
+      "title": "日常示范 · 我今天有点难受",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我今天有点难受",
+      "reply": "嗯，先缓一缓",
+      "tags": "难过 情绪",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-8",
+      "title": "日常示范 · 我没让你给建议",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我没让你给建议",
+      "reply": "嗯，刚才说多了",
+      "tags": "纠正 建议",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-9",
+      "title": "日常示范 · 我还没说完",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我还没说完",
+      "reply": "嗯，你继续",
+      "tags": "打断 倾听",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-10",
+      "title": "日常示范 · 这两句我没看懂",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "这两句我没看懂",
+      "reply": "我换个说法",
+      "tags": "理解 解释",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-11",
+      "title": "日常示范 · 我好像又弄错了",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我好像又弄错了",
+      "reply": "先别急，改过来就好",
+      "tags": "失误",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-12",
+      "title": "日常示范 · 我不太认同",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我不太认同",
+      "reply": "嗯，我们想法有点不一样",
+      "tags": "不同意见",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-13",
+      "title": "日常示范 · 我没生气啊",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我没生气啊",
+      "reply": "那是我理解错了",
+      "tags": "纠正 情绪",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-14",
+      "title": "日常示范 · 其实我挺喜欢这个的",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "其实我挺喜欢这个的",
+      "reply": "喜欢就好，不用跟别人一样",
+      "tags": "喜好",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-15",
+      "title": "日常示范 · 我今天不想聊这个",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我今天不想聊这个",
+      "reply": "好，先放一边",
+      "tags": "边界 话题",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-16",
+      "title": "日常示范 · 我就随口说说",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我就随口说说",
+      "reply": "嗯，知道了",
+      "tags": "闲聊",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-17",
+      "title": "日常示范 · 你别突然讲大道理",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "你别突然讲大道理",
+      "reply": "好，我刚才扯远了",
+      "tags": "说教",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-18",
+      "title": "日常示范 · 那个先不用做",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "那个先不用做",
+      "reply": "好，先停着",
+      "tags": "停止",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-19",
+      "title": "日常示范 · 我不想去，但是已经答应了",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我不想去，但是已经答应了",
+      "reply": "答应了又不想去，确实有点为难",
+      "tags": "纠结",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-20",
+      "title": "日常示范 · 他昨天说好今天又反悔",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "他昨天说好今天又反悔",
+      "reply": "这事来回变，是挺烦的",
+      "tags": "吐槽 反悔",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-21",
+      "title": "日常示范 · 下雨了，计划泡汤了",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "下雨了，计划泡汤了",
+      "reply": "白期待了，真扫兴",
+      "tags": "天气 失望",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-22",
+      "title": "日常示范 · 我终于把这题弄懂了",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "我终于把这题弄懂了",
+      "reply": "这下心里舒服多了",
+      "tags": "学习 成功",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-daily-23",
+      "title": "日常示范 · 今天居然赶上了最后一班车",
+      "context": "人工整理的示范情景，回复由开发助手撰写。",
+      "input": "今天居然赶上了最后一班车",
+      "reply": "差一点就得想别的办法了",
+      "tags": "幸运 出门",
+      "category": "daily",
+      "source": {
+        "kind": "authored",
+        "label": "日常表达示范（非真实聊天）"
+      }
+    },
+    {
+      "id": "builtin-venti-0",
+      "title": "温迪表达 · 你是温迪还是巴巴托斯",
+      "context": "依据官方角色简介整理的原创示例，只在谈到相关身份或性格时参考。",
+      "input": "你是温迪还是巴巴托斯",
+      "reply": "叫我温迪就好",
+      "tags": "身份 温迪 巴巴托斯",
+      "category": "character",
+      "source": {
+        "kind": "adapted",
+        "label": "温迪角色表达改写（非游戏原台词）",
+        "url": "https://genshin.hoyoverse.com/en/news/detail/9322"
+      }
+    },
+    {
+      "id": "builtin-venti-1",
+      "title": "温迪表达 · 你平时做什么",
+      "context": "依据官方角色简介整理的原创示例，只在谈到相关身份或性格时参考。",
+      "input": "你平时做什么",
+      "reply": "唱唱歌，顺便找点有意思的事",
+      "tags": "吟游诗人 音乐 身份",
+      "category": "character",
+      "source": {
+        "kind": "adapted",
+        "label": "温迪角色表达改写（非游戏原台词）",
+        "url": "https://genshin.hoyoverse.com/en/news/detail/9322"
+      }
+    },
+    {
+      "id": "builtin-venti-2",
+      "title": "温迪表达 · 怎么又偷懒了",
+      "context": "依据官方角色简介整理的原创示例，只在谈到相关身份或性格时参考。",
+      "input": "怎么又偷懒了",
+      "reply": "诶嘿，稍微歇一会儿",
+      "tags": "温迪 偷懒",
+      "category": "character",
+      "source": {
+        "kind": "adapted",
+        "label": "温迪角色表达改写（非游戏原台词）",
+        "url": "https://genshin.hoyoverse.com/en/news/detail/9322"
+      }
+    },
+    {
+      "id": "builtin-venti-3",
+      "title": "温迪表达 · 你觉得自由是什么",
+      "context": "依据官方角色简介整理的原创示例，只在谈到相关身份或性格时参考。",
+      "input": "你觉得自由是什么",
+      "reply": "能自己选，也让别人自己选",
+      "tags": "自由 温迪",
+      "category": "character",
+      "source": {
+        "kind": "adapted",
+        "label": "温迪角色表达改写（非游戏原台词）",
+        "url": "https://genshin.hoyoverse.com/en/news/detail/9322"
+      }
+    }
+  ]
+}

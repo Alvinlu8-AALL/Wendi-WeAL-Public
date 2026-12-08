@@ -1,41 +1,112 @@
 (() => {
  const api=window.desktopBridge.examples,oldBind=bind;
- let rows=[],draft={},results=[],working=false,query='';
+ let rows=[],settings={},counts={},draft={},results=[],selected=[],working=false,query='',filter='all',page=1,importPreview=null,persona='',loaded=false,loadFailed=false,previewText='';
  const val=k=>esc(draft[k]||'');
- const textarea=(id,label,key,max,lines=3)=>field(label,`<textarea id="${id}" name="${key}" rows="${lines}" maxlength="${max}">${val(key)}</textarea>`);
- renderExpression=function(){
-  return heading('EXPRESSION','慢慢教会它，怎样接你的话。','核心人设保持独立。把满意的表达存成范例，相关时参考，随时可以撤回。')+
-   `<div class="note">先填当时的情景、对方的话和你希望的回复，再保存。只有启用并确认可共享的范例会用于 AI 试聊与已授权微信聊天；最多选3段相关范例。这是表达参考，不是模型训练，也不会自动采集私人聊天。<br>范例里的人物和经历不会被当成当前事实。请使用去掉私人身份、隐私与密钥的内容。</div>`+
-   `<div class="form-layout"><section class="card"><div class="card-head"><h2>${draft.id?'修改范例':'添加范例'}</h2><button class="button" id="expressionNew">新建</button></div><div class="card-body"><form id="expressionForm">`+
-   field('范例名称',`<input name="title" maxlength="80" value="${val('title')}" placeholder="例如：给新朋友打个招呼">`)+
-   textarea('exampleContext','当时的情景和必要前文（可选）','context',2000)+textarea('exampleInput','对方说了什么','input',1500)+
-   textarea('exampleOriginal','原来的回复（可选，仅供你对照，不发给模型）','original',2000)+textarea('exampleReply','你希望温迪怎样回复','reply',2000)+
-   field('场景标签（可选）',`<input name="tags" maxlength="160" value="${val('tags')}" placeholder="自我介绍 打招呼 日常接话">`)+
-   `<label class="ai-check"><input type="checkbox" name="shared" ${draft.shared?'checked':''}>我确认范例不含私人信息，可以用于其他已授权聊天</label><label class="ai-check"><input type="checkbox" name="enabled" ${draft.enabled?'checked':''}>启用这个范例</label><p class="hint">不勾选启用可先保存草稿。无需修改原人设。</p><button class="button primary" ${working?'disabled':''}>保存范例</button></form></div></section>`+
-   `<section class="card"><div class="card-head"><h2>我的范例</h2><span class="badge">${rows.filter(r=>r.enabled).length} 已启用 / ${rows.length}</span></div><div class="card-body"><input id="exampleSearch" value="${esc(query)}" placeholder="搜索名称、场景或内容" aria-label="搜索范例"><div class="spaced-actions" style="margin:16px 0"><button class="button" id="exampleExport">导出备份</button><button class="button" id="exampleImport">导入范例</button></div><p class="hint">导入会合并为停用草稿，不覆盖现有范例。每次保存保留一份本机上一版备份。</p>`+
-   (rows.length?rows.map(r=>`<section data-example-row data-search="${esc((r.title+' '+r.input+' '+r.tags).toLowerCase())}" class="help-card" style="margin:14px 0"><b>${esc(r.title)}</b> <span class="badge">${r.enabled?'启用':'草稿/停用'}</span><p>${esc(r.input)}</p><p style="white-space:pre-wrap">${esc(r.reply)}</p><div class="spaced-actions"><button class="button" data-example-edit="${r.id}">编辑</button><button class="button" data-example-toggle="${r.id}">${r.enabled?'停用':'启用'}</button><button class="button" data-example-delete="${r.id}">删除</button></div></section>`).join(''):'<p class="hint">还没有范例。你也可以在聊天测试中收藏或改写温迪的一次回复。</p>')+
-   `</div></section></div>`+
-   card('同一个问题，对照看看',`<p class="hint">分别生成“不参考范例”和“参考已启用范例”的回答；每边最多请求一次，不自动重试，不发到微信，不写入当前聊天记忆。一次对照最多占用2次请求，只支持当前 OFM 连接。没有相关启用范例时不会强行引用；模型有随机性，两次回答的差异不一定来自范例。</p><form id="expressionCompare"><textarea id="comparisonInput" rows="3" maxlength="1500" placeholder="输入一个想测试的问题">${esc(draft.testInput||'')}</textarea><label class="ai-check"><input id="comparisonConsent" type="checkbox">允许将测试问题、人设与相关已启用范例发送到当前 OFM 模型</label><div class="spaced-actions"><button class="button primary" ${working?'disabled':''}>${working?'正在生成对照…':'生成两份回答'}</button><button class="button" type="button" id="comparisonCancel" ${working?'':'disabled'}>取消等待</button></div></form>`+
-   (results.length?`<div class="columns" style="margin-top:20px">${results.map(r=>`<div><h3>${r.withExamples?'参考已启用范例':'不参考范例'}</h3><p style="white-space:pre-wrap">${esc(r.reply)}</p><small>${(r.elapsedMs/1000).toFixed(1)}秒</small></div>`).join('')}</div>`:''));
- };
- async function act(action,payload){try{const r=await api.action(action,payload);if(!r.ok){toast(r.message||'操作未完成');return null;}if(r.rows)rows=r.rows;return r;}catch{toast('无法操作范例库，请重试');return null;}}
+ const textarea=(id,label,key,max,lines=3)=>field(label,'<textarea id="'+id+'" name="'+key+'" rows="'+lines+'" maxlength="'+max+'">'+val(key)+'</textarea>');
  const refresh=()=>{if(location.hash==='#expression')render();};
- window.WendiExpression={capture(turn){draft={input:turn.text,original:turn.reply,reply:turn.reply,context:'',shared:false,enabled:false};location.hash='expression';refresh();}};
+ const current=()=>config.personaId||'wendi';
+ function syncPersona(){
+  if(persona===current())return;
+  persona=current();const own=persona;previewText='';query='';filter='all';rows=[];settings={};counts={};draft={};results=[];selected=[];importPreview=null;loaded=false;loadFailed=false;page=1;
+  void act('list').then(r=>{if(persona!==own||current()!==own)return;loaded=!!r;loadFailed=!r;refresh();});
+ }
+ async function act(action,payload){
+  const own=current();
+  try{const r=await api.action(action,payload);if(current()!==own)return null;
+   if(!r.ok){toast(r.message||'操作未完成');return null;}
+   if(r.rows)rows=r.rows;if(r.settings)settings=r.settings;if(r.counts)counts=r.counts;return r;
+  }catch{toast('无法操作语料库，请重试');return null;}
+ }
+ const matches=()=>rows.filter(r=>(filter==='all'||(filter==='custom'?!r.builtin:filter==='character'?r.category==='character':r.source?.kind===filter))&&
+  (r.title+' '+r.input+' '+r.reply+' '+r.tags).toLowerCase().includes(query.toLowerCase()));
+ function libraryRows(){
+  const found=matches();
+  return found.slice(0,page*30).map(r=>'<section data-example-row class="help-card" style="margin:14px 0;overflow-wrap:anywhere"><b>'+esc(r.title)+'</b> <span class="badge">'+(r.enabled?'启用':'草稿/停用')+'</span>'+
+   '<p class="hint">'+esc(r.source?.label||'我的语料')+(r.source?.license?' · '+esc(r.source.license):'')+'</p><p>'+esc(r.input)+'</p><p style="white-space:pre-wrap">'+esc(r.reply)+'</p>'+
+   '<div class="spaced-actions"><button class="button" data-example-edit="'+esc(r.id)+'">'+(r.builtin?'复制后修改':'编辑')+'</button><button class="button" data-example-toggle="'+esc(r.id)+'">'+(r.enabled?'停用':'启用')+'</button>'+
+   (r.builtin?'':'<button class="button" data-example-delete="'+esc(r.id)+'">删除</button>')+'</div></section>').join('')+
+   (found.length>page*30?'<button class="button" id="exampleMore">显示更多</button>':'')+(!found.length?'<p>没有符合条件的语料</p>':'');
+ }
+ function settingsView(){
+  return card('参考设置','<label class="ai-check"><input type="checkbox" id="corpusEnabled" '+(settings.enabled?'checked':'')+'>启用语料库</label><p>保存即生效，下一次模型请求会读取新设置。</p>'+
+   '<div class="spaced-actions">'+[['daily','日常表达'],['character','角色风格'],['custom','我的语料']].map(([key,label])=>'<label class="ai-check"><input type="checkbox" data-corpus-source="'+key+'" '+(settings[key]?'checked':'')+'>'+label+'</label>').join('')+'</div>'+
+   '<p class="hint">内置日常 '+(counts.daily||0)+' 条，其中真人对话 '+(counts.human||0)+' 条；角色风格 '+(counts.character||0)+' 条；我的语料 '+(counts.custom||0)+' 条。</p>'+
+   '<p class="hint">日常优先，单次最多参考 4 段日常与 1 段角色示例，总正文不超过 1400 字符；没有相关内容就不加入。参考内容会随消息发给当前模型，本地检索不额外调用模型。关闭后不再附加语料，独立的表达习惯学习保持原设置。</p>'+
+   '<details><summary>语料来源与导入格式</summary><p>真人对话来自 KdConv 的电影、音乐和旅行对话，Apache-2.0 授权。已筛去追问、明显身份信息和过强的角色经验。日常示范为原创，角色示范参考官方设定改写，不冒充官方台词；温迪专属示范只提供给默认温迪人格。</p>'+
+   '<p data-no-i18n>https://github.com/thu-coai/KdConv<br>https://genshin.hoyoverse.com/en/news/detail/9322</p>'+
+   '<p>支持 UTF-8 TXT 或 JSON，最大 4 MB、1000 条。TXT 每段两行，段落间空一行：</p><pre>用户：晚上好\n回复：晚上好呀</pre>'+
+   '<p>JSON 可用导出的格式，或对象数组：</p><pre>[{"input":"晚上好","reply":"晚上好呀","tags":"问候"}]</pre>'+
+   '<p>导入先预览，再确认为停用草稿。请去除私人信息，逐条确认允许共享后再启用。聊天数据库不会被自动复制进语料库。</p></details>');
+ }
+ function editorView(){
+  return '<div class="form-layout"><section class="card"><div class="card-head"><h2>'+(draft.id?'修改语料':'添加语料')+'</h2><button class="button" id="expressionNew">新建</button></div><div class="card-body"><form id="expressionForm">'+
+   field('语料名称','<input name="title" maxlength="80" value="'+val('title')+'" placeholder="例如：轻松地打招呼">')+
+   field('语料类型','<select name="category"><option value="daily" '+(draft.category!=='character'?'selected':'')+'>日常表达</option><option value="character" '+(draft.category==='character'?'selected':'')+'>角色风格</option></select>')+
+   textarea('exampleContext','当时的情景和必要前文（可选）','context',2000)+textarea('exampleInput','对方说了什么','input',1500)+
+   textarea('exampleOriginal','原来的回复（可选，仅供你对照，不发给模型）','original',2000)+textarea('exampleReply','期望的回复','reply',2000)+
+   field('场景标签（可选）','<input name="tags" maxlength="160" value="'+val('tags')+'" placeholder="自我介绍 打招呼 日常接话">')+
+   '<label class="ai-check"><input type="checkbox" name="shared" '+(draft.shared?'checked':'')+'>我确认语料不含私人信息，可用于本人格的其他授权聊天</label>'+
+   '<label class="ai-check"><input type="checkbox" name="enabled" '+(draft.enabled?'checked':'')+'>启用这条语料</label><p class="hint">不勾选启用可先保存草稿，无需修改原人设。</p><button class="button primary">保存语料</button></form></div></section>'+
+   '<section class="card"><div class="card-head"><h2>全部语料</h2><span class="badge">'+rows.length+'</span></div><div class="card-body">'+
+   '<input id="exampleSearch" value="'+esc(query)+'" placeholder="搜索名称、场景或内容" aria-label="搜索语料"><select id="corpusFilter" style="margin-top:12px">'+
+   [['all','全部来源'],['human','真人对话'],['authored','原创日常示范'],['character','角色风格'],['custom','我的语料']].map(([v,l])=>'<option value="'+v+'" '+(filter===v?'selected':'')+'>'+l+'</option>').join('')+'</select>'+
+   '<div class="spaced-actions" style="margin:16px 0"><button class="button" id="exampleExport">导出我的语料</button><button class="button" id="exampleImport">导入 TXT / JSON</button></div>'+
+   '<p class="hint">内置语料可以停用或复制后修改。导出包含我的语料与设置；重新导入仍需确认启用。每次保存保留上一版本机备份。</p><div id="corpusRows">'+libraryRows()+'</div></div></section></div>';
+ }
+ function previewView(){
+  return card('本地检索预览','<form id="corpusPreview"><div class="field"><textarea aria-label="预览问题" id="corpusPreviewText" rows="2" maxlength="1500" placeholder="输入一句话，查看会参考哪些语料">'+esc(previewText)+'</textarea></div>'+
+   '<button class="button" style="margin-top:12px">查看参考内容</button><p class="hint">只检索本机语料，不调用模型，不发微信。</p></form><div data-no-i18n>'+
+   selected.map(r=>'<p><b>'+esc(r.title)+'</b> · '+esc(r.source)+'<br>'+esc(r.reply)+'</p>').join('')+'</div>');
+ }
+ function importView(){
+  if(!importPreview)return '';
+  return card('确认导入预览','<p>新增 '+importPreview.count+' 条，跳过重复 '+importPreview.duplicate+' 条；确认前尚未写入。</p><div style="max-height:260px;overflow:auto" data-no-i18n>'+
+   importPreview.rows.slice(0,30).map(r=>'<p>'+esc(r.input)+'<br>'+esc(r.reply)+'</p>').join('')+'</div><p class="hint">这里最多显示前 30 条，确认会导入全部新增内容。</p>'+
+   '<div class="spaced-actions"><button class="button primary" id="corpusImportConfirm">确认导入停用草稿</button><button class="button" id="corpusImportCancel">取消</button></div>');
+ }
+ function comparisonView(){
+  return card('同一个问题，对照看看','<p class="hint">生成两份独立回答，分别不参考语料和按当前开关参考语料。使用当前模型，可能有审核、工具和重试请求，按实际用量计费。不发微信，不写入聊天记忆；模型存在随机性，对照不是效果保证。</p>'+
+   '<form id="expressionCompare"><div class="field"><textarea aria-label="测试问题" id="comparisonInput" rows="3" maxlength="1500" placeholder="输入一个想测试的问题">'+esc(draft.testInput||'')+'</textarea></div>'+
+   '<label class="ai-check"><input id="comparisonConsent" type="checkbox">允许将测试问题、人设与选中的语料发送到当前模型</label><div class="spaced-actions"><button class="button primary" '+(working?'disabled':'')+'>'+(working?'正在生成对照…':'生成两份回答')+
+   '</button><button class="button" type="button" id="comparisonCancel" '+(working?'':'disabled')+'>取消等待</button></div></form>'+
+   (results.length?'<div class="columns" style="margin-top:20px" data-no-i18n>'+results.map(r=>'<div><h3>'+(r.withExamples?'按当前开关参考语料':'不参考语料')+'</h3><p style="white-space:pre-wrap">'+esc(r.reply)+'</p><small>'+
+    (r.elapsedMs/1000).toFixed(1)+' 秒 · '+(r.modelRequests??'未知')+' 次模型请求</small></div>').join('')+'</div>':''));
+ }
+ renderExpression=function(){
+  syncPersona();
+  return heading('CORPUS','语料库','按语境参考表达，核心人设保持独立。')+
+   '<div class="note">当前人格：<b data-no-i18n>'+esc(config.name||'温迪')+'</b>。设置和我的语料按人格独立保存；只供这个人格在已授权聊天中参考。原来的表达范例完整保留。</div>'+
+   (!loaded?card('语料库',loadFailed?'<p>读取失败，参考已停用。原文件保留。</p><button class="button" id="corpusRetry">重新读取</button>':'<p>正在读取语料库…</p>'):
+    settingsView()+previewView()+importView()+editorView()+comparisonView());
+ };
+ window.WendiExpression={capture(turn){syncPersona();draft={input:turn.text,original:turn.reply,reply:turn.reply,context:'',shared:false,enabled:false};location.hash='expression';refresh();}};
+ function bindRows(){
+  document.querySelectorAll('[data-example-edit]').forEach(b=>b.onclick=()=>{draft={...rows.find(r=>r.id===b.dataset.exampleEdit)};if(draft.builtin){delete draft.id;draft.shared=false;draft.enabled=false;}refresh();$('#exampleInput')?.focus();});
+  document.querySelectorAll('[data-example-toggle]').forEach(b=>b.onclick=async()=>{const row=rows.find(r=>r.id===b.dataset.exampleToggle);if(!row.shared){toast('请先编辑语料并确认允许共享');return;}await act('toggle',{id:row.id,enabled:!row.enabled});refresh();});
+  document.querySelectorAll('[data-example-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('删除这条语料？原人设和聊天记录不会改变。'))return;await act('remove',{id:b.dataset.exampleDelete});if(draft.id===b.dataset.exampleDelete)draft={};refresh();});
+  if($('#exampleMore'))$('#exampleMore').onclick=()=>{page++;$('#corpusRows').innerHTML=libraryRows();bindRows();};
+ }
  bind=function(){oldBind();
-  const form=$('#expressionForm');if(form){form.oninput=()=>{const f=new FormData(form);for(const k of ['title','context','input','original','reply','tags'])draft[k]=String(f.get(k)||'');draft.shared=f.has('shared');draft.enabled=f.has('enabled');};
-   form.onsubmit=async e=>{e.preventDefault();if(working)return;if(await act('save',draft)){draft={};refresh();toast('范例已保存；启停会在下一次请求生效');}};
+  if($('#corpusRetry'))$('#corpusRetry').onclick=async()=>{const r=await act('list');loaded=!!r;loadFailed=!r;refresh();};
+  if($('#corpusEnabled'))$('#corpusEnabled').onchange=async e=>{await act('settings',{enabled:e.target.checked});selected=[];refresh();};
+  document.querySelectorAll('[data-corpus-source]').forEach(b=>b.onchange=async()=>{await act('settings',{[b.dataset.corpusSource]:b.checked});selected=[];refresh();});
+  if($('#corpusPreview')){$('#corpusPreviewText').oninput=e=>previewText=e.target.value;$('#corpusPreview').onsubmit=async e=>{e.preventDefault();const r=await act('preview',{text:previewText});if(r){selected=r.selected;refresh();if(!selected.length)toast(settings.enabled?'没有相关启用语料，正常回复不会强行附加':'语料库已关闭');}};}
+  const form=$('#expressionForm');if(form){form.oninput=()=>{const f=new FormData(form);for(const k of ['title','context','input','original','reply','tags','category'])draft[k]=String(f.get(k)||'');draft.shared=f.has('shared');draft.enabled=f.has('enabled');};
+   form.onsubmit=async e=>{e.preventDefault();if(await act('save',draft)){draft={};refresh();toast('语料已保存，下一次回复生效');}};
   }
   if($('#expressionNew'))$('#expressionNew').onclick=()=>{draft={};refresh();};
-  document.querySelectorAll('[data-example-edit]').forEach(b=>b.onclick=()=>{draft={...rows.find(r=>r.id===b.dataset.exampleEdit)};refresh();$('#exampleInput')?.focus();});
-  document.querySelectorAll('[data-example-toggle]').forEach(b=>b.onclick=async()=>{const row=rows.find(r=>r.id===b.dataset.exampleToggle);if(!row.shared){toast('请先编辑范例，确认不含私人信息并允许共享');return;}await act('toggle',{id:row.id,enabled:!row.enabled});refresh();});
-  document.querySelectorAll('[data-example-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('删除这个表达范例？原人设和聊天记录不会改变。'))return;await act('remove',{id:b.dataset.exampleDelete});if(draft.id===b.dataset.exampleDelete)draft={};refresh();});
-  const search=$('#exampleSearch');if(search)search.oninput=e=>{query=e.target.value;document.querySelectorAll('[data-example-row]').forEach(r=>r.style.display=r.dataset.search.includes(query.toLowerCase())?'':'none');};
-  for(const [id,action] of [['exampleExport','export'],['exampleImport','import']])if($('#'+id))$('#'+id).onclick=async()=>{await act(action);refresh();};
+  bindRows();
+  const search=$('#exampleSearch');if(search)search.oninput=e=>{query=e.target.value;page=1;$('#corpusRows').innerHTML=libraryRows();bindRows();};
+  if($('#corpusFilter'))$('#corpusFilter').onchange=e=>{filter=e.target.value;page=1;$('#corpusRows').innerHTML=libraryRows();bindRows();};
+  if($('#exampleExport'))$('#exampleExport').onclick=()=>act('export');
+  if($('#exampleImport'))$('#exampleImport').onclick=async()=>{const r=await act('import');if(r?.preview){importPreview=r.preview;refresh();$('#corpusImportConfirm')?.scrollIntoView({block:'center'});}};
+  if($('#corpusImportConfirm'))$('#corpusImportConfirm').onclick=async()=>{const r=await act('import-confirm',{token:importPreview.token});if(r){importPreview=null;filter='custom';page=1;refresh();toast('已导入为停用草稿');}};
+  if($('#corpusImportCancel'))$('#corpusImportCancel').onclick=async()=>{await act('import-cancel');importPreview=null;refresh();};
   const compare=$('#expressionCompare');if(compare){$('#comparisonInput').oninput=e=>draft.testInput=e.target.value;compare.onsubmit=async e=>{
    e.preventDefault();if(working)return;const input=$('#comparisonInput').value;if(!input.trim()){toast('先填写测试问题');return;}if(!$('#comparisonConsent').checked){toast('请先勾选发送测试内容的确认项');return;}
-   working=true;results=[];refresh();try{const r=await window.desktopBridge.ai.action('compare-style',{text:input,consent:true});if(r.ok)results=r.results;else toast(r.message||'对照没有完成');}catch{toast('对照没有完成');}finally{working=false;refresh();}
+   const own=current();working=true;results=[];refresh();try{const r=await window.desktopBridge.ai.action('compare-style',{text:input,consent:true});if(own!==current())return;if(r.ok)results=r.results;else toast(r.message||'对照没有完成');}catch{toast('对照没有完成');}finally{working=false;refresh();}
   };}
   if($('#comparisonCancel'))$('#comparisonCancel').onclick=()=>window.desktopBridge.ai.action('cancel');
  };
- void act('list').then(refresh);
+ refresh();
 })();
