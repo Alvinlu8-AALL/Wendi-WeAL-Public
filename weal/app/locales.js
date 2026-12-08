@@ -18,7 +18,11 @@ disconnectNative|断开微信|中斷微信|Disconnect WeChat|WeChat を切断|�
 wechatClient|微信客户端|微信用戶端|WeChat client|WeChat クライアント|위챗 클라이언트
 apiPort|本机服务端口|本機服務連接埠|Local service port|ローカルサービスポート|로컬 서비스 포트
 apiNote|先连接微信，再启动服务、签发 Bot 配置。修改端口前请停止服务。|先連線微信，再啟動服務、簽發 Bot 設定。修改連接埠前請停止服務。|Connect WeChat, start the service, then authorize your Bot. Stop the service before changing its port.|WeChat に接続し、サービスを開始して Bot を認証します。ポート変更前に停止してください。|위챗 연결 후 서비스를 시작하고 Bot을 인증하세요. 포트 변경 전에 서비스를 중지하세요.
+receivedListUnavailable|暂时无法读取消息，请稍后刷新。|暫時無法讀取訊息，請稍後重新整理。|Messages are temporarily unavailable. Try refreshing in a moment.|メッセージを取得できません。しばらくしてから更新してください。|메시지를 불러올 수 없습니다. 잠시 후 새로고침하세요.
+receiptListUnavailable|暂时无法读取发送回执，请稍后刷新。|暫時無法讀取傳送回執，請稍後重新整理。|Delivery receipts are temporarily unavailable. Try refreshing in a moment.|送信結果を取得できません。しばらくしてから更新してください。|전송 결과를 불러올 수 없습니다. 잠시 후 새로고침하세요.
 recentNative|最近 100 条实际接收到的消息；断线期间的消息不保证补齐。|最近 100 則實際接收到的訊息；斷線期間的訊息不保證補齊。|Latest 100 received messages. Messages missed while disconnected may be absent.|実際に受信した最新100件です。切断中のメッセージは含まれない場合があります。|실제로 수신한 최근 100개 메시지입니다. 연결 해제 중 메시지는 누락될 수 있습니다.
+receivedSender|发言人|發言人|Sender|送信者|보낸 사람
+receivedFile|附件|附件|Attachment|添付ファイル|첨부 파일
 mediaMessage|媒体消息|媒體訊息|Media message|メディアメッセージ|미디어 메시지
 outbox|发送回执|傳送回執|Delivery status|送信状況|전송 상태
 capabilities|接口能力|介面能力|Capabilities|機能一覧|기능 목록

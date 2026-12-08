@@ -31,8 +31,13 @@ function mentionsAccount(metadata, account) {
   return !invalid && !depth && roots === 1 && lists === 1 && value.split(',').some(id => id.trim() === account);
 }
 
-function groupTrigger(text, metadata, account, name) {
-  if (mentionsAccount(metadata, account)) return 'mention';
+function groupTrigger(text, metadata, account, name, mentions) {
+  // Only WeRC's verified native membership list is authoritative. Unknown or
+  // older servers can still provide real mentions through the msgsource XML.
+  const ids=mentions?.member_ids;
+  const verified=mentions?.source==='wechat_message_database' &&
+    Array.isArray(ids) && ids.length<=1024 && ids.every(member);
+  if (verified ? ids.includes(account) : mentionsAccount(metadata, account)) return 'mention';
   // A printed @nickname (possibly somebody else's) is not a native mention.
   // WeChat terminates a rendered mention with U+2005; display names may
   // contain ordinary spaces. Remove the complete label before name fallback.

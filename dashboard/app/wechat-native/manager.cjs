@@ -515,10 +515,10 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
   update({stage:'sending',message:'正在通过原生接口发送回复。'});
   parts=parts||[reply];
   const quoteWorker=transport;
-  const canPrepare=state.mode==='ai' && (quoteWorker?.wantsNativeQuote?.(item) || !!quoteWorker?.quoteBinding &&
-    quoteWorker.quoteBinding.chatId===item.chatId && quoteWorker.quoteBinding.expiresAt>now());
+  const canPrepare=state.mode==='ai' && (quoteWorker?.wantsNativeQuote?.(item) ||
+    !item.quote && !!quoteWorker?.quoteBinding && quoteWorker.quoteBinding.chatId===item.chatId && quoteWorker.quoteBinding.expiresAt>now());
   let readyQuote=false;
-  if(canPrepare && !item.quote && !item.mediaType){
+  if(canPrepare && !item.mediaType){
    active(g);
    if(replyPermit(item)!==permit){clientDiscard(item);return;}
    readyQuote=await quoteWorker.prepareNativeQuote(item.messageId);

@@ -29,7 +29,7 @@ def build(repo, base, target, old_manifest, output):
             raise ValueError('Unexpected configuration file')
         entries[str(PurePosixPath(APPS[p.parts[0]], 'resources', 'app', *p.parts[2:]))] = git('show',target+':'+source)
     notes = git('ls-tree', '-r', '--name-only', target, 'docs').decode().splitlines()
-    update_notes = [n for n in notes if re.fullmatch(r'docs/UPDATE-[0-9]{8}\.md', n)]
+    update_notes = [n for n in notes if re.fullmatch(r'docs/UPDATE-[0-9]{8}(?:-r[1-9][0-9]*)?\.md', n)]
     for name in ('README.md', 'NOTICE.md', 'LICENSE', *update_notes):
         entries[name] = git('show',target+':'+name)
 

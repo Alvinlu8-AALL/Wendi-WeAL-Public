@@ -2,6 +2,7 @@
 const path=require('node:path');
 const fs=require('node:fs');
 const {NativeService,fault}=require('./native-service.cjs');
+const {projectReceivedRow,matchesReceivedRow}=require('./received-row.cjs');
 const readScopes=['wechat:settings:read','accounts:read','connections:read','sources:read','contacts:read','sessions:read','moments:read','media:read','operations:read','capabilities:read','events:read','messages:read','openapi:read'];
 const botScopes=[...readScopes,'group-names:read','friends:read','directory:read','media:write','operations:create','messages:execute','messages:send','messages:send_voice','messages:send_image','messages:send_file','messages:send_video','messages:send_emoticon'];
 class NativeRuntime{
@@ -40,18 +41,24 @@ class NativeRuntime{
   const b=await this.core.call('bootstrap');const n=await this.core.call('native_status');
   await this.refreshConnection(n.connected);
   const account=b.current_connection.account_id;
-  let rows=[],outbox=[];
+  let rows=[],outbox=[],messagesUnavailable=false,receiptsUnavailable=false;
   if(account){
-   const messages=await this.core.call('native_messages',{accountId:account,after:-1,limit:100});
-   rows=(messages.data||[]).map(r=>({id:r.position,chat:r.payload.route?.conversation||r.payload.target_id,at:r.payload.observed_at,kind:r.payload.message.message_type||1,body:r.payload.message.text||r.card?.summary||'',card:r.card?.kind||null})).reverse();
-   outbox=(await this.core.call('list_send_history',{accountId:account,before:null})).data.map(r=>({id:r.metadata.id,state:r.state,updatedAt:r.updated_at}));
+   const [messages,receipts]=await Promise.allSettled([
+    this.core.call('native_messages',{accountId:account,after:-1,limit:100},5000),
+    this.core.call('list_send_history',{accountId:account,before:null},5000)
+   ]);
+   messagesUnavailable=messages.status==='rejected'||!Array.isArray(messages.value?.data);
+   receiptsUnavailable=receipts.status==='rejected'||!Array.isArray(receipts.value?.data);
+   if(!messagesUnavailable)rows=messages.value.data.map(row=>projectReceivedRow(row,account)).filter(Boolean).reverse();
+   if(!receiptsUnavailable)outbox=receipts.value.data.filter(r=>r?.metadata?.id)
+    .map(r=>({id:r.metadata.id,state:r.state,updatedAt:r.updated_at}));
   }
   const api=b.api_address;const selected=b.accounts.find(a=>a.id===account);
   const snapshot={online:!!b.status.api_enabled&&!!api,port:api?Number(new URL(api).port):this.port,apiAddress:api,
    native:{available:n.component_available,connected:n.connected,error:n.error_code||null,processId:n.process_id||null},
    receiveAccount:account,accountLabel:selected?.label||'',canSend:!!n.connected,
    bots:b.tokens.map(x=>({id:x.id,label:x.label,created:x.created_at,expires:x.expires_at,scopes:x.scopes,revoked:x.revoked===true})),
-   total:rows.length,rows:rows.filter(r=>!query||r.body.includes(query)||r.chat.includes(query)),outbox,events:this.events,
+   total:rows.length,rows:rows.filter(row=>matchesReceivedRow(row,query)),outbox,messagesUnavailable,receiptsUnavailable,events:this.events,
    capabilities:b.capabilities,installations:this.installations,resumeError:this.resumeError,autoConnect:this.preferences.resumeWechat,connecting:!!this.connecting,nextAttempt:this.nextAttempt};
   if(this.settings)try{fs.writeFileSync(path.join(path.dirname(this.settings),'native-runtime-status.json'),JSON.stringify({at:new Date().toISOString(),online:snapshot.online,port:snapshot.port,native:snapshot.native,botCount:snapshot.bots.filter(x=>!x.revoked).length,receiveCount:rows.length,resumeError:this.resumeError}));}catch{}
   return snapshot;

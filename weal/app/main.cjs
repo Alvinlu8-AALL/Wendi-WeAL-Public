@@ -1,8 +1,13 @@
 const {app,BrowserWindow,ipcMain,Menu,Tray}=require('electron');
 const path=require('node:path');
+const fs=require('node:fs');
 const {createAppearanceStore}=require('./appearance-store.cjs');
 // Keep the existing local profile across the product rename. Respect isolated test profiles.
-if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData',path.join(app.getPath('appData'),'WeALPublic'));
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+ const profile=path.join(app.getPath('appData'),'WeALPublic');
+ fs.mkdirSync(profile,{recursive:true});
+ app.setPath('userData',profile);
+}
 app.setName('WeAL 公开版');app.setAppUserModelId('local.weal.public');
 const settings=createAppearanceStore(app.getPath('userData'));
 let win,tray,quitting=false,stopped=false,stopLive,stopPromise;
@@ -32,7 +37,7 @@ else{
   tray=new Tray(path.join(__dirname,'assets/alwe.ico'));
   tray.setToolTip('WeAL 公开版');
   tray.setContextMenu(Menu.buildFromTemplate([{label:'WeAL · Open',click:show},{type:'separator'},{label:'Exit WeAL',click:()=>app.quit()}]));
-  tray.on('double-click',show);
+  tray.on('click',show);
   open();
  });
  app.on('before-quit',event=>{

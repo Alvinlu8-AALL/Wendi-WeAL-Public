@@ -13,7 +13,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "634e227c9c47aa28c728f25d435e359806f437c52d34fbb781d0dea475482dc6"
+    "sha256": "8475180a2757a2c09900466b505e3ce5f53a66b86d04e0a65843b72b68eb8b46"
   },
   {
     "path": "dashboard/app/agent/context-pictures.cjs",
@@ -541,7 +541,7 @@
   },
   {
     "path": "dashboard/app/index.html",
-    "sha256": "c7851ee314fe5d53dbcb310b028ac33c296344b0008894fe244a915a62c33ecb"
+    "sha256": "1522c2b0eb6b1cfe617d1929e85554a3a7115c8f4f347e8e0cc38c2c4a3382f8"
   },
   {
     "path": "dashboard/app/main.cjs",
@@ -745,7 +745,7 @@
   },
   {
     "path": "dashboard/app/package.json",
-    "sha256": "e5ef3d3fb0f5665774e47436adb34b3577a0a112e13404430a8e07945ab1d40b"
+    "sha256": "cef947f08e9f0feeea2337a6a57ce0e21134ab20b821f4a4ba29404e058b3696"
   },
   {
     "path": "dashboard/app/persona-runtime.cjs",
@@ -1337,7 +1337,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/manager.cjs",
-    "sha256": "f58cbec809e0c345c6736ff12eae2db096451eb53d24170c3f9214b776097a79"
+    "sha256": "dc271c31b8849ae978489bf197704bf179b675108f8b799e16c2bb369070987e"
   },
   {
     "path": "dashboard/app/wechat-native/notice.cjs",
@@ -1877,7 +1877,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/werc-client.cjs",
-    "sha256": "04711ccd7abb830a27734e8e6a58b6cc073c6827b16e715cd965a0faa7037d8a"
+    "sha256": "0087ae86219e98c21277b2333222939eb0aa2586e74ceba73bc1f027b6980d54"
   },
   {
     "path": "dashboard/app/wechat-native/werc-config.cjs",
@@ -1885,7 +1885,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/werc-groups.cjs",
-    "sha256": "8b6f1fd8a507535d03efb32239647656038cc41e5072e799ca1a1cc54c1394b8"
+    "sha256": "a39615bfcf9571cc9bb0b83353c9390661901c99892759571428790014ce99c5"
   },
   {
     "path": "dashboard/app/wechat-native/werc-incoming-media.cjs",
@@ -1901,7 +1901,7 @@
   },
   {
     "path": "dashboard/app/wechat-native/werc-transport.cjs",
-    "sha256": "00b82e8602f8306fcbef761536e3c43100b62693b2eb905c336885aa397c09c0"
+    "sha256": "9d98ad62bdfaeb92d155c936e95c79215279259fdf2517488257a929e589f705"
   },
   {
     "path": "dashboard/app/wechat-native/worker.py",
@@ -2036,6 +2036,14 @@
     "sha256": "245a14423138823d10bd0b81bf2ba763199502019ca0b65f3064b429958b2054"
   },
   {
+    "path": "dashboard/tests/werc-quote-card.test.cjs",
+    "sha256": "05ca7af140ed63f22f1e43ee6dfd54d21f8d380dc2928251fd6915ea5ea62844"
+  },
+  {
+    "path": "dashboard/tests/werc-structured-inbound.test.cjs",
+    "sha256": "69ec07cec79b7e9c3ca97612448b335a17b6ac7089a7856cbad59b9246e3e164"
+  },
+  {
     "path": "dashboard/tests/werc-transport.test.cjs",
     "sha256": "cc8829b776078ae24f58f26d5c0cd9f9e134f5e095582210fd43cf5f20abb459"
   },
@@ -2060,6 +2068,10 @@
     "sha256": "f8c7ab6a580cda984d477aaf4681a3dd188d3a27592b05ad5e43c3a3ce961045"
   },
   {
+    "path": "docs/UPDATE-20261208-r2.md",
+    "sha256": "66bf62bb80aa3771f7387aa849a2ca5ea95267ddb0181a48d59cfecdc77385f5"
+  },
+  {
     "path": "docs/UPDATE-20261208.md",
     "sha256": "257c1fe877385e587e138163b313cf9dec5e116af17859088416e96038724823"
   },
@@ -2081,7 +2093,7 @@
   },
   {
     "path": "release-tools/build_update.py",
-    "sha256": "ede828c79044d4a6be675a14176bf485a71da3c32ad38303983bf74c41125930"
+    "sha256": "da52dffc2133bd70857d69c1a675bb867e71ad5fe88238084f961a932aa3fd7c"
   },
   {
     "path": "release-tools/finalize_release.py",
@@ -15281,11 +15293,11 @@
   },
   {
     "path": "weal/app/locales.js",
-    "sha256": "9c683a204920c023cf72e5b65346ba1c01b8e83d94ff7e5782ef963cf906dc34"
+    "sha256": "7c998c1fb892e05ebf55cbcb6374001ce20de514867127a3a1bd574ced9614f8"
   },
   {
     "path": "weal/app/main.cjs",
-    "sha256": "2122fef781525624a508c144fab83cf61bbc92ebdc466f89662aa3263a5aca1d"
+    "sha256": "18c8f6e47df7ed88dae52d52e1b6d9aae25d5879e185ae02d26bc789cbda6cab"
   },
   {
     "path": "weal/app/mcp.cjs",
@@ -15293,7 +15305,7 @@
   },
   {
     "path": "weal/app/native-runtime.cjs",
-    "sha256": "b3754629b240c5a95094e7223338ed8c74c785a1783faf955ccaa2d21d4aa15d"
+    "sha256": "4e1378cfaff1b81d41ff2092c9447ad606685251a197e8259781f3c6fe631991"
   },
   {
     "path": "weal/app/native-service.cjs",
@@ -15309,7 +15321,7 @@
   },
   {
     "path": "weal/app/package.json",
-    "sha256": "141365b131118852f1c6a0068fd4dce14608cab6675a7b740ea049f0f5832c45"
+    "sha256": "1e52680889f06dae6c025fe2b8ccc3855263ab78199a2996d03c9a405eeefe3a"
   },
   {
     "path": "weal/app/preload.cjs",
@@ -15318,6 +15330,10 @@
   {
     "path": "weal/app/receive-channel.cjs",
     "sha256": "32e631ff2b5c892bf79f8c7e14421edb9285f9a765733215b1682fa1f08e8d0e"
+  },
+  {
+    "path": "weal/app/received-row.cjs",
+    "sha256": "edea49ece84f2f183aa95f1036b1ca02cc507543bf2ca840e99679b68a23894b"
   },
   {
     "path": "weal/app/received-voice.cjs",
@@ -15333,11 +15349,11 @@
   },
   {
     "path": "weal/app/style.css",
-    "sha256": "5c701587b6e36b1ac779a12277f7087258441bd2ab717604f1a30ddf7de920d1"
+    "sha256": "4e292a9774d123346b0a737780d0e7432fd2b9e59da2a7328b48d2f3726c6563"
   },
   {
     "path": "weal/app/ui.js",
-    "sha256": "a5fd93c72a7360672f97d2ca1df90c5ef9dff1e15932ab591dc4bedc763f3597"
+    "sha256": "c33b6b3b9cca1871f50b81d36c7653803a3955b89f870d625d859b7989718f79"
   },
   {
     "path": "weal/app/wechat-installation.cjs",
@@ -15350,5 +15366,13 @@
   {
     "path": "weal/tests/discovery.test.cjs",
     "sha256": "afb529751b1e0e762be1820a2d5eb02bd9efec0ad6fc27911b484d12c553902f"
+  },
+  {
+    "path": "weal/tests/independent-workspace.test.cjs",
+    "sha256": "92437c71be366267742d48ed305de39e12c94581ab910b5cdf8e754180eb7777"
+  },
+  {
+    "path": "weal/tests/status-read-isolation.test.cjs",
+    "sha256": "9ee0f703c2615c688d5296293baa45ebedc948bb50e6e76a5dcdb164602095d4"
   }
 ]

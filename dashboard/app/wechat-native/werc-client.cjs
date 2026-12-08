@@ -108,16 +108,25 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
     getConnection(signal) {
       return request('/api/v1/connections', { query: { account_id: accountId }, signal });
     },
-    async supportsPositionQuotes(signal) {
+    async quoteSupport(signal) {
       const [spec, capabilities] = await Promise.all([
         request('/api/v1/openapi.json', {signal}),
         request('/api/v1/capabilities', {query:{account_id:accountId}, signal}),
       ]);
       const post = spec.paths?.['/api/v1/messages/send/quote']?.post;
       const message = post?.requestBody?.content?.['application/json']?.schema?.properties?.message;
-      const capability = capabilities.data?.find(c => c.id === 'messages.send_quote');
-      return message?.properties?.position?.type === 'integer' &&
+      const capability = Array.isArray(capabilities.data) && capabilities.data.find(c => c?.id === 'messages.send_quote');
+      const position = message?.properties?.position?.type === 'integer' &&
         capability?.availability === 'ready' && capability.requires_foreground === false;
+      // WeRC 1.2.14 introduced card sources; the generic quote capability alone also occurs in old services.
+      // On a new API generation, require the published compatibility contract to be reviewed first.
+      const release = typeof spec.info?.version==='string' && /^1\.2\.(\d{1,5})$/.exec(spec.info.version);
+      const privateCard = position && message.properties.server_id?.type === 'string' &&
+        spec.info?.title === 'WeRC Native API' && !!release && Number(release[1]) >= 14;
+      return {position,privateCard};
+    },
+    async supportsPositionQuotes(signal) {
+      return (await this.quoteSupport(signal)).position;
     },
     getLatestPage(signal) {
       return request('/api/v1/messages/native', { query: { account_id: accountId, after: -1, limit: 1 }, signal });
@@ -213,7 +222,7 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
       if (original && Object.hasOwn(original, 'position')) {
         if (original.accountId !== accountId || original.username !== username ||
             !Number.isSafeInteger(original.position) || original.position <= 0 ||
-            typeof original.serverId !== 'string' || !/^[1-9]\d{0,19}$/.test(original.serverId) ||
+            !validServerId(original.serverId) ||
             ['viewId','localId','source','selection'].some(k => Object.hasOwn(original,k))) {
           throw new Error('werc_invalid_quote_source');
         }
@@ -237,4 +246,9 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
 }
 
 function validReceiptId(v){return typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);}
-module.exports = { createWercClient,validReceiptId };
+function validServerId(id) {
+  if (typeof id !== 'string' || !/^-?[1-9]\d{0,18}$/.test(id)) return false;
+  const number = BigInt(id);
+  return number >= -9223372036854775808n && number <= 9223372036854775807n;
+}
+module.exports = { createWercClient,validReceiptId,validServerId };

@@ -7,7 +7,7 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
-const { createWercClient,validReceiptId } = require('./werc-client.cjs');
+const { createWercClient,validReceiptId,validServerId } = require('./werc-client.cjs');
 const { MediaLibrary } = require('../agent/media-library.cjs');
 const { observedGroup, groupTrigger, room } = require('./werc-groups.cjs');
 const {GroupScene}=require('./group-scene.cjs');
@@ -43,23 +43,35 @@ function selectedGroupMessage(account, group, serverId, percent) {
   return digest.readUInt32BE(0) / 0x100000000 < percent / 100;
 }
 
+function structuredQuote(row, type, chatId) {
+  const quote=row.quote;
+  if (type!==49 || (row.app_subtype!=null && row.app_subtype!==57) ||
+      typeof quote?.reply_text!=='string' || !quote.reply_text.trim() ||
+      !quote.target || typeof quote.target!=='object' || Array.isArray(quote.target)) return null;
+  const target=quote.target.conversation===chatId?quote.target:null;
+  const original=[target?.text,target?.preview].find(value=>typeof value==='string' && value.trim() && !value.includes('\0'));
+  return {text:quote.reply_text,quoted_text:original,authorId:person(target?.author_id)?target.author_id:undefined,
+    quoted_type:Number.isSafeInteger(target?.message_type)&&target.message_type>0?target.message_type:undefined};
+}
+
 function incomingRow(row, accountId, options, now, groupChanceFor, mediaRoute, observeGroup, observeUnanswered) {
   const p = row?.payload, route = p?.route, msg = p?.message;
   if (!p || !msg || p.schema_version !== 3 || p.account_id !== accountId ||
       p.sender_id !== options.account || route?.receiver !== options.account ||
       route.sender === options.account || route.conversation !== p.target_id ||
-      !Number.isSafeInteger(row.position) || row.position < 1 || typeof msg.native_message_id!=='string' ||
-      !/^[1-9]\d{0,19}$/.test(msg.native_message_id)) return null;
+      !Number.isSafeInteger(row.position) || row.position < 1 || !validServerId(msg.native_message_id)) return null;
   const receivedAtMs = Date.parse(p.observed_at);
   if (!Number.isFinite(receivedAtMs) || Math.abs(now - receivedAtMs) > 10000) return null;
   const chatId = route.conversation;
   const isGroup = typeof chatId === 'string' && /^[A-Za-z0-9_.-]{1,118}@chatroom$/.test(chatId);
   const envelopePattern=/^([A-Za-z0-9_.-]{1,127}):\r?\n/;
-  const rawCard=msg.message_type===49&&typeof msg.metadata==='string'?msg.metadata:'';
+  const nativeType=msg.message_type??row.message_type??1;
+  const rawCard=nativeType===49&&typeof msg.metadata==='string'?msg.metadata:'';
   const envelope=envelopePattern.exec(rawCard||msg.text||'');
   const decoded=rawCard?decodeAppCard(envelope?rawCard.slice(envelope[0].length):rawCard):null;
-  const quote = row.card?.kind === 'quote' ? row.card : decoded?.kind==='quote'?decoded:null;
-  const type=quote?1:msg.message_type??1;
+  const legacyQuote=row.card?.kind==='quote'?row.card:decoded?.kind==='quote'?decoded:null;
+  const quote=structuredQuote(row,nativeType,chatId) || legacyQuote;
+  const type=quote?1:nativeType;
   const media=type!==1;
   if(media&&(!mediaRoute||![3,34,47,43,49].includes(type)))return null;
   let senderId = route.sender, text = quote ? quote.text : media ? (msg.metadata || (type===47?'':msg.text) || '') : msg.text;
@@ -67,19 +79,23 @@ function incomingRow(row, accountId, options, now, groupChanceFor, mediaRoute, o
   let trigger,groupScene;
   if (isGroup) {
     if (options.scope !== 'all' || !options.groups) return null;
+    const reportedAuthor=row.author?.source==='wechat_message_database'?row.author.id:null;
+    if (reportedAuthor!=null && !person(reportedAuthor)) return null;
     if (senderId === chatId) {
-      const authorEnvelope = envelopePattern.exec(quote?(rawCard||msg.text||''):media?text:msg.text||'');
-      if (!authorEnvelope) return null;
-      senderId = authorEnvelope[1];
-      if (!quote) text = text.slice(authorEnvelope[0].length);
+      const authorEnvelope=envelopePattern.exec(quote?(rawCard||msg.text||''):text);
+      if (!reportedAuthor && !authorEnvelope) return null;
+      senderId = reportedAuthor || authorEnvelope[1];
+      if (authorEnvelope && authorEnvelope[1]!==senderId) return null;
+      if (!quote && authorEnvelope) text = text.slice(authorEnvelope[0].length);
     }
+    if (reportedAuthor && reportedAuthor!==senderId) return null;
     if (!person(senderId) || senderId === options.account) return null;
     if(envelope&&envelope[1]!==senderId)return null;
     if (type===47) {
       const envelope=/^([A-Za-z0-9_.-]{1,127}):\r?\n/.exec(text);
       if(envelope){if(envelope[1]!==senderId)return null;text=text.slice(envelope[0].length);}
     }
-    if(!media)trigger = groupTrigger(text, msg.metadata, options.account, options.name);
+    if(!media)trigger = groupTrigger(text, msg.metadata, options.account, options.name, row.mentions);
     const quoted=quote?quoteFor(quote,options.account,senderId):undefined;
     if (!media&&text.trim()&&text.length<=2000){
       const percent=groupChanceFor?.(chatId);
@@ -276,8 +292,13 @@ class WercTransport extends EventEmitter {
           if (item.kind === 'private') this.observeName(item.chatId,'private');
           for (const [id,permit] of this.permits) if (Date.now()-permit.at > 300000) this.permits.delete(id);
           if (this.permits.size >= 96) continue;
-          const origin=!row.card && (row.payload.message.message_type??1)===1 ?
-            {chatId:item.chatId,senderId:item.senderId,serverId:row.payload.message.native_message_id,position:row.position,text:item.text} : null;
+          const nativeType=row.payload.message.message_type??row.message_type??1;
+          const serverId=row.payload.message.native_message_id;
+          // A card's ID is the ID on the received row, never the ID of the text inside it.
+          const quoteCard=this.privateQuoteCards && item.kind==='private' && !!item.quote && nativeType===49 &&
+            (row.app_subtype===57 || row.app_subtype==null && row.card?.kind==='quote');
+          const origin=quoteCard || !item.quote && !row.card && nativeType===1 ?
+            {chatId:item.chatId,senderId:item.senderId,serverId,position:row.position,text:item.text,quoteCard:!!quoteCard} : null;
           this.permits.set(item.messageId,{chatId:item.chatId,sourceKey,origin:!item.mediaType?origin:null,mediaItem:item,at:Date.now(),next:0});
           this.emit('incoming',item);
         }
@@ -299,7 +320,8 @@ class WercTransport extends EventEmitter {
     return this.quoteBinding.expiresAt;
   }
   wantsNativeQuote(item) {
-    if(!this.positionQuotes || item.quote || item.mediaType)return false;
+    if(!this.positionQuotes || item.mediaType ||
+        item.quote && (!this.privateQuoteCards || item.kind!=='private' || !this.permits.get(item.messageId)?.origin?.quoteCard))return false;
     const text=item.text || '';
     if(/(?:别|不用|不要|不必|无需|不要再|不想让你).{0,6}引用/u.test(text))return false;
     return item.kind==='group' ||
@@ -307,14 +329,15 @@ class WercTransport extends EventEmitter {
   }
   async prepareNativeQuote(messageId) {
     const permit=this.permits.get(messageId),binding=this.quoteBinding;
-    if(!permit?.origin || permit.next!==0 || Date.now()-permit.at>300000 || this.abort.signal.aborted)return false;
+    if(!permit?.origin || permit.next!==0 || Date.now()-permit.at>300000 || this.abort.signal.aborted ||
+        permit.origin.quoteCard && (!this.privateQuoteCards || !this.positionQuotes || room(permit.chatId)))return false;
     if(this.positionQuotes && Number.isSafeInteger(permit.origin.position) &&
         String(permit.origin.position)===messageId && permit.origin.chatId===permit.chatId){
       permit.quote={original:{accountId:this.accountId,username:permit.chatId,
         position:permit.origin.position,serverId:permit.origin.serverId}};
       return true;
     }
-    if(!binding||binding.chatId!==permit.chatId||Date.now()>=binding.expiresAt)return false;
+    if(permit.origin.quoteCard||!binding||binding.chatId!==permit.chatId||Date.now()>=binding.expiresAt)return false;
     try{
       const original=await quotes.resolveQuote(this.api,this.accountId,binding.parent,permit.origin,this.abort.signal);
       if(this.permits.get(messageId)!==permit||binding!==this.quoteBinding||this.abort.signal.aborted||
@@ -400,7 +423,9 @@ class WercTransport extends EventEmitter {
       if (!health.connected) throw failure('werc_receiver_offline');
       if (action === 'probe') return {profiles:[{compatible:true,account:p.account,name:p.provider==='WeAL'?'微信（WeAL）':'微信（WeRC）'}]};
       if (p.account !== payload.account) throw failure('account_mismatch');
-      this.positionQuotes = !!(await this.api.supportsPositionQuotes?.(this.abort.signal).catch(()=>false));
+      const quoteSupport=await this.api.quoteSupport?.(this.abort.signal).catch(()=>null);
+      this.positionQuotes=quoteSupport?.position===true;
+      this.privateQuoteCards=this.positionQuotes && quoteSupport.privateCard===true;
       this.scene.selfName=typeof payload.name==='string'?payload.name.slice(0,20):'温迪';
       this.options=payload; this.cursor=p.cursor; this.scene.nameFor=id=>this.names().get(id,{speaker:true}); void this.names().refresh(); this.nameTimer=setInterval(()=>{void this.names().refresh();},60000);this.nameTimer.unref(); this.loop=this.poll();
       return {version:'WeRC · 微信 '+p.version,backendName:p.provider||'WeRC',positionQuotes:this.positionQuotes,backgroundQuote:false};
@@ -459,7 +484,9 @@ class WercTransport extends EventEmitter {
       if(part!==0 || !q || this.abort.signal.aborted)throw failure('quote_source_unavailable');
       if(q.original.position!==undefined){
         if(!this.positionQuotes || q.original.position!==permit.origin?.position ||
-            q.original.username!==permit.chatId || q.original.accountId!==this.accountId)throw failure('quote_source_unavailable');
+            q.original.serverId!==permit.origin.serverId || q.original.username!==permit.chatId ||
+            q.original.accountId!==this.accountId ||
+            permit.origin.quoteCard && (!this.privateQuoteCards || room(permit.chatId)))throw failure('quote_source_unavailable');
       }else if(!q.binding || q.binding!==this.quoteBinding ||
           Date.now()>=Math.min(q.binding.expiresAt,q.original.expiresAt))throw failure('quote_source_unavailable');
     }
