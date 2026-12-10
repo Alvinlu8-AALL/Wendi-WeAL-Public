@@ -1,9 +1,28 @@
-# macOS 公开源码维护说明
+# macOS 公开版维护交接
 
-本文件不包含维护者的本机路径、账号、聊天、凭据或操作记录。
+## 当前发行
 
-代码入口：dashboard/app 为温迪共享逻辑，weal/app 为 WeAL 界面和本机后端，weal/native/macos 为固定微信构建的原生组件。Mac 构建命令为 `python3 release-tools/build_native_macos.py CACHE OUTPUT --arch arm64`，固定依赖见 release-tools/mac-package/README.md。
+[Mac 公开预览 v0.1.4-macos-preview.20261210](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/tag/v0.1.4-macos-preview.20261210) 已发布，应用源码为 `06ac93827484cd72210dccc27be6dbcfd75e987c`。包含两款 arm64 应用、源码、安装说明和校验值；原 Windows 附件保持不变。兼容、签名及功能限制以 README.md 与 MACOS.md 为准。
 
-自动检查：`node --test --test-concurrency=2 dashboard/tests/*.test.cjs weal/tests/*.test.cjs`。隔离应用检查使用 release-tools/macos-full-app-smoke.cjs，不应连接维护者的运行资料。
+本文件不记录维护者的微信标识、聊天、密钥或授权数据。公开包为首次配置状态，没有维护者的运行资料或腾讯客户端。旧本机测试资料和开发包已清理，后续不能使用过期的开发路径或先前会话继续发送。
 
-本次发行平台和能力边界以 README.md 与 MACOS.md 为准；新微信构建须独立核对指纹、调用关系和运行条件，不能直接扩大版本声明。打包只使用已跟踪的公开源码与固定运行依赖，禁止纳入用户资料、接入副本、日志和密钥。
+## 位置与入口
+
+源码为本文件上一级仓库，分支 codex/macos-public-release-20261210。dashboard/app 是温迪共享逻辑；weal/app 是 WeAL 自有界面和本机后端；weal/native/macos 是固定微信构建的原生适配。
+
+本机全新应用位于 `~/Applications/温迪 公开版.app`、`~/Applications/WeAL 公开版.app`。发行文件在仓库同级 `macOS-public-20261210/files/`，release.json 记录 GitHub 链接、源码提交和公开附件摘要。两款应用没有沿用旧 profile；正常启动直接打开对应 .app，再由使用者自行登录、配置和授权。
+
+## 构建与检查
+
+```sh
+python3 release-tools/build_native_macos.py CACHE OUTPUT --arch arm64
+node --test --test-concurrency=2 dashboard/tests/*.test.cjs weal/tests/*.test.cjs
+```
+
+固定构建依赖和签名方法见 release-tools/mac-package/README.md。隔离应用检查使用 release-tools/macos-full-app-smoke.cjs；必须使用隔离资料目录，不连接维护者的账号。维护用自动化测试源码保留，私人验收数据和运行日志不分发。
+
+本次修复包括本机 HTTP 端口持久化及串行启停、原生回执在同一超时预算内有限只读重查、管理页状态刷新保留 iframe/表单，以及打包签名验证。没有通过重新发送来掩盖未知发送结果。
+
+## 后续边界
+
+只声明已实现和有证据的能力；新增微信构建须独立核对指纹及调用约定。不能将管理入口、上传媒体或模拟样本当作原生收发完成。重点仍是媒体发送、成员提醒、群聊/真实 @、长时恢复和完整温迪端到端。生产签名、公证、Intel 与其他 macOS 版本仍需后续工作。
