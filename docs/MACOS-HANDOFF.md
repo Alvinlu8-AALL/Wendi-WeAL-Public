@@ -26,3 +26,11 @@ node --test --test-concurrency=2 dashboard/tests/*.test.cjs weal/tests/*.test.cj
 ## 后续边界
 
 只声明已实现和有证据的能力；新增微信构建须独立核对指纹及调用约定。不能将管理入口、上传媒体或模拟样本当作原生收发完成。重点仍是媒体发送、成员提醒、群聊/真实 @、长时恢复和完整温迪端到端。生产签名、公证、Intel 与其他 macOS 版本仍需后续工作。
+
+## 2026-12-10 · 本机后续清理
+
+用户明确要求保全 Windows 版后继续清理冗余 Mac 版。Windows PE 程序和六个 DLL 与原 Windows 包匹配，54 个受保护 Windows 文件清理前后摘要一致，Windows 虚拟磁盘未操作。
+
+6 份旧 Mac .app 已删除，8 个旧 Mac 应用安装 ZIP 已删除；后者先核对应用包标识、版本、启动器及原生 Mach-O，再删除。旧源码与源码包未删除。系统旧测试注册项已清理，不再沿用它们定位应用。
+
+继续使用的应用位置仍为 ~/Applications 中的温迪公开版和 WeAL 公开版，以及 /Applications/WeChat.app 原安装。当前发行源码、分发文件位置及构建命令沿用上文。此次没有变更远端 Release。废纸篓未清空；本机应用清理不代表删除微信原始聊天。
