@@ -93,7 +93,13 @@ function render(){
   const scroll=document.querySelector('.side-nav')?.scrollTop||0;
   document.querySelector('#app').innerHTML='<header class="mast"><div class="mast-inner"><a class="brand" href="#overview" aria-label="WeAL"><img src="assets/alwe-icon.png" alt=""><span class="brand-type"><b>WeAL</b><small>workspace</small></span></a><span class="build-version">'+esc(window.backend.version||'0.4.7-public-preview')+'</span></div></header><nav class="side-nav" aria-label="'+t('navSections')+'">'+window.wealSidebar.html(navLink,t)+'</nav><main>'+content+'</main>';
   document.querySelector('.side-nav').scrollTop=scroll;lastNavLocale=prefs.locale;
- }else document.querySelector('main').innerHTML=content;
+ }else if(route!=='management'||lastPage!==route||!document.querySelector('#managementFrame')){
+  document.querySelector('main').innerHTML=content;
+ }else{
+  // Preserve the management frame, forms and pending requests when a state
+  // read that began on the previous page finishes after navigation.
+  document.querySelector('#notice').textContent=notice;
+ }
  // Keep the actual sidebar nodes alive during state polling and page changes.
  // Native details animations, keyboard focus and scroll position then stay intact.
  window.wealSidebar.sync(route);

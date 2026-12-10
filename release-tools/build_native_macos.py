@@ -222,8 +222,12 @@ def build(cache, out, arch, *, weal_only=False):
             # A Developer ID signature and notarization are separate distribution steps.
             clean = distribution/bundle.name
             subprocess.run(['/usr/bin/ditto','--norsrc','--noextattr',bundle,clean],check=True)
+            for attribute in ('com.apple.FinderInfo', 'com.apple.ResourceFork'):
+                subprocess.run(['/usr/bin/xattr', '-dr', attribute, clean],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(['/usr/bin/codesign','--force','--deep','--sign','-',
                             '--timestamp=none',clean],check=True)
+            subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', clean], check=True)
         if weal_only:
             with TemporaryDirectory(dir=out, prefix='.weal-app-') as pending:
                 ready = Path(pending) / app_target.name

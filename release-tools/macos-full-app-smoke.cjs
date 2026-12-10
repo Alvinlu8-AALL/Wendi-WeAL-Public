@@ -53,6 +53,9 @@ async function run(){
   step='first window';await until(()=>win&&!win.webContents.isLoading());
   step='real preload';await until(()=>evaluate(kind==='weal'?'!!window.backend':'!!window.desktopBridge').catch(()=>false));
   step='first render';await until(()=>evaluate("!!document.querySelector('main')?.innerText.trim()").catch(()=>false));
+  if(kind==='weal'){
+    step='initial state';await until(()=>evaluate("!!prefs && !busy && !polling").catch(()=>false));
+  }
   if(kind==='dashboard'){
     step='first-run setup';
     await until(()=>evaluate("location.hash==='#setup' && !!document.querySelector('a.button[href=\"#playground\"]')"));
@@ -73,8 +76,14 @@ async function run(){
     pages.push(page);
     if(kind==='weal'&&route==='management'){
       step='management iframe';
-      const frame=await until(()=>win.webContents.mainFrame.frames.find(f=>f.url.includes('/management/index.html')));
-      await until(()=>frame.executeJavaScript("!!document.querySelector('.weal-tabs') && !document.body.innerText.includes('正在读取 WeAL 服务')").catch(()=>false));
+      // A cold first state read may replace the iframe once. Resolve the current
+      // frame on each poll instead of waiting forever on a detached predecessor.
+      await until(async()=>{
+        const current=win.webContents.mainFrame.frames.find(f=>f.url.includes('/management/index.html'));
+        return current ? Promise.race([current.executeJavaScript("!!document.querySelector('.weal-tabs') && !document.body.innerText.includes('正在读取 WeAL 服务')").catch(()=>false),delay(200).then(()=>false)]) : false;
+      });
+      const frame=win.webContents.mainFrame.frames.find(f=>f.url.includes('/management/index.html'));
+      assert.ok(frame);
       const account=await evaluate("window.management.command('register_account',{label:'Owned smoke workspace'})");
       assert.equal(account.ok,true);
       const bootstrap=await evaluate("window.management.command('bootstrap')");
@@ -94,6 +103,11 @@ async function run(){
           field.dispatchEvent(new Event('input',{bubbles:true}));
         }
       })()`);
+      step='management state refresh preserves draft';
+      await frame.executeJavaScript("window.__ownedFrameMarker='owned-refresh-marker'");
+      await evaluate("action('state')");
+      assert.equal(await frame.executeJavaScript("window.__ownedFrameMarker"),'owned-refresh-marker');
+      assert.equal(await frame.executeJavaScript("document.querySelector('[aria-label=\"草稿文字\"]').value"),'Owned offline form test');
       await until(()=>frame.executeJavaScript("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='保存并预览'&&!b.disabled)"));
       await frame.executeJavaScript("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='保存并预览').click()");
       await until(()=>frame.executeJavaScript("document.body.innerText.includes('确认发送内容')"));
