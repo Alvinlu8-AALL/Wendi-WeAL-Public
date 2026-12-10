@@ -1,6 +1,8 @@
-# 温迪与 WeAL · macOS 公开预览
+# 温迪与 WeAL · 公开版
 
 温迪是 AI 微信聊天机器人控制面板，WeAL 是独立运行的本机微信连接后端。保留两款应用自己的界面、头像、主题和语言，不需要 Windows 虚拟机或 WeRC 桌面应用。
+
+Windows 用户请下载 [Windows 0.1.4 完整应用与使用说明](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/tag/v0.1.4-preview.20261208)。现有 Windows 附件保持独立，下面说明本次 Mac 公开预览。
 
 本次发行基于已发布的 Windows [v0.1.4-preview.20261208](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/tag/v0.1.4-preview.20261208)，使用温迪 0.1.4-preview 和 WeAL 0.4.7-public-preview 的共享功能。Mac 原生适配有独立的功能范围，不代表与 Windows 全功能相同。
 
