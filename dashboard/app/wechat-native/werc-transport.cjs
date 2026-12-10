@@ -7,14 +7,13 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
-const { createWercClient,validReceiptId,validServerId } = require('./werc-client.cjs');
+const { createWercClient,validReceiptId,validServerId,validMacServerId } = require('./werc-client.cjs');
 const { MediaLibrary } = require('../agent/media-library.cjs');
 const { observedGroup, groupTrigger, room } = require('./werc-groups.cjs');
 const {GroupScene}=require('./group-scene.cjs');
 const {decodeAppCard,quoteIdentity}=require('./group-card.cjs');
 const {IncomingMedia,source:mediaSource}=require('./werc-incoming-media.cjs');
 const quotes = require('./werc-quotes.cjs');
-const { NativeTransport } = require('./transport.cjs');
 const {createConfigReader}=require('./werc-config.cjs');
 const run = promisify(execFile);
 const failure = code => Object.assign(Error(code), { code });
@@ -43,7 +42,16 @@ function selectedGroupMessage(account, group, serverId, percent) {
   return digest.readUInt32BE(0) / 0x100000000 < percent / 100;
 }
 
-function structuredQuote(row, type, chatId, account, rawCard) {
+const isMacWealSource = source => source === 'mac-personal-wechat' || source === 'mac-onebot-development';
+const quoteMediaTypes = Object.freeze({image:3, voice:34, video:43, emoticon:47, file:49});
+function quoteMediaKinds(kinds) {
+  if (!Array.isArray(kinds) || kinds.length > Object.keys(quoteMediaTypes).length ||
+      kinds.some(kind => typeof kind !== 'string' || !Object.hasOwn(quoteMediaTypes, kind)) ||
+      new Set(kinds).size !== kinds.length) return [];
+  return [...kinds];
+}
+
+function structuredQuote(row, type, chatId, account, rawCard, validId) {
   const quote=row.quote;
   if (type!==49 || (row.app_subtype!=null && row.app_subtype!==57) ||
       typeof quote?.reply_text!=='string' || !quote.reply_text.trim() ||
@@ -55,7 +63,7 @@ function structuredQuote(row, type, chatId, account, rawCard) {
   // Never recover text from another chat, nor use an embedded ID for sending.
   const ref=quote.target.conversation==null&&!room(chatId)?quoteIdentity(rawCard):null;
   const ownOutgoing=!!ref&&ref.from===account&&(!ref.chat||ref.chat===account)&&
-    validServerId(ref.serverId)&&ref.serverId===quote.target.server_id&&
+    validId(ref.serverId)&&ref.serverId===quote.target.server_id&&
     row.payload?.route?.sender===chatId&&row.payload?.route?.receiver===account;
   const target=quote.target.conversation===chatId?quote.target:ownOutgoing?{...quote.target,author_id:account}:null;
   const original=[target?.text,target?.preview].find(value=>typeof value==='string' && value.trim() && !value.includes('\0'));
@@ -65,10 +73,11 @@ function structuredQuote(row, type, chatId, account, rawCard) {
 
 function incomingRow(row, accountId, options, now, groupChanceFor, mediaRoute, observeGroup, observeUnanswered) {
   const p = row?.payload, route = p?.route, msg = p?.message;
+  const validId = isMacWealSource(p?.source) ? validMacServerId : validServerId;
   if (!p || !msg || p.schema_version !== 3 || p.account_id !== accountId ||
       p.sender_id !== options.account || route?.receiver !== options.account ||
       route.sender === options.account || route.conversation !== p.target_id ||
-      !Number.isSafeInteger(row.position) || row.position < 1 || !validServerId(msg.native_message_id)) return null;
+      !Number.isSafeInteger(row.position) || row.position < 1 || !validId(msg.native_message_id)) return null;
   const receivedAtMs = Date.parse(p.observed_at);
   if (!Number.isFinite(receivedAtMs) || Math.abs(now - receivedAtMs) > 10000) return null;
   const chatId = route.conversation;
@@ -79,7 +88,7 @@ function incomingRow(row, accountId, options, now, groupChanceFor, mediaRoute, o
   const envelope=envelopePattern.exec(rawCard||msg.text||'');
   const decoded=rawCard?decodeAppCard(envelope?rawCard.slice(envelope[0].length):rawCard):null;
   const legacyQuote=row.card?.kind==='quote'?row.card:decoded?.kind==='quote'?decoded:null;
-  const quote=structuredQuote(row,nativeType,chatId,options.account,envelope?rawCard.slice(envelope[0].length):rawCard) || legacyQuote;
+  const quote=structuredQuote(row,nativeType,chatId,options.account,envelope?rawCard.slice(envelope[0].length):rawCard,validId) || legacyQuote;
   const type=quote?1:nativeType;
   const media=type!==1;
   if(media&&(!mediaRoute||![3,34,47,43,49].includes(type)))return null;
@@ -104,7 +113,10 @@ function incomingRow(row, accountId, options, now, groupChanceFor, mediaRoute, o
       const envelope=/^([A-Za-z0-9_.-]{1,127}):\r?\n/.exec(text);
       if(envelope){if(envelope[1]!==senderId)return null;text=text.slice(envelope[0].length);}
     }
-    if(!media)trigger = groupTrigger(text, msg.metadata, options.account, options.name, row.mentions);
+    if (!media) {
+      const mentionSource = quote && isMacWealSource(p.source) ? msg.mention_metadata : msg.metadata;
+      trigger = groupTrigger(text, mentionSource, options.account, options.name, row.mentions);
+    }
     const quoted=quote?quoteFor(quote,options.account,senderId):undefined;
     if (!media&&text.trim()&&text.length<=2000){
       const percent=groupChanceFor?.(chatId);
@@ -117,12 +129,14 @@ function incomingRow(row, accountId, options, now, groupChanceFor, mediaRoute, o
     }
     if(media&&observeGroup){
       const visible=decoded?.kind==='link'?'[分享链接卡片，未读网页正文] '+JSON.stringify({标题:decoded.text,简介:decoded.description}):decoded?.kind==='file'?'[发送了文件，正文尚未读取] '+decoded.text:({3:'[发送了图片，画面尚未读取]',47:'[发送了表情，画面尚未读取]',43:'[发送了视频，内容尚未读取]'})[type];
-      if(visible)groupScene=observeGroup({chatId,senderId,text:visible,at:receivedAtMs,key:'u:'+msg.native_message_id},true);
+      if(visible)groupScene=observeGroup({chatId,senderId,text:visible,at:receivedAtMs,key:'u:'+msg.native_message_id,
+        ...(isMacWealSource(p.source) && decoded?.kind==='file' && msg.attachment?.kind==='file' ? {fileAvailable:true} : {})},true);
     }
     if(!media&&!trigger)return null;
   } else if (!options.private || !person(senderId) || chatId !== senderId ||
       (options.scope !== 'all' && senderId !== options.peer)) return null;
   if (!media&&(!text.trim() || text.length > 2000)) return null;
+  if (isMacWealSource(p.source) && msg.file_name_only === true) return null;
   const event = { messageId: String(row.position), kind: isGroup ? 'group' : 'private', chatId, senderId, text, receivedAtMs };
   if (trigger) event.groupTrigger = trigger;
   if(trigger&&Array.isArray(groupScene))event.groupScene=groupScene;
@@ -138,6 +152,10 @@ function quoteFor(quote,account,sender){
 }
 
 async function decryptConfig(file) {
+  if (process.platform === 'darwin') {
+    try { return require('../platform-services.cjs').readCredential(file, require('electron').safeStorage); }
+    catch { throw failure('werc_credentials_unavailable'); }
+  }
   const command = "Add-Type -AssemblyName System.Security; $ErrorActionPreference='Stop';" +
     "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);" +
     "[Console]::Write([Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect(" +
@@ -226,43 +244,94 @@ class WercTransport extends EventEmitter {
     const missing=rooms.filter(id=>!cached.has(id));
     if(missing.length && this.api.getCachedGroupNames){
       try {for(const [id,name] of await this.api.getCachedGroupNames(missing,signal))cached.set(id,name);}
-      catch(e){cacheDenied=e.status===403;}
+      catch(e){cacheDenied=e.status===403;if(this.macWealSession&&!cacheDenied)unavailable=true;}
     }
     for(const [chatId,name] of cached)names.push({chatId,kind:'group',name,fromCache:true});
-    for (const chatId of rooms) {
-      if(cached.has(chatId))continue;
-      try {
-        const name = await this.api.getGroupName(chatId,signal);
-        if (name) names.push({chatId,kind:'group',name});
-      } catch { unavailable = true; break; }
+    if (!this.macWealSession) {
+      for (const chatId of rooms) {
+        if(cached.has(chatId))continue;
+        try {
+          const name = await this.api.getGroupName(chatId,signal);
+          if (name) names.push({chatId,kind:'group',name});
+        } catch { unavailable = true; break; }
+      }
     }
     return {names,nameDiagnostics:{provider:'werc',groups:rooms.length,resolved:names.length,
       directoryUnavailable:unavailable,discoveryUnavailable,cacheDenied}};
   }
-  async profile() {
+  async currentBinding(signal) {
+    const binding=await this.api.getConnection(signal);
+    if(binding?.current_connection?.account_id!==this.accountId||binding.current_connection.selection_required!==false||
+       binding.data?.account_id!==this.accountId)throw failure('account_mismatch');
+    return binding.data;
+  }
+  async sessionSelf(binding,signal) {
+    if(binding.weal_binding!==undefined){
+      const identity=binding.weal_binding;
+      if(identity?.version!==1||!person(identity.self))throw failure('account_mismatch');
+      return identity.self;
+    }
+    // The Windows public backend returns the logged-in WeChat identity separately from its account slot.
+    const identity=(await this.api.getNativeIdentity(signal))?.data;
+    const self=identity?.self??identity?.self_id;
+    if(identity?.version!==1||identity.account_id!==this.accountId||!person(self)||
+       (identity.self!==undefined&&identity.self_id!==undefined&&identity.self!==identity.self_id))throw failure('account_mismatch');
+    return self;
+  }
+  async profile(requireLiveIdentity=false, probeOnly=false) {
     if (!this.api) {
       const config = await readConfig(this.file);
       this.providerName=require('./backend-provider.cjs').backendProvider(this.file,config);
       this.accountId = config.accountId;
       this.api = createWercClient(config);
     }
-    const signal = this.abort.signal;
-    const binding = await this.api.getConnection(signal);
-    if (binding.current_connection?.account_id !== this.accountId || binding.current_connection.selection_required ||
-        binding.data?.account_id !== this.accountId) throw failure('account_mismatch');
-    const page = await this.api.getLatestPage(signal);
-    const identity=binding.data.weal_binding;
-    // A freshly bound WeAL account may have no messages. Its identity comes from the bound session.
-    if(identity?.version===1){
-      if(!person(identity.self)||!Array.isArray(page.data)||!Number.isSafeInteger(page.next_cursor)||page.next_cursor<0||
-         (page.data.length===0&&page.next_cursor!==0)||page.data.some(row=>row?.payload?.schema_version!==3||
-          row.payload.account_id!==this.accountId||row.payload.sender_id!==identity.self))throw failure('account_mismatch');
-      return {account:identity.self,cursor:page.next_cursor,version:binding.data.installation?.version,provider:'WeAL'};
+    const signal=this.abort.signal;
+    const binding=await this.currentBinding(signal);
+    let self=null;
+    if(binding.weal_binding!==undefined||this.api.getNativeIdentity){
+      try{self=await this.sessionSelf(binding,signal);}
+      catch(e){
+        // Older Windows backends can still be inspected via the last envelope.
+        if(binding.weal_binding!==undefined||![404,405,501].includes(e.status))throw e;
+      }
     }
-    const last = page.data?.at(-1)?.payload;
-    if (last?.schema_version !== 3 || last.account_id !== this.accountId || !person(last.sender_id) ||
-        !Number.isSafeInteger(page.next_cursor) || page.next_cursor < 0) throw failure('account_not_unique');
-    return { account:last.sender_id, cursor:page.next_cursor, version:binding.data.installation?.version,provider:this.providerName||'WeRC' };
+    if(requireLiveIdentity&&!self)throw failure('reply_access_unverified');
+    if (self && binding.weal_binding) {
+      const hasCursor = Object.hasOwn(binding.weal_binding, 'receive_cursor');
+      if (hasCursor || probeOnly) {
+        // A probe against an older WeAL can ask for receiver health from zero.
+        // A new listener starts at the exact account cursor from the same binding.
+        const cursor = hasCursor ? binding.weal_binding.receive_cursor : 0;
+        if (!Number.isSafeInteger(cursor) || cursor < 0) throw failure('account_mismatch');
+        const grant=binding.weal_binding.receive_grant_id;
+        return {account:self,cursor,version:binding.installation?.version,provider:'WeAL',replyOrigin:binding.weal_binding.reply_origin===true,
+          quoteMediaKinds:quoteMediaKinds(binding.weal_binding.quote_media_kinds),
+          privateQuoteCards:binding.weal_binding.private_quote_cards===true,
+          ...(hasCursor && typeof grant==='string' && /^[a-f0-9]{24}$/.test(grant)?{receiveGrant:grant}:{})};
+      }
+    }
+    const page=await this.api.getLatestPage(signal);
+    if(!Array.isArray(page?.data)||!Number.isSafeInteger(page.next_cursor)||page.next_cursor<0||
+       (page.account_id!==undefined&&page.account_id!==this.accountId))throw failure('account_mismatch');
+    if(self){
+      if((page.data.length===0&&page.next_cursor!==0)||page.data.some(row=>row?.payload?.schema_version!==3||row.payload.account_id!==this.accountId||
+             row.payload.sender_id!==self))throw failure('account_mismatch');
+      return {account:self,cursor:page.next_cursor,version:binding.installation?.version,
+        provider:binding.weal_binding?'WeAL':this.providerName||'WeRC'};
+    }
+    const last=page.data.at(-1)?.payload;
+    if(last?.schema_version!==3||last.account_id!==this.accountId||!person(last.sender_id))throw failure('account_not_unique');
+    return {account:last.sender_id,cursor:page.next_cursor,version:binding.installation?.version,provider:this.providerName||'WeRC'};
+  }
+  async confirmReplyAccess(account) {
+    const signal=this.abort.signal;
+    await this.api.requireReplyAccess(signal);
+    const binding=await this.currentBinding(signal);
+    if(await this.sessionSelf(binding,signal)!==account)throw failure('account_mismatch');
+  }
+  receiveCheckpoint() {
+    if (!this.macWealSession || !this.receiveGrant || !this.api.origin || !Number.isSafeInteger(this.cursor) || this.cursor < 0) return null;
+    return {origin:this.api.origin, accountId:this.accountId, self:this.options.account, grant:this.receiveGrant, cursor:this.cursor};
   }
   async poll() {
     const signal = this.abort.signal;
@@ -278,7 +347,16 @@ class WercTransport extends EventEmitter {
           }
         }else if(!notifications)await delay(700,undefined,{signal});
         if(signal.aborted)break;
-        const page = await this.api.readMessages(this.cursor, signal);
+        let page;
+        const liveOnly = this.cursor < this.recoveryUntil;
+        try { page = await this.api.readMessages(this.cursor, signal, liveOnly, this.macWealSession); }
+        catch (e) {
+          // WeAL briefly returns 503 while rebinding the same account after wake.
+          // Retry a read at the same cursor. Persistent errors go to normal recovery.
+          if (!this.macWealSession || e.status !== 503 || signal.aborted) throw e;
+          await delay(400, undefined, {signal});
+          page = await this.api.readMessages(this.cursor, signal, liveOnly, this.macWealSession);
+        }
         if (!Array.isArray(page.data) || !Number.isSafeInteger(page.next_cursor) || page.next_cursor < this.cursor) throw failure('native_operation_failed');
         const gaps=page.cursor?.gaps,dropped=page.cursor?.dropped;
         if(Number.isSafeInteger(gaps)&&gaps>=0&&Number.isSafeInteger(dropped)&&dropped>=0&&
@@ -301,14 +379,19 @@ class WercTransport extends EventEmitter {
           if (item.kind === 'private') this.observeName(item.chatId,'private');
           for (const [id,permit] of this.permits) if (Date.now()-permit.at > 300000) this.permits.delete(id);
           if (this.permits.size >= 96) continue;
-          const nativeType=row.payload.message.message_type??row.message_type??1;
-          const serverId=row.payload.message.native_message_id;
-          // A card's ID is the ID on the received row, never the ID of the text inside it.
+          const sourceMessage=row.payload.message;
+          const nativeType=sourceMessage.message_type??row.message_type??1;
+          const mediaKind=this.originalMediaQuoteKind(row,item);
+          const plainOriginal=!item.quote && !row.card && !item.mediaType && nativeType===1;
+          // Quote the received card itself. Its embedded target never grants a send permit.
+          const cardSubtype=row.app_subtype??sourceMessage.app_subtype;
           const quoteCard=this.privateQuoteCards && item.kind==='private' && !!item.quote && nativeType===49 &&
-            (row.app_subtype===57 || row.app_subtype==null && row.card?.kind==='quote');
-          const origin=quoteCard || !item.quote && !row.card && nativeType===1 ?
-            {chatId:item.chatId,senderId:item.senderId,serverId,position:row.position,text:item.text,quoteCard:!!quoteCard} : null;
-          this.permits.set(item.messageId,{chatId:item.chatId,sourceKey,origin:!item.mediaType?origin:null,mediaItem:item,at:Date.now(),next:0});
+            (cardSubtype===57 || cardSubtype==null && row.card?.kind==='quote');
+          const origin=plainOriginal || mediaKind || quoteCard ?
+            {chatId:item.chatId,senderId:item.senderId,serverId:sourceMessage.native_message_id,position:row.position,
+              ...(mediaKind ? {mediaKind} : {text:item.text,quoteCard})} : null;
+          const replyOrigin=this.scopedReplies?{position:row.position,server_id:sourceMessage.native_message_id}:undefined;
+          this.permits.set(item.messageId,{chatId:item.chatId,sourceKey,replyOrigin,origin,mediaItem:item,at:Date.now(),next:0});
           this.emit('incoming',item);
         }
         idle = page.next_cursor === this.cursor;
@@ -328,9 +411,26 @@ class WercTransport extends EventEmitter {
     this.quoteBinding={chatId,parent,expiresAt:Date.now()+Math.min(120,view.expires_in_seconds)*1000};
     return this.quoteBinding.expiresAt;
   }
+  originalMediaQuoteKind(row,item) {
+    if(!this.scopedReplies || !isMacWealSource(row.payload.source) || !item.mediaType || item.quote)return null;
+    const message=row.payload.message,kind=message.attachment?.kind,ref=item[mediaSource];
+    // A new text message can resolve the purpose of an earlier document. Only
+    // the media row itself can authorize quoting that original message ID.
+    if(!this.mediaQuoteKinds?.includes(kind) || message.message_type!==quoteMediaTypes[kind] ||
+        !ref?.grant || ref.position!==row.position ||
+        (ref.kind!==kind && !(kind==='file' && ref.kind==='emoticon' && ref.viaFile)))return null;
+    return kind;
+  }
+  mediaQuoteGranted(permit) {
+    const item=permit?.mediaItem,ref=item?.[mediaSource];
+    return !!ref?.grant && this.scopedReplies && this.mediaQuoteKinds?.includes(permit.origin?.mediaKind) &&
+      ref.position===permit.origin.position && this.mediaTicket?.(item)===ref.grant;
+  }
   wantsNativeQuote(item) {
-    if(!this.positionQuotes || item.mediaType ||
-        item.quote && (!this.privateQuoteCards || item.kind!=='private' || !this.permits.get(item.messageId)?.origin?.quoteCard))return false;
+    if(!this.positionQuotes)return false;
+    const permit=this.permits.get(item.messageId);
+    if(item.quote && (!this.privateQuoteCards || item.kind!=='private' || !permit?.origin?.quoteCard))return false;
+    if((item.mediaType || permit?.origin?.mediaKind) && !this.mediaQuoteGranted(permit))return false;
     const text=item.text || '';
     if(/(?:别|不用|不要|不必|无需|不要再|不想让你).{0,6}引用/u.test(text))return false;
     return item.kind==='group' ||
@@ -340,13 +440,14 @@ class WercTransport extends EventEmitter {
     const permit=this.permits.get(messageId),binding=this.quoteBinding;
     if(!permit?.origin || permit.next!==0 || Date.now()-permit.at>300000 || this.abort.signal.aborted ||
         permit.origin.quoteCard && (!this.privateQuoteCards || !this.positionQuotes || room(permit.chatId)))return false;
+    if(permit.origin.mediaKind && (!this.positionQuotes || !this.mediaQuoteGranted(permit)))return false;
     if(this.positionQuotes && Number.isSafeInteger(permit.origin.position) &&
         String(permit.origin.position)===messageId && permit.origin.chatId===permit.chatId){
       permit.quote={original:{accountId:this.accountId,username:permit.chatId,
         position:permit.origin.position,serverId:permit.origin.serverId}};
       return true;
     }
-    if(permit.origin.quoteCard||!binding||binding.chatId!==permit.chatId||Date.now()>=binding.expiresAt)return false;
+    if(permit.origin.mediaKind || permit.origin.quoteCard || !binding || binding.chatId!==permit.chatId || Date.now()>=binding.expiresAt)return false;
     try{
       const original=await quotes.resolveQuote(this.api,this.accountId,binding.parent,permit.origin,this.abort.signal);
       if(this.permits.get(messageId)!==permit||binding!==this.quoteBinding||this.abort.signal.aborted||
@@ -364,7 +465,7 @@ class WercTransport extends EventEmitter {
     }
     const s=result?.data;
     if(this.abort.signal.aborted||s?.metadata?.account_id!==this.accountId||(s.metadata.id||s.metadata.outbox_id)!==id)throw failure('receipt_mismatch');
-    return receiptOutcome(s);
+    return receiptOutcome(s, id, this.accountId);
   }
   async pictureSupport() {
     try{return await this.api.pictureSupport(this.abort.signal);}
@@ -425,18 +526,33 @@ class WercTransport extends EventEmitter {
   }
   async request(action, payload={},_timeout,hooks={}) {
     if (action === 'probe' || action === 'connect') {
-      let p;try{p=await this.profile();}catch(e){throw failure(readFailure(e));}
+      let p;try{p=await this.profile(action==='connect'&&payload.requireReply===true,action==='probe');}catch(e){throw failure(readFailure(e));}
       let health;
       try { health = await this.api.getReceiverStatus(p.cursor,this.abort.signal); }
       catch(e) { throw failure(e?.status===401||e?.status===403?'werc_credentials_unavailable':'werc_status_unavailable'); }
       if (!health.connected) throw failure('werc_receiver_offline');
       if (action === 'probe') return {profiles:[{compatible:true,account:p.account,name:p.provider==='WeAL'?'微信（WeAL）':'微信（WeRC）'}]};
       if (p.account !== payload.account) throw failure('account_mismatch');
+      this.macWealSession = p.provider === 'WeAL' && isMacWealSource(p.version);
+      this.scopedReplies=this.macWealSession && p.replyOrigin===true;
+      this.mediaQuoteKinds=this.scopedReplies ? p.quoteMediaKinds || [] : [];
+      if(payload.requireReply===true){
+        try{await this.confirmReplyAccess(p.account);}catch(e){throw failure(readFailure(e));}
+      }
       const quoteSupport=await this.api.quoteSupport?.(this.abort.signal).catch(()=>null);
-      this.positionQuotes=quoteSupport?.position===true;
-      this.privateQuoteCards=this.positionQuotes && quoteSupport.privateCard===true;
+      this.positionQuotes=this.api.quoteSupport ? quoteSupport?.position===true :
+        !!(await this.api.supportsPositionQuotes?.(this.abort.signal).catch(()=>false));
+      this.privateQuoteCards=this.positionQuotes && (this.macWealSession ? this.scopedReplies && p.privateQuoteCards :
+        quoteSupport?.privateCard===true);
       this.scene.selfName=typeof payload.name==='string'?payload.name.slice(0,20):'温迪';
-      this.options=payload; this.cursor=p.cursor; this.scene.nameFor=id=>this.names().get(id,{speaker:true}); void this.names().refresh(); this.nameTimer=setInterval(()=>{void this.names().refresh();},60000);this.nameTimer.unref(); this.loop=this.poll();
+      this.receiveGrant = this.macWealSession ? p.receiveGrant : null;
+      const saved = payload.resumeReceive;
+      const resume = this.receiveGrant && saved?.grant === this.receiveGrant && this.api.origin && saved.origin === this.api.origin &&
+        saved.accountId === this.accountId &&
+        saved.self === p.account && Number.isSafeInteger(saved.cursor) && saved.cursor >= 0 && saved.cursor <= p.cursor;
+      this.cursor = resume ? saved.cursor : p.cursor;
+      this.recoveryUntil = p.cursor;
+      this.options=payload; this.scene.nameFor=id=>this.names().get(id,{speaker:true}); void this.names().refresh(); this.nameTimer=setInterval(()=>{void this.names().refresh();},60000);this.nameTimer.unref(); this.loop=this.poll();
       return {version:'WeRC · 微信 '+p.version,backendName:p.provider||'WeRC',positionQuotes:this.positionQuotes,backgroundQuote:false};
     }
     if (action === 'health') {
@@ -446,8 +562,13 @@ class WercTransport extends EventEmitter {
         [binding,health]=await Promise.all([
           this.api.getConnection(signal),this.api.getReceiverStatus(this.cursor,signal),
         ]);
+        if(this.options?.requireReply&&health.connected){
+          if(binding?.data?.account_id!==this.accountId||await this.sessionSelf(binding.data,signal)!==this.options.account)
+            throw failure('account_mismatch');
+        }
         this.failedChecks=0;
       } catch(e) {
+        if(e.code==='account_mismatch'){if(!signal.aborted)this.emit('failure','account_mismatch');return {connected:false};}
         if(e?.status===401||e?.status===403){if(!signal.aborted)this.emit('failure','werc_credentials_unavailable');return {connected:false};}
         this.failedChecks=(this.failedChecks||0)+1;
         if (!signal.aborted && this.failedChecks>=3) this.emit('failure','werc_status_unavailable');
@@ -493,9 +614,10 @@ class WercTransport extends EventEmitter {
       if(part!==0 || !q || this.abort.signal.aborted)throw failure('quote_source_unavailable');
       if(q.original.position!==undefined){
         if(!this.positionQuotes || q.original.position!==permit.origin?.position ||
-            q.original.serverId!==permit.origin.serverId || q.original.username!==permit.chatId ||
-            q.original.accountId!==this.accountId ||
-            permit.origin.quoteCard && (!this.privateQuoteCards || room(permit.chatId)))throw failure('quote_source_unavailable');
+            q.original.serverId!==permit.origin?.serverId || q.original.username!==permit.chatId ||
+            q.original.accountId!==this.accountId || (permit.origin.mediaKind && !this.mediaQuoteGranted(permit)) ||
+            (permit.origin.quoteCard && (!this.privateQuoteCards || room(permit.chatId))))
+          throw failure('quote_source_unavailable');
       }else if(!q.binding || q.binding!==this.quoteBinding ||
           Date.now()>=Math.min(q.binding.expiresAt,q.original.expiresAt))throw failure('quote_source_unavailable');
     }
@@ -505,9 +627,13 @@ class WercTransport extends EventEmitter {
     const signal=this.abort.signal;
     let status;
     try {
-      status=(isImage ? await this.api.sendImage(permit.chatId,imageAsset.id,key,signal,imageAsset.kind) : isQuote ? await this.api.sendQuote(permit.chatId,payload.text,key,permit.quote.original,signal) :
-        await this.api.sendText(permit.chatId,payload.text,key,signal)).data;
+      status=(isImage ? await this.api.sendImage(permit.chatId,imageAsset.id,key,signal,imageAsset.kind) : isQuote ? await this.api.sendQuote(permit.chatId,payload.text,key,permit.quote.original,signal,permit.replyOrigin) :
+        await this.api.sendText(permit.chatId,payload.text,key,signal,permit.replyOrigin)).data;
     } catch(e) {
+      if(permit.replyOrigin && e.code==='reply_origin_changed'){
+        this.permits.delete(payload.messageId);
+        throw e;
+      }
       if(isImage&&[400,403,404,413,415,422,501].includes(e.status)){this.imageAssets.delete(payload.assetId);throw failure('picture_channel_unavailable');}
       if(!isQuote || signal.aborted || [401,403].includes(e.status)) throw sendFailure(e,signal);
       throw failure([400,404,409,422,501].includes(e.status)?'quote_rejected':'quote_result_unknown');
@@ -523,11 +649,12 @@ class WercTransport extends EventEmitter {
       }});}
       catch(e){if(isQuote&&!signal.aborted&&![401,403].includes(e.status))throw failure('quote_result_unknown');throw sendFailure(e,signal);}
     }
+    const outcome=receiptOutcome(status, !isImage&&receiptBound?id:null, this.accountId);
+    if(outcome.nativeFailed) return outcome;
     if(isQuote&&['rejected','canceled','expired','awaiting_approval'].includes(status?.state))throw failure('quote_rejected');
     if(isQuote&&(!['queued','submitting','unknown','server_accepted','recipient_confirmed'].includes(status?.state) ||
       (status.state==='unknown'&&!['native_queued','local_accepted'].includes(status.evidence))))throw failure('quote_result_unknown');
     if(status?.metadata?.account_id&&status.metadata.account_id!==this.accountId)throw failure('send_unconfirmed');
-    const outcome=receiptOutcome(status);
     // A first bubble may quote the original. Subsequent text has its own task and key.
     const textInSeries=count>1&&!permit.imageSeries&&(action==='send-part'||(isQuote&&part===0));
     if(textInSeries&&receiptBound&&sameTask(status)&&
@@ -545,14 +672,21 @@ class WercTransport extends EventEmitter {
   async stop() {clearInterval(this.nameTimer);this.abort.abort();this.clearQuoteView();this.permits.clear();this.media.clear();this.scene.clear();await this.loop;}
 }
 
-function receiptOutcome(s){
+function receiptOutcome(s, task, account){
+  const nativeFailed=validReceiptId(task)&&s?.metadata?.id===task&&s.metadata.account_id===account&&
+    (s.metadata.outbox_id===undefined||s.metadata.outbox_id===task)&&
+    s.state==='unknown'&&s.evidence==='native_failed'&&s.evidence_source==='mac-personal-wechat';
   return {nativeConfirmed:['server_accepted','recipient_confirmed'].includes(s?.state),
-    queuedUnconfirmed:['queued','submitting'].includes(s?.state)||(s?.state==='unknown'&&['native_queued','local_accepted'].includes(s.evidence))};
+    queuedUnconfirmed:['queued','submitting'].includes(s?.state)||(s?.state==='unknown'&&['native_queued','local_accepted'].includes(s.evidence)),
+    ...nativeFailed?{nativeFailed:true}:{}};
 }
 function createWechatTransport(options) {
   const file=require('./backend-provider.cjs').connectionFile(options.dataDir,options.backend);
   if((options.backend||require('./backend-provider.cjs').selectedBackend(options.dataDir)==='weal')&&!fs.existsSync(file))throw failure('werc_credentials_unavailable');
-  if(!fs.existsSync(file))return new NativeTransport(options);
+  if(!fs.existsSync(file)){
+    if(process.platform!=='win32')throw failure('werc_credentials_unavailable');
+    return new (require('./transport.cjs').NativeTransport)(options);
+  }
   // Windows shortcuts may launch from a junction to the portable installation.
   // Resolve only its containing installation. The data and media directories
   // themselves still have to pass IncomingMedia.save's redirection check.
@@ -568,6 +702,7 @@ async function readGroupDirectory(dataDir,account,ids) {
     const binding=await worker.profile();
     if(binding.account!==account)throw failure('account_mismatch');
     worker.cursor=binding.cursor;
+    worker.macWealSession=binding.provider==='WeAL'&&isMacWealSource(binding.version);
     worker.options={account,scope:'all',groups:true};
     worker.on('chat-seen',group=>discovered.push(group));
     return {...await worker.chatNames(ids),discovered};

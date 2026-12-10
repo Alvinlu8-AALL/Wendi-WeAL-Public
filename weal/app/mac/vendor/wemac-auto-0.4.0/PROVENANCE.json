@@ -1,0 +1,209 @@
+{
+  "upstream_repository": "https://github.com/HaoyeShen/Wemac-auto",
+  "upstream_commit": "2154537556ba1f5fb85bbe3d8c77a18217eec4e8",
+  "upstream_package": "wechat-aumac",
+  "upstream_version": "0.4.0",
+  "license": "MIT",
+  "files": [
+    {
+      "upstream_path": "LICENSE",
+      "vendored_path": "LICENSE",
+      "sha256": "3d35f680a445f6557f1e783378b527c5f9deada3ceda199ebb6f99f1439d346a"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/__init__.py",
+      "vendored_path": "wechat_aumac/__init__.py",
+      "sha256": "4964eb0a07196f1fcf67de51a9560ae1d5395602d43230b7901778eedaef6094"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/__main__.py",
+      "vendored_path": "wechat_aumac/__main__.py",
+      "sha256": "307299fda7b77d22c64cb51430ec75e5f59d78e9c948786afb3b2544fe45e4b7"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/cli.py",
+      "vendored_path": "wechat_aumac/cli.py",
+      "sha256": "2368db87cc224da9c44aebd29ac44eb41abda44087e8c9451fb36a51cafdb9f7"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/config.py",
+      "vendored_path": "wechat_aumac/config.py",
+      "sha256": "899eb3f0c313666d5a225dbbfdec9f91403d969abaec8d90df4953fde365c30f"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/errors.py",
+      "vendored_path": "wechat_aumac/errors.py",
+      "sha256": "2593dc73f88ab61080c23f66d790480724f151b44643f05eeb77f213bc3b1015"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/hook_probe.py",
+      "vendored_path": "wechat_aumac/hook_probe.py",
+      "sha256": "5afd554d077dc4210a2a30869424fe7b0bd2b133e2b3ec0f1aa7e92b2dd5dc4d"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/__init__.py",
+      "vendored_path": "wechat_aumac/native/__init__.py",
+      "sha256": "2dec071348def370bcd230e1fe6e42d2f14e88c187917dc425b5ccf9afd79e2d"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/agent.js",
+      "vendored_path": "wechat_aumac/native/agent.js",
+      "sha256": "c1512c0787386942ada4b4606d23334ffbc0408f50808234b8e492dadb35fdbe"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/backend_421.py",
+      "vendored_path": "wechat_aumac/native/backend_421.py",
+      "sha256": "867b7a3ade6fb56d370cc3d96b79e772b37a05f5cc08ef4ec23dba69d70a2d37"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/cards.py",
+      "vendored_path": "wechat_aumac/native/cards.py",
+      "sha256": "a680f10444a845475574581faededf66b337e79f4c36424fa82b497e36e547b8"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/cdn_download.cpp",
+      "vendored_path": "wechat_aumac/native/cdn_download.cpp",
+      "sha256": "04b556dc53588831cd22dda59506dd71fc9d44eb09604d845c86ef58a30f35c9"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/cdn_download.py",
+      "vendored_path": "wechat_aumac/native/cdn_download.py",
+      "sha256": "098ec9c61a9dcc47dc991b13882e31181e61e47b0b2fbc52707e8b40396044af"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/cdn_download_agent.js",
+      "vendored_path": "wechat_aumac/native/cdn_download_agent.js",
+      "sha256": "b82832c881751193593b931244cd7d64a8d4b9763e1803819e53b16ea0ba34b9"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/completion.cpp",
+      "vendored_path": "wechat_aumac/native/completion.cpp",
+      "sha256": "225f4bcd3663bec40e32dd75f46d9cb8d3fab8577dc5bd9f2e3b30807392d118"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/database.py",
+      "vendored_path": "wechat_aumac/native/database.py",
+      "sha256": "b0d054fa6c70f372c97f1ffb39abd743ab35685c86c87cf04295af50b8159aaa"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/database_421.py",
+      "vendored_path": "wechat_aumac/native/database_421.py",
+      "sha256": "d6935d2448500a792e69114da12ef967b44ffd2356a9604df963446b8e31ed8a"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/database_agent.js",
+      "vendored_path": "wechat_aumac/native/database_agent.js",
+      "sha256": "849401d4fd82358973ee96a67e9efc73e916cc63a3d9fb6a7516e4e4e973afe9"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/file_transfer.py",
+      "vendored_path": "wechat_aumac/native/file_transfer.py",
+      "sha256": "07a460a0014062b3d8ed4c492755b7021942ca0105aa23eaebe195a2b12f1d11"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/guard.py",
+      "vendored_path": "wechat_aumac/native/guard.py",
+      "sha256": "ed6541f309cfd94e13313d5ee3365859d0cff9363362669dda0691f3f8c8de91"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/incoming_media.py",
+      "vendored_path": "wechat_aumac/native/incoming_media.py",
+      "sha256": "b4b3fbfe40ba52211517f7ccaaae1a3d8c5f9bf376e46b816cf37cf398c09bf4"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/media.py",
+      "vendored_path": "wechat_aumac/native/media.py",
+      "sha256": "23eeae9242a6f504871d6b6028a0ebfca40d28838c18acadf10623880b35e737"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/media_experimental.py",
+      "vendored_path": "wechat_aumac/native/media_experimental.py",
+      "sha256": "d1a02218c80b93892ec40a143791ee85460c4a52a1b77dc11bff2a3447e4b165"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/message_actions.py",
+      "vendored_path": "wechat_aumac/native/message_actions.py",
+      "sha256": "a45283f94cb276a92e824f0bc1415f0c62a35fa55773c7de40e4b1e7a0c62d32"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/moments.py",
+      "vendored_path": "wechat_aumac/native/moments.py",
+      "sha256": "3ea3cb551808cdf846a396cd553d2d6b0becc4b61ffad1d0c6963c6b69c458d0"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/native_db_gate.c",
+      "vendored_path": "wechat_aumac/native/native_db_gate.c",
+      "sha256": "73678a1d0e5acd176391de42bd15cbd282ee549b0cce5181c616cc7faad03e7e"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/public_download.py",
+      "vendored_path": "wechat_aumac/native/public_download.py",
+      "sha256": "ebc60b176dfe611a0a5b5940dd5d3cdb72428e13c37f5687384bc37423c37f6c"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/resource_agent.js",
+      "vendored_path": "wechat_aumac/native/resource_agent.js",
+      "sha256": "b4cd5a8cb5c20eb4f27946bc71cc452e4982f565ca6b587c1c57efded944bdff"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/resources.py",
+      "vendored_path": "wechat_aumac/native/resources.py",
+      "sha256": "0ba6216a87b53ef6f1cb540e35354bd13e86bf939673bfc1199da6059d0408c9"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/resources_421.py",
+      "vendored_path": "wechat_aumac/native/resources_421.py",
+      "sha256": "62ecaa22964bbc605263a6f4d6f9f6ea0d68e41c80b0f91c91f2c498278db8ea"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/runtime_421.py",
+      "vendored_path": "wechat_aumac/native/runtime_421.py",
+      "sha256": "58a749cfd1c3365c5d5fd4196bbe6dadd9280caaad3a68ff41653ba957c132c3"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/send_421.js",
+      "vendored_path": "wechat_aumac/native/send_421.js",
+      "sha256": "41c39fe857f2abeaa32166be00ffa141e6110679323ea77c96a6517a8a3e8e7b"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/session.py",
+      "vendored_path": "wechat_aumac/native/session.py",
+      "sha256": "0362a9e9ef5caf01d9ddb89af4c191da077c91fb6bd9d32040bcf9d809a63c35"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/sns_upload.cpp",
+      "vendored_path": "wechat_aumac/native/sns_upload.cpp",
+      "sha256": "679991e9fc11ea04e6fd595b567afeb08bb4de0790f6d6822ec371f7e6edf322"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/sns_upload.py",
+      "vendored_path": "wechat_aumac/native/sns_upload.py",
+      "sha256": "fc89d19b58117bdf46a1b47194f57f5390e280fcdc445b90bb1914a8286de03c"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/sns_upload_agent.js",
+      "vendored_path": "wechat_aumac/native/sns_upload_agent.js",
+      "sha256": "7079ae0c61b1e2a4af9a9fbd8f1b6344ff581f88f4037c272482a990f67c59b3"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/transfer_421.py",
+      "vendored_path": "wechat_aumac/native/transfer_421.py",
+      "sha256": "33127c6ee146651d8355d3e3f4d89935e737df1d51d58eaae7f933797ddfc067"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/voice.py",
+      "vendored_path": "wechat_aumac/native/voice.py",
+      "sha256": "b487e400a8d9cbde321bee1ef2491b2781dcc5867acc0b09869394413908b4e3"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/wire.py",
+      "vendored_path": "wechat_aumac/native/wire.py",
+      "sha256": "b47febdf26f80645084c5de5938b498bd71dc8548bbb5461a2bfef7bb5602fd3"
+    },
+    {
+      "upstream_path": "src/wechat_aumac/native/wxgf.py",
+      "vendored_path": "wechat_aumac/native/wxgf.py",
+      "sha256": "c875b32a837f5fa7ac3037e0605bed744e8c1ca6d680c72cb01862e8f4a7a1e5"
+    }
+  ]
+}

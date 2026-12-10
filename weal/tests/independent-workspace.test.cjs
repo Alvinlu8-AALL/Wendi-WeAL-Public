@@ -81,7 +81,7 @@ test('parsed message text, identity and quote are escaped in desktop HTML', () =
     author: { id: 'A < B', source: 'wechat_private_conversation' },
     card: { kind: 'quote', text: 'A & B', quoted_text: '<script>breakout</script>' }
   }), 'test-account');
-  const context = vm.createContext({ source });
+  const context = vm.createContext({ source, window:{backend:{mac:true}} });
   vm.runInContext(fs.readFileSync(path.join(app, 'locales.js'), 'utf8'), context);
   const html = vm.runInContext(script + '\nprefs={locale:"zh-CN"};renderReceived(source);', context);
   assert.match(html,/A &lt; B/);
@@ -90,19 +90,15 @@ test('parsed message text, identity and quote are escaped in desktop HTML', () =
   assert.doesNotMatch(html,/<script>|onerror=/);
 });
 
-test('clean desktop bootstrap creates the independent WeAL profile and tray actions', async t => {
+for(const platform of ['win32','darwin'])test('clean '+platform+' desktop bootstrap creates the independent WeAL profile and tray actions', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'weal-first-run-'));
-  t.after(() => {
-    const profile = path.join(root, 'WeALPublic');
-    if (fs.existsSync(profile)) fs.rmdirSync(profile);
-    fs.rmdirSync(root);
-  });
+  t.after(() => fs.rmSync(root,{recursive:true,force:true}));
   const invoke = createRequire(path.join(app, 'main.cjs'));
   let profile;
   const events = new Map(), menus = [];
   const windows = [];
   const fake = {
-    app: { commandLine: { hasSwitch: () => false }, setName() {}, setAppUserModelId() {},
+    app: { commandLine: { hasSwitch: () => false }, setName() {}, setAppUserModelId() {},getVersion:()=> '0.4.7-public-preview',dock:{setIcon(){}},
       getPath: key => key === 'appData' ? root : profile,
       setPath: (key,value) => { assert.equal(key,'userData'); profile = value; },
       requestSingleInstanceLock: () => true, on() {}, whenReady: () => Promise.resolve()
@@ -116,16 +112,26 @@ test('clean desktop bootstrap creates the independent WeAL profile and tray acti
     Menu: { setApplicationMenu(){},buildFromTemplate: template => template },
     ipcMain: { handle(){} }
   };
+  fake.nativeImage={createFromPath:()=>({resize:()=>({ownedFixture:true})})};
   let workspace;
-  const context = vm.createContext({ __dirname: app, require(request) {
+  let serviceModule;
+  let finishStartup;
+  const started = new Promise(resolve=>{finishStartup=resolve;});
+  const context = vm.createContext({ __dirname: app, process:{platform},AbortController,require(request) {
     if (request === 'electron') return fake;
-    if (request === './service-ipc.cjs') return { install(dir) { workspace = dir; } };
+    if (request === './service-ipc.cjs'||request==='./mac/service.cjs') return { install(dir,_window,options) {
+      workspace = dir;serviceModule=request;assert.equal(typeof options.onPreferences,'function');
+      if(platform==='darwin')assert.equal(options.storageControl.supports('plan_storage_migration'),true);
+      finishStartup();
+      return ()=>{};
+    } };
     return invoke(request);
   }});
   vm.runInContext(fs.readFileSync(path.join(app,'main.cjs'),'utf8'),context);
-  await new Promise(resolve => setImmediate(resolve));
+  await started;
   assert.equal(profile,fs.realpathSync(path.join(root,'WeALPublic')));
   assert.equal(workspace,path.join(profile,'workspace'));
+  assert.equal(serviceModule,platform==='darwin'?'./mac/service.cjs':'./service-ipc.cjs');
   assert.equal(events.has('double-click'),false);
   events.get('click')();
   assert.equal(windows.length,1);

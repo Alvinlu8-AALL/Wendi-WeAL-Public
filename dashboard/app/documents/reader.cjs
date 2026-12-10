@@ -11,7 +11,7 @@ function readDocument(rootPath,filePath,kind,{spawnProcess=spawn,timeoutMs=30000
  return new Promise(resolve=>{
   let child,timer,done=false,buffer='';const finish=result=>{if(done)return;done=true;clearTimeout(timer);active--;resolve(result);};
   try{
-   child=spawnProcess(path.join(__dirname,'../wechat-native/runtime/python.exe'),['-I','-B','-X','utf8',path.join(__dirname,'reader.py'),filePath,kind],{windowsHide:true,stdio:['ignore','pipe','ignore']});
+   child=spawnProcess(require('../platform-services.cjs').pythonPath(),['-I','-B','-X','utf8',path.join(__dirname,'reader.py'),filePath,kind],{windowsHide:true,stdio:['ignore','pipe','ignore']});
    timer=setTimeout(()=>{child.kill();finish({ok:false,error:'document_timeout'});},timeoutMs);
    child.on('error',()=>finish({ok:false,error:'document_invalid'}));
    child.stdout.on('data',chunk=>{buffer+=chunk.toString('utf8');if(buffer.length>100000){child.kill();finish({ok:false,error:'document_too_complex'});}});

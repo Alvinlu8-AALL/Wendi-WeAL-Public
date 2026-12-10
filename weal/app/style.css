@@ -92,6 +92,8 @@ button:hover:enabled{filter:none}
 .side-nav{overflow-y:auto;scrollbar-width:thin}
 
 /* Private light palette: shared aqua and mint with the Wendy dashboard. */
+.native-contact-label{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.native-contact-label small{color:var(--muted)}
 :root[data-theme=light]{
  --bg:#e8f5f5;--panel:#edf9fbf2;--ink:#244c59;--muted:#54747f;
  --line:#bddbdf;--tint:#dfeff2;--accent:#286f64;--active:#ccebdc;
@@ -123,7 +125,6 @@ button:hover:enabled{filter:none}
  background-position:center,left var(--scene-left) bottom 0;background-attachment:scroll,fixed;
 }
 :root[data-theme=light][data-skin=plain] .service-banner::before,:root[data-theme=light][data-decor=false] .service-banner::before{background:linear-gradient(115deg,#d1eaf3,#d8efe4)}
-
 .records .receive-detail{display:block;margin-top:4px;color:var(--muted);overflow-wrap:anywhere}
 .records .received-quote{margin:6px 0 0;padding-inline-start:10px;border-inline-start:2px solid var(--line);color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 

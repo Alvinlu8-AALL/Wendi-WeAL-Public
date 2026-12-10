@@ -104,3 +104,17 @@ test('WeRC bulk cache keeps successful names and falls back for missing names; a
  w.api.getCachedGroupNames=async()=>{throw Object.assign(Error('forbidden'),{status:403})};
  const denied=await w.groupNames([id]);assert.equal(denied.nameDiagnostics.cacheDenied,true);assert.equal(denied.names.length,0);assert.equal(w.abort.signal.aborted,false);
 });
+
+test('the Mac WeAL connection uses its real group directory and leaves unknown names unresolved',async t=>{
+ const w=new WercTransport('unused');t.after(()=>w.stop());
+ Object.assign(w,{accountId:'slot',options:opts,cursor:4,macWealSession:true});
+ w.api={readMessages:async()=>({data:[]}),getCachedGroupNames:async()=>new Map([[id,'本机群名']]),
+  getGroupName:async()=>assert.fail('A Mac directory read must not call imported snapshots')};
+ const result=await w.groupNames([id,'missing@chatroom']);
+ assert.deepEqual(result.names,[{chatId:id,kind:'group',name:'本机群名',fromCache:true}]);
+ assert.equal(result.nameDiagnostics.directoryUnavailable,false);
+ w.api.getCachedGroupNames=async()=>{throw Object.assign(Error('forbidden'),{status:403});};
+ const denied=await w.groupNames([id]);
+ assert.equal(denied.nameDiagnostics.cacheDenied,true);
+ assert.deepEqual(denied.names,[]);
+});

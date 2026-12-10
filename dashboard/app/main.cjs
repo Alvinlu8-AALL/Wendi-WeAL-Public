@@ -24,8 +24,8 @@ const publicProfile = testDataDir
   ? path.resolve(testDataDir) + '.electron-profile'
   : path.join(app.getPath('appData'), 'WendiPublic');
 app.setPath('userData', publicProfile);
-if (testDataDir) app.setPath('sessionData', publicProfile); 
-app.setAppUserModelId('local.wendi.public');
+if (testDataDir) app.setPath('sessionData', publicProfile);
+if (process.platform === 'win32') app.setAppUserModelId('local.wendi.public');
 const baseDir = path.dirname(process.execPath);
 // Public edition uses an isolated per-user data directory.
 const dataDir = process.env.WENDI_PUBLIC_TEST_DATA || path.join(app.getPath('userData'),'data');fs.mkdirSync(dataDir,{recursive:true});
@@ -42,7 +42,7 @@ function installMenu(){
  const walk=rows=>rows.map(row=>({...row,...(row.label?{label:uiTranslate(row.label,locale)}:{}),...(row.submenu?{submenu:walk(row.submenu)}:{})}));
  Menu.setApplicationMenu(Menu.buildFromTemplate(walk(menuTemplate)));
  // Keep menu accelerators and Alt access without reserving a permanent toolbar.
- if(process.platform!=='darwin'&&mainWindow&&!mainWindow.isDestroyed()){
+ if(process.platform==='win32'&&mainWindow&&!mainWindow.isDestroyed()){
   mainWindow.setAutoHideMenuBar(true);
   mainWindow.setMenuBarVisibility(false);
  }
@@ -51,8 +51,9 @@ for(const action of ['load','save'])ipcMain.handle('appearance:'+action,(event,v
 const {Personas}=require('./personas.cjs');
 const personas=new Personas(dataDir,path.join(__dirname,'state.seed.json'));
 const storage=personas;
-let switchingPersona=false,activeOperations=0;
-function handle(channel,handler){ipcMain.handle(channel,async(...args)=>{if(switchingPersona)throw Error('正在切换人格，请稍后');activeOperations++;try{return await handler(...args);}finally{activeOperations--;}});}
+let switchingPersona=false,changingBinding=false,activeOperations=0;
+let createWechatManager;
+function handle(channel,handler){ipcMain.handle(channel,async(...args)=>{if(changingBinding)throw Error('正在切换微信账号，请稍后');if(switchingPersona)throw Error('正在切换人格，请稍后');activeOperations++;try{return await handler(...args);}finally{activeOperations--;}});}
 let styleLibrary=null;try{styleLibrary=new StyleExamples(path.join(personas.directory(),'表达范例'),{builtin:true,character:personas.active==='wendi'});}catch{}
 const getExamples=text=>styleLibrary?.select(text)||[];
 let mainWindow;
@@ -65,9 +66,9 @@ function createWindow() {
   nativeTheme.themeSource=appearanceStore.load().theme;
   mainWindow = new BrowserWindow({
     width: 1220, height: 880, minWidth: 940, minHeight: 660,
-    autoHideMenuBar: process.platform!=='darwin',
-    title: '温迪 Bot · 微信 AI 好友工作台',
-    icon: path.join(__dirname, 'bot.ico'), backgroundColor: appearanceStore.load().theme==='dark'?'#101f24':'#f1f2eb', show: false,
+    autoHideMenuBar: process.platform==='win32',
+    title: process.platform==='win32'?'温迪 Bot · 微信 AI 好友工作台':'温迪 公开版',
+    icon: path.join(__dirname, process.platform==='darwin'?'bot-icon.png':'bot.ico'), backgroundColor: appearanceStore.load().theme==='dark'?'#101f24':'#f1f2eb', show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
   });
   mainWindow.once('ready-to-show', () => mainWindow.show());
@@ -78,9 +79,10 @@ function createWindow() {
   });
   mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, done) => done(false));
   menuTemplate=[
+    ...(process.platform==='darwin'?[{role:'appMenu'}]:[]),
     { label: '文件', submenu: [
-      { label: '导入 Bot 配置…', accelerator: 'Ctrl+O', click: () => menuAction('import') },
-      { label: '导出 Bot 配置…', accelerator: 'Ctrl+S', click: () => menuAction('export') },
+      { label: '导入 Bot 配置…', accelerator: 'CmdOrCtrl+O', click: () => menuAction('import') },
+      { label: '导出 Bot 配置…', accelerator: 'CmdOrCtrl+S', click: () => menuAction('export') },
       { type: 'separator' },
       { label: '打开数据文件夹', click: async () => { fs.mkdirSync(dataDir, { recursive: true }); await shell.openPath(dataDir); } },
       { type: 'separator' }, { label: '退出', role: 'quit' }
@@ -90,9 +92,10 @@ function createWindow() {
       { label: '剪切', role: 'cut' }, { label: '复制', role: 'copy' }, { label: '粘贴', role: 'paste' }, { label: '全选', role: 'selectAll' }
     ] },
     { label: '窗口', submenu: [{ label: '最小化', role: 'minimize' }, { label: '缩小', role: 'zoomOut' }, { label: '放大', role: 'zoomIn' }, { label: '恢复默认大小', role: 'resetZoom' }] },
-    { label: '帮助', submenu: [{ label: '关于温迪 Bot', click: () => dialog.showMessageBox(mainWindow, { type: 'info', title: '温迪 Bot', message: '温迪 '+app.getVersion()+' · Windows '+process.arch, detail: '支持用户自行配置模型、人设、聊天权限及记忆。\nWeAL 为本机微信后端；OFM 为可选的独立模型服务。\n数据目录：'+dataDir }) }] }
+    { label: '帮助', submenu: [{ label: '关于温迪 Bot', click: () => dialog.showMessageBox(mainWindow, { type: 'info', title: '温迪 Bot', message: '温迪 '+app.getVersion()+' · '+(process.platform==='darwin'?'macOS':'Windows')+' '+process.arch, detail: '支持用户自行配置模型、人设、聊天权限及记忆。\nWeAL 为本机微信后端；OFM 为可选的独立模型服务。\n数据目录：'+dataDir }) }] }
   ];installMenu();
   initializeManagers();
+  if(process.platform==='darwin')mainWindow.on('close',event=>{if(!quitting){event.preventDefault();mainWindow.hide();}});
   mainWindow.on('closed',()=>{modelSwitcher?.cancelResume();wechatManager?.dispose();aiManager?.dispose();});
   mainWindow.loadFile(path.join(__dirname, 'index.html'),{hash:'overview'});
 }
@@ -106,8 +109,13 @@ function initializeManagers(){
  const runtimeMusic=()=>{const id=runtime.id();if(!musics.has(id))musics.set(id,createMusicManager({dataDir,safeStorage}));return musics.get(id);};
  styleLibrary=new StyleExamples(path.join(contentDir,'表达范例'),{builtin:true,character:personas.active==='wendi'});
   musicManager=createMusicManager({dataDir,safeStorage,stopWechat:()=>wechatManager?.dispose(),openAuth:()=>shell.openExternal('https://y.qq.com/n/ryqq_v2/qqmusic_skills')});
-  wechatManager=createNativeManager({window:mainWindow,dataDir,contentDir,contextRouter:runtime,safeStorage,makeTransport:createWechatTransport,notice:showNativeNotice,getExamples:runtimeExamples,getMemory:()=>memoryFor(runtime.id()),getMusic:runtimeMusic,getConfig:()=>runtime.config()});
-  const nativeDispose=wechatManager.dispose;wechatManager.dispose=()=>{for(const m of musics.values())m.cancel();return nativeDispose();};
+  createWechatManager=()=>{
+   const manager=createNativeManager({window:mainWindow,dataDir,contentDir,contextRouter:runtime,safeStorage,makeTransport:createWechatTransport,notice:showNativeNotice,getExamples:runtimeExamples,getMemory:()=>memoryFor(runtime.id()),getMusic:runtimeMusic,getConfig:()=>runtime.config()});
+   const nativeDispose=manager.dispose;
+   manager.dispose=()=>{for(const m of musics.values())m.cancel();return nativeDispose();};
+   return manager;
+  };
+  wechatManager=createWechatManager();
   aiManager=createAiManager({dataDir,safeStorage,getExamples,getMusic:()=>musicManager,getConfig:()=>personas.runtimeConfig(),projectRoot:baseDir});
   modelSwitcher=require('./ai/quick-switch.cjs').createQuickSwitch({ai:aiManager,getWechat:()=>wechatManager});
   memoryManager=memoryFor(personas.active);
@@ -183,8 +191,25 @@ ipcMain.handle('personas:action',async(event,message)=>{
 });
 handle('music:action',async(event,message)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw Error('不允许的请求');return musicManager.action(message.action,message.payload);});
 handle('memory:action',async(event,message)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw Error('不允许的请求');return memoryManager.action(message.action,message.payload);});
-const publicSetup=require('./public-setup.cjs').createSetup({dataDir,safeStorage,shell,stop:()=>wechatManager.dispose()});
-handle('public:setup',async(event,message)=>{if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame))throw Error('Invalid view');return publicSetup(message.action,message.payload);});
+const publicSetup=require('./public-setup.cjs').createSetup({dataDir,safeStorage,shell,stop:async()=>{
+ modelSwitcher?.cancelResume();
+ await wechatManager.dispose();
+ if(wechatManager.status().stage==='cleanup_pending')throw Error('微信连接仍在关闭');
+}});
+handle('public:setup',async(event,message)=>{
+ if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame))throw Error('Invalid view');
+ if(message.action!=='import')return publicSetup(message.action,message.payload);
+ if(activeOperations!==1||modelSwitcher?.busy)return {ok:false,message:'请等候当前操作结束，再导入微信连接。'};
+ changingBinding=true;
+ try{
+  const result=await publicSetup('import',message.payload);
+  if(result.ok){
+   wechatManager=createWechatManager();
+   await wechatManager.action('status');
+  }
+  return result;
+ }finally{changingBinding=false;}
+});
 handle('ai:action',async(event,message)=>{
  if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame)||!message||typeof message!=='object')throw new Error('不允许的请求');
  if(aiMutationBusy&&message.action!=='status')return {ok:false,message:'正在保存或切换模型，请稍候。'};
@@ -306,8 +331,10 @@ let quitting=false;
 app.on('before-quit',event=>{if(!quitting){event.preventDefault();quitting=true;musicManager?.cancel();Promise.resolve().then(()=>wechatManager?.dispose()).then(()=>Promise.all([...memoryManagers.values()].map(m=>m.close()))).finally(()=>app.quit());}});
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
+  app.on('activate',()=>{if(mainWindow&&!mainWindow.isDestroyed()){mainWindow.show();mainWindow.focus();}});
   app.on('second-instance', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } });
   app.whenReady().then(()=>{
+    if(process.platform==='darwin')app.dock?.setIcon(path.join(__dirname,'bot-icon.png'));
     // Public installations use only the bundled, reviewed seed.
     createWindow();
   });

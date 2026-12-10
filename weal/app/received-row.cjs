@@ -52,4 +52,3 @@ function matchesReceivedRow(row, query) {
 }
 
 module.exports = { projectReceivedRow, matchesReceivedRow };
-

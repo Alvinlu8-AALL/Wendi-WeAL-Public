@@ -1,10 +1,14 @@
 const localeNames={'zh-CN':'简体中文','zh-TW':'繁體中文','en-US':'English (US)','en-GB':'English (UK)','ja-JP':'日本語','ko-KR':'한국어'};
 const strings={};
 const rows=`
-navWorkspace|工作空间|工作空間|Workspace|ワークスペース|작업 공간
-navMessages|消息与资料|訊息與資料|Messages & library|メッセージと資料|메시지와 자료
-navSystem|运行与设置|執行與設定|System & settings|動作と設定|실행 및 설정
-navSections|功能分类|功能分類|Navigation groups|機能の分類|기능 분류
+macLocalApi|服务只在本机运行。当前可签发服务状态授权；微信收发授权需要已连接的账号。|服務只在本機執行。可簽發服務狀態授權；微信收發授權需要已連接的帳號。|The service runs on this Mac. You can grant service status access. Messaging access needs a connected account.|この Mac 上のサービスに状態確認の権限を発行できます。送受信には接続済みのアカウントが必要です。|이 Mac의 서비스 상태 접근을 허용할 수 있습니다. 메시지 권한에는 연결된 계정이 필요합니다.
+apiPreferencesRead|上次的端口设置无法读取。请检查端口，再点启动以保存设置。|無法讀取上次的連接埠設定。請確認連接埠後點啟動以儲存。|The previous port settings could not be read. Check the port and start the service to save it.|前回のポート設定を読み込めません。ポートを確認し、サービスを開始して保存してください。|이전 포트 설정을 읽을 수 없습니다. 포트를 확인한 후 서비스를 시작하여 저장하세요.
+apiPreferencesWrite|无法保存本机服务设置。请检查磁盘空间及 WeAL 数据目录的写入权限，再试一次。|無法儲存本機服務設定。請檢查磁碟空間和 WeAL 資料目錄的寫入權限後再試。|Cannot save local service settings. Check free disk space and write access to the WeAL data directory, then retry.|ローカルサービスの設定を保存できません。空き容量と WeAL データフォルダの書き込み権限を確認してください。|로컬 서비스 설정을 저장할 수 없습니다. 디스크 공간과 WeAL 데이터 폴더의 쓰기 권한을 확인하고 다시 시도하세요.
+apiStartFailed|本机服务启动失败。请检查数据目录和端口设置，再点启动。|本機服務啟動失敗。請檢查資料目錄和連接埠後再啟動。|The local service could not start. Check the data directory and port, then start it again.|ローカルサービスを開始できません。データフォルダとポートを確認し、再度開始してください。|로컬 서비스를 시작할 수 없습니다. 데이터 폴더와 포트를 확인한 후 다시 시작하세요.
+disableApiRestore|关闭下次自动启动|關閉下次自動啟動|Disable automatic startup|次回の自動開始をオフ|다음 자동 시작 끄기
+portBusy|该端口已被占用。请在微信连接页更换本机端口后再次启动。|此連接埠已被使用。請更換本機連接埠，再次啟動。|This port is in use. Choose a different port on the connection page and start again.|ポートは使用中です。接続画面で別のポートを選んでください。|사용 중인 포트입니다. 연결 화면에서 다른 포트를 선택하세요.
+apiAlreadyRunning|请先停止本机服务，再更换端口。|請先停止本機服務，再更換連接埠。|Stop the local service before changing its port.|ポートを変更するには、先にローカルサービスを停止してください。|포트를 변경하기 전에 로컬 서비스를 중지하세요.
+invalidPort|请输入 1024 到 65535 之间的整数端口。|請輸入 1024 到 65535 之間的整數連接埠。|Enter a port between 1024 and 65535.|1024 から 65535 までのポート番号を入力してください。|1024에서 65535 사이의 포트를 입력하세요.
 connectingWechat|正在连接微信…|正在連接微信…|Connecting to WeChat…|WeChatに接続中…|WeChat에 연결 중…
 wechatConnected|微信已连接|微信已連接|Connected to WeChat|WeChatに接続しました|WeChat에 연결됨
 wechatConnectFailed|无法连接到微信|無法連接到微信|Unable to connect to WeChat|WeChatに接続できません|WeChat에 연결할 수 없습니다
@@ -22,18 +26,32 @@ disconnectNative|断开微信|中斷微信|Disconnect WeChat|WeChat を切断|�
 wechatClient|微信客户端|微信用戶端|WeChat client|WeChat クライアント|위챗 클라이언트
 apiPort|本机服务端口|本機服務連接埠|Local service port|ローカルサービスポート|로컬 서비스 포트
 apiNote|先连接微信，再启动服务、签发 Bot 配置。修改端口前请停止服务。|先連線微信，再啟動服務、簽發 Bot 設定。修改連接埠前請停止服務。|Connect WeChat, start the service, then authorize your Bot. Stop the service before changing its port.|WeChat に接続し、サービスを開始して Bot を認証します。ポート変更前に停止してください。|위챗 연결 후 서비스를 시작하고 Bot을 인증하세요. 포트 변경 전에 서비스를 중지하세요.
-receivedListUnavailable|暂时无法读取消息，请稍后刷新。|暫時無法讀取訊息，請稍後重新整理。|Messages are temporarily unavailable. Try refreshing in a moment.|メッセージを取得できません。しばらくしてから更新してください。|메시지를 불러올 수 없습니다. 잠시 후 새로고침하세요.
-receiptListUnavailable|暂时无法读取发送回执，请稍后刷新。|暫時無法讀取傳送回執，請稍後重新整理。|Delivery receipts are temporarily unavailable. Try refreshing in a moment.|送信結果を取得できません。しばらくしてから更新してください。|전송 결과를 불러올 수 없습니다. 잠시 후 새로고침하세요.
-recentNative|最近 100 条实际接收到的消息；断线期间的消息不保证补齐。|最近 100 則實際接收到的訊息；斷線期間的訊息不保證補齊。|Latest 100 received messages. Messages missed while disconnected may be absent.|実際に受信した最新100件です。切断中のメッセージは含まれない場合があります。|실제로 수신한 최근 100개 메시지입니다. 연결 해제 중 메시지는 누락될 수 있습니다.
-receivedSender|发言人|發言人|Sender|送信者|보낸 사람
-receivedFile|附件|附件|Attachment|添付ファイル|첨부 파일
+recoveredSent|已发送|已傳送|Sent|送信済み|보낸 메시지
+capturedTextRestored|恢复 · 已接收文字|復原 · 已接收文字|Restored · Previously received text|復元 · 受信済みテキスト|복구 · 이미 받은 텍스트
+recoveredReceived|补收 · 已接收|補收 · 已接收|Recovered · Received|復元 · 受信済み|복구 · 받은 메시지
+recentNative|最多显示最近 100 条消息。断线期间的记录可能不完整。|最多顯示最近 100 則訊息。斷線期間的記錄可能不完整。|Shows up to 100 recent messages. Messages missed while disconnected may be absent.|最新のメッセージを最大100件表示します。切断中のメッセージは含まれない場合があります。|최근 메시지를 최대 100개 표시합니다. 연결이 끊긴 동안의 메시지는 누락될 수 있습니다.
 mediaMessage|媒体消息|媒體訊息|Media message|メディアメッセージ|미디어 메시지
 outbox|发送回执|傳送回執|Delivery status|送信状況|전송 상태
 capabilities|接口能力|介面能力|Capabilities|機能一覧|기능 목록
 diagnostics|运行诊断|執行診斷|Diagnostics|診断|진단
 refresh|刷新|重新整理|Refresh|更新|새로 고침
 receiptNote|入队不代表已送达；这里显示后台实际记录的状态。|排入佇列不代表已送達；此處顯示後台實際記錄的狀態。|Queued does not mean delivered. These are the backend's recorded states.|キューへの追加は配信完了ではありません。記録された状態を表示します。|대기열 등록은 전달 완료가 아닙니다. 백엔드에 기록된 상태를 표시합니다.
+receiptCheck|查询回执|查詢回執|Check receipt|受領状況を確認|수신 확인 조회
+receiptNeedsAccount|连接并确认账号后可查看发送回执。|連線並確認帳號後可查看傳送回執。|Connect and confirm the account to view delivery status.|アカウントに接続して確認すると、送信状況を表示できます。|계정을 연결하고 확인하면 전송 상태를 볼 수 있습니다.
 capabilityNote|原生后台提供的能力清单。连接、账号权限和微信版本仍会影响可用性。|原生後台提供的能力清單。連線、帳號權限和微信版本仍會影響可用性。|Capabilities exposed by the native service. Availability depends on connection, permissions and WeChat version.|ネイティブサービスの機能一覧です。接続・権限・WeChat のバージョンにより利用可否が変わります。|네이티브 서비스의 기능 목록입니다. 연결, 권한 및 위챗 버전에 따라 사용 가능 여부가 달라집니다.
+macCapabilityNote|根据本机服务和已确认的消息连接显示当前能力。实际收发结果请查看消息和回执。|依本機服務和已確認的訊息連線顯示目前能力。實際收發結果請查看訊息和回執。|Availability reflects the local service and the confirmed messaging connection. Check messages and delivery status for actual results.|ローカルサービスと確認済みのメッセージ接続に応じて機能を表示します。実際の送受信結果はメッセージと送信状況で確認できます。|로컬 서비스와 확인된 메시지 연결을 기준으로 기능을 표시합니다. 실제 송수신 결과는 메시지와 전송 상태에서 확인하세요.
+capabilityReady|已就绪|已就緒|Ready|利用可能|사용 가능
+capabilityUnavailable|当前不可用|目前無法使用|Unavailable|利用不可|사용할 수 없음
+macCapability_localApi|本机 Bot 接口|本機 Bot 介面|Local Bot API|ローカル Bot API|로컬 봇 API
+macCapability_receive|接收消息|接收訊息|Receive messages|メッセージの受信|메시지 수신
+macCapability_chatNames|读取所选聊天名称|讀取所選對話名稱|Read selected chat names|選択したチャット名を読み取る|선택한 채팅 이름 읽기
+macCapability_readMedia|读取已授权的来信附件|讀取已授權的來信附件|Read authorized incoming attachments|許可された受信添付ファイルの読み取り|허용된 수신 첨부파일 읽기
+macCapability_sendText|发送文字|傳送文字|Send text|テキストの送信|텍스트 보내기
+macCapability_sendQuote|发送引用回复|傳送引用回覆|Send quote replies|引用返信の送信|인용 답장 보내기
+macCapability_sendImage|发送图片|傳送圖片|Send images|画像の送信|이미지 보내기
+macCapability_sendEmoticon|发送表情|傳送表情|Send stickers|スタンプの送信|스티커 보내기
+macCapability_receipts|查询发送回执|查詢傳送回執|Check send receipts|送信状況の照会|전송 상태 조회
+macCapability_speech|本机语音转写|本機語音轉寫|Local transcription|ローカル文字起こし|로컬 음성 인식
 diagnosticNote|读取本机诊断报告，不包含密钥或聊天正文。|讀取本機診斷報告，不含金鑰或聊天本文。|Read the local diagnostic report without keys or message bodies.|キーやメッセージ本文を含まないローカル診断レポートを取得します。|키와 메시지 본문을 제외한 로컬 진단 보고서를 읽습니다.
 event_connect|已连接微信|已連線微信|WeChat connected|WeChat 接続済み|위챗 연결됨
 event_disconnect|已断开微信|已中斷微信|WeChat disconnected|WeChat 切断済み|위챗 연결 해제됨
@@ -48,6 +66,9 @@ send_approved|已批准|已核准|Approved|承認済み|승인됨
 send_submitting|提交中|提交中|Submitting|送信処理中|제출 중
 send_queued|已入队|已排入佇列|Queued|キュー待機|대기 중
 send_unknown|结果待确认|結果待確認|Unconfirmed|結果未確認|결과 미확인
+send_local_accepted|本机已受理，结果待确认|本機已受理，結果待確認|Accepted locally, unconfirmed|端末で受付済み・結果未確認|로컬 수락, 결과 미확인
+send_native_queued|原生已入队，结果待确认|原生已排入佇列，結果待確認|Queued by the client, unconfirmed|クライアントのキューに追加済み・結果未確認|클라이언트 대기열에 등록됨, 결과 미확인
+send_native_failed|客户端发送任务失败，送达未确认|客戶端傳送工作失敗，送達未確認|Client send task failed, delivery unconfirmed|クライアントの送信処理に失敗・配信未確認|클라이언트 전송 작업 실패, 전달 여부 미확인
 send_native_confirmed|原生已确认|原生已確認|Native confirmed|ネイティブ確認済み|네이티브 확인됨
 send_recipient_confirmed|收件人已确认|收件者已確認|Recipient confirmed|受信者確認済み|수신자 확인됨
 send_rejected|已拒绝|已拒絕|Rejected|拒否|거부됨
@@ -57,6 +78,8 @@ botAccess|账号权限|帳號權限|Account permissions|アカウント権限|�
 statusOnly|仅服务状态|僅服務狀態|Service information only|サービス情報のみ|서비스 정보만
 chatRead|读取当前账号来信|讀取目前帳號來訊|Read incoming messages for this account|このアカウントの受信を許可|이 계정의 수신 메시지 읽기
 chatReply|读取来信并发送回复|讀取來訊並傳送回覆|Read messages and send replies|メッセージの受信と返信|메시지 읽기 및 답장 전송
+chatReadDirectory|读取来信和本机通讯录（含分类）|讀取來訊和本機通訊錄（含分類）|Read incoming messages and the local contact directory with categories|受信メッセージとローカル連絡先の分類付き読み取り|수신 메시지와 분류를 포함한 로컬 연락처 읽기
+chatReplyDirectory|读取来信和本机通讯录（含分类），并发送回复|讀取來訊和本機通訊錄（含分類），並傳送回覆|Read incoming messages and the local contact directory with categories, and send replies|受信メッセージとローカル連絡先の分類付き読み取りと返信|수신 메시지와 분류를 포함한 로컬 연락처 읽기 및 답장 전송
 detectWechat|检测本机微信|偵測本機微信|Detect WeChat|WeChat を検出|위챗 감지
 clientFound|已检测到运行中的微信|已偵測到執行中的微信|WeChat process detected|実行中の WeChat を検出|실행 중인 위챗 감지됨
 clientAbsent|当前会话未检测到微信进程|目前工作階段未偵測到微信程序|No WeChat process in this session|このセッションで WeChat が見つかりません|현재 세션에 위챗 프로세스 없음
@@ -120,5 +143,77 @@ for(const line of rows.trim().split(/\r?\n/).filter(line=>line.trim())){
  const [key,cn,tw,en,ja,ko]=line.split('|');
  strings[key]={'zh-CN':cn,'zh-TW':tw,'en-US':en,'en-GB':en.replace(/uthoriz/g,'uthoris').replace(/Color/g,'Colour'),'ja-JP':ja,'ko-KR':ko};
 }
-
-strings.management={"zh-CN":"管理工具","zh-TW":"管理工具","en-US":"Management","en-GB":"Management","ja-JP":"管理ツール","ko-KR":"관리 도구"};
+Object.assign(strings,{
+  "navWorkspace": {
+    "zh-CN": "工作空间",
+    "zh-TW": "工作空間",
+    "en-US": "Workspace",
+    "en-GB": "Workspace",
+    "ja-JP": "ワークスペース",
+    "ko-KR": "작업 공간"
+  },
+  "navMessages": {
+    "zh-CN": "消息与资料",
+    "zh-TW": "訊息與資料",
+    "en-US": "Messages & library",
+    "en-GB": "Messages & library",
+    "ja-JP": "メッセージと資料",
+    "ko-KR": "메시지와 자료"
+  },
+  "navSystem": {
+    "zh-CN": "运行与设置",
+    "zh-TW": "執行與設定",
+    "en-US": "System & settings",
+    "en-GB": "System & settings",
+    "ja-JP": "動作と設定",
+    "ko-KR": "실행 및 설정"
+  },
+  "navSections": {
+    "zh-CN": "功能分类",
+    "zh-TW": "功能分類",
+    "en-US": "Navigation groups",
+    "en-GB": "Navigation groups",
+    "ja-JP": "機能の分類",
+    "ko-KR": "기능 분류"
+  },
+  "receivedListUnavailable": {
+    "zh-CN": "暂时无法读取消息，请稍后刷新。",
+    "zh-TW": "暫時無法讀取訊息，請稍後重新整理。",
+    "en-US": "Messages are temporarily unavailable. Try refreshing in a moment.",
+    "en-GB": "Messages are temporarily unavailable. Try refreshing in a moment.",
+    "ja-JP": "メッセージを取得できません。しばらくしてから更新してください。",
+    "ko-KR": "메시지를 불러올 수 없습니다. 잠시 후 새로고침하세요."
+  },
+  "receiptListUnavailable": {
+    "zh-CN": "暂时无法读取发送回执，请稍后刷新。",
+    "zh-TW": "暫時無法讀取傳送回執，請稍後重新整理。",
+    "en-US": "Delivery receipts are temporarily unavailable. Try refreshing in a moment.",
+    "en-GB": "Delivery receipts are temporarily unavailable. Try refreshing in a moment.",
+    "ja-JP": "送信結果を取得できません。しばらくしてから更新してください。",
+    "ko-KR": "전송 결과를 불러올 수 없습니다. 잠시 후 새로고침하세요."
+  },
+  "receivedSender": {
+    "zh-CN": "发言人",
+    "zh-TW": "發言人",
+    "en-US": "Sender",
+    "en-GB": "Sender",
+    "ja-JP": "送信者",
+    "ko-KR": "보낸 사람"
+  },
+  "receivedFile": {
+    "zh-CN": "附件",
+    "zh-TW": "附件",
+    "en-US": "Attachment",
+    "en-GB": "Attachment",
+    "ja-JP": "添付ファイル",
+    "ko-KR": "첨부 파일"
+  },
+  "management": {
+    "zh-CN": "管理工具",
+    "zh-TW": "管理工具",
+    "en-US": "Management",
+    "en-GB": "Management",
+    "ja-JP": "管理ツール",
+    "ko-KR": "관리 도구"
+  }
+});

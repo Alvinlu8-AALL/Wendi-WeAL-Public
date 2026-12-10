@@ -7,10 +7,12 @@ import {HelpTip} from '../components/HelpTip';
 import {rememberApi} from '../lib/connection-resume';
 import {readScopes, botScopes, botConnection, mcpConnection, mcpStdioConnection} from '../lib/bot-connection';
 import { permanentTokenExpiry, useTokenValidity } from '../components/TokenValidity';
+const macDraftChoices = [['messages:send','文字与引用']] as const;
 const draftChoices = [['messages:send','文字'],['messages:send_voice','语音'],['messages:send_image','图片'],['messages:send_file','文件'],['messages:send_video','视频'],['messages:send_emoticon','表情']] as const;
 
 export function ApiSettings({ data, busy, act, setError }: Workbench) {
-  const [port, setPort] = useState(() => data.api_address ? Number(new URL(data.api_address).port) : 5031);
+  const mac=data.status.platform==='darwin';
+  const [port, setPort] = useState(() => data.api_address ? Number(new URL(data.api_address).port) : mac ? 5042 : 5031);
   useEffect(() => {
     if (data.api_address) setPort(Number(new URL(data.api_address).port));
   }, [data.api_address]);
@@ -23,7 +25,7 @@ export function ApiSettings({ data, busy, act, setError }: Workbench) {
   const [settingsAccess,setSettingsAccess]=useState(false);
   const [draftScopes,setDraftScopes]=useState<string[]>([]);
   const [groupNamesAccess,setGroupNamesAccess]=useState(false);
-  const baseScopes = preset === 'bot' ? [...botScopes, ...(settingsAccess?['wechat:settings:write']:[])] : preset === 'read' ? readScopes : [...new Set([...readScopes, ...(audioAccess ? ['media:write', 'operations:create'] : []), ...(exportAccess ? ['exports:create'] : []), ...draftScopes, ...(draftScopes.length?['operations:create']:[])])];
+  const baseScopes = preset === 'bot' ? [...botScopes, ...(!mac&&settingsAccess?['wechat:settings:write']:[])] : preset === 'read' ? readScopes : [...new Set([...readScopes, ...(audioAccess ? ['media:write', 'operations:create'] : []), ...(exportAccess ? ['exports:create'] : []), ...draftScopes, ...(draftScopes.length?['operations:create']:[])])];
   const [friendsAccess,setFriendsAccess]=useState(false);
   const [directoryAccess,setDirectoryAccess]=useState(false);
   const scopes = preset === 'bot' ? baseScopes : [...baseScopes, ...(groupNamesAccess?['group-names:read']:[]), ...(friendsAccess?['friends:read']:[]), ...(directoryAccess?['directory:read']:[])];
@@ -53,11 +55,14 @@ export function ApiSettings({ data, busy, act, setError }: Workbench) {
     if (!data.api_address || !secret) return;
     const ticket=generation.current;
     try {
-      const location = stdio ? await command<{executable:string}>('runtime_location') : null;
+      const location = stdio ? await command<{executable?:string;mcp_stdio_executable?:string}>('runtime_location') : null;
       if(ticket!==generation.current)return;
-      const executable = location?.executable.replace(/[^\\/]+$/, 'werc-mcp-stdio.exe');
-      const config = stdio ? mcpStdioConnection(data.api_address, secret, issuedPreset !== 'bot', executable) : mcp ? mcpConnection(data.api_address, secret, issuedPreset !== 'bot') : botConnection(data.api_address, accountId, secret);
-      await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
+      if(stdio&&mac&&!location?.mcp_stdio_executable){setError('当前 WeAL 安装包缺少 MCP STDIO 程序。仍可复制 MCP HTTP 配置。');return;}
+      const executable = location?.mcp_stdio_executable ?? (mac ? undefined : location?.executable?.replace(/[^\\/]+$/, 'werc-mcp-stdio.exe'));
+      const readOnly=issuedPreset==='read'||(!mac&&issuedPreset!=='bot');
+      const config = stdio ? mcpStdioConnection(data.api_address,secret,readOnly,executable) : mcp ? mcpConnection(data.api_address,secret,readOnly) : botConnection(data.api_address,accountId,secret);
+      const branded = mac ? ('mcpServers' in config ? {mcpServers:{WeAL:Object.values(config.mcpServers)[0]}} : {...config,platform:'WeAL'}) : config;
+      await navigator.clipboard.writeText(JSON.stringify(branded, null, 2));
       setCopied(true);
     } catch { setError('无法复制配置，请复制地址和令牌到客户端。'); }
   }
@@ -68,11 +73,11 @@ export function ApiSettings({ data, busy, act, setError }: Workbench) {
       <code>{data.api_address ?? `http://127.0.0.1:${port}`}</code>
       <button className={`button ${data.status.api_enabled ? '' : 'primary'}`} disabled={!desktopAvailable || busy || !Number.isInteger(port) || port < 1024 || port > 65535} onClick={() => act(async() => {await command('set_api_enabled', { enabled: !data.status.api_enabled, port });if(accountId)rememberApi(accountId,data.status.api_enabled?null:port);})}><Power size={16}/>{data.status.api_enabled ? '停止服务' : '启动服务'}</button>
     </div>
-    <div className="section-title"><h2>连接 Bot 客户端 <HelpTip label="Bot连接说明">一次授权后，Bot可以直接请求文字、图片、语音、视频、文件和表情发送，不需要逐条回桌面批准。平台转发当前账号全部可观测消息；白黑名单、免打扰和自动回复在Bot客户端设置。此处保留鉴权、幂等和未知结果不重发。</HelpTip></h2><span className="field">可随时撤销</span></div>
+    <div className="section-title"><h2>连接 Bot 客户端 <HelpTip label="Bot连接说明">{mac?'Bot 可以调用当前账号获准且就绪的收发接口。可用类型见能力列表。结果未知时应回查原任务。':'一次授权后，Bot可以直接请求文字、图片、语音、视频、文件和表情发送，不需要逐条回桌面批准。平台转发当前账号全部可观测消息；白黑名单、免打扰和自动回复在Bot客户端设置。此处保留鉴权、幂等和未知结果不重发。'}</HelpTip></h2><span className="field">可随时撤销</span></div>
     <label>连接用途<select aria-label="连接用途" value={preset} disabled={busy} onChange={e=>setPreset(e.target.value as typeof preset)}>
       <option value="bot">Bot 收发（推荐）</option><option value="read">只读资料</option><option value="custom">自选权限 / 仅草稿</option>
     </select></label>
-    {preset==='bot'&&<label className="permission-choice"><input type="checkbox" aria-label="允许调整微信设置" checked={settingsAccess} disabled={busy||!desktopAvailable} onChange={e=>setSettingsAccess(e.target.checked)}/>允许调整微信设置 <HelpTip label="微信设置权限说明">仅开放当前微信版本已验证的后台原生设置。首次默认关闭；勾选仅影响随后签发的新令牌，不修改已有授权。支持项由 Agent 查询能力接口取得。</HelpTip></label>}
+    {preset==='bot'&&!mac&&<label className="permission-choice"><input type="checkbox" aria-label="允许调整微信设置" checked={settingsAccess} disabled={busy||!desktopAvailable} onChange={e=>setSettingsAccess(e.target.checked)}/>允许调整微信设置 <HelpTip label="微信设置权限说明">仅开放当前微信版本已验证的后台原生设置。首次默认关闭；勾选仅影响随后签发的新令牌，不修改已有授权。支持项由 Agent 查询能力接口取得。</HelpTip></label>}
     {preset==='bot' ? <p className="field">Bot 令牌默认包含群名同步、好友列表和分类通讯录。</p> : <>
     <label className="permission-choice"><input type="checkbox" checked={groupNamesAccess} disabled={busy||!desktopAvailable} onChange={e=>setGroupNamesAccess(e.target.checked)}/>允许同步群名（仅群标识和名称）</label>
     <label className="permission-choice"><input type="checkbox" checked={friendsAccess} disabled={busy||!desktopAvailable} onChange={e=>setFriendsAccess(e.target.checked)}/>允许读取好友列表（仅好友标识、昵称和备注）</label>
@@ -87,8 +92,8 @@ export function ApiSettings({ data, busy, act, setError }: Workbench) {
     {preset==='custom'&&<details className="permission-settings"><summary>额外权限（可选）</summary>
     <label className="permission-choice"><input type="checkbox" checked={audioAccess} disabled={busy || !desktopAvailable} onChange={e => setAudioAccess(e.target.checked)}/>允许上传、删除和处理本地媒体</label>
     <label className="permission-choice"><input type="checkbox" checked={exportAccess} disabled={busy || !desktopAvailable} onChange={e => setExportAccess(e.target.checked)}/>允许下载筛选后的消息导出，不含来源路径访问</label>
-    <fieldset className="draft-permissions"><legend>允许创建消息草稿 <HelpTip label="API消息草稿权限说明">自选权限仅创建待批准草稿，需在桌面批准。需要自动收发请选“Bot收发”。上传新媒体还需本地媒体权限；可用目标与类型由原生连接报告。</HelpTip></legend>
-      {draftChoices.map(([scope,label])=><label className="permission-choice" key={scope}><input type="checkbox" aria-label={`允许API创建${label}草稿`} checked={draftScopes.includes(scope)} disabled={busy||!desktopAvailable} onChange={e=>setDraftScopes(previous=>e.target.checked?[...previous,scope]:previous.filter(s=>s!==scope))}/>{label}</label>)}
+    <fieldset className="draft-permissions"><legend>允许创建消息草稿 <HelpTip label="API消息草稿权限说明">{mac?'文字和已收到的原消息引用可保存为草稿。发送时需要在 WeAL 桌面批准，并连接到已授权的聊天。':'自选权限仅创建待批准草稿，需在桌面批准。需要自动收发请选“Bot收发”。上传新媒体还需本地媒体权限；可用目标与类型由原生连接报告。'}</HelpTip></legend>
+      {(mac?macDraftChoices:draftChoices).map(([scope,label])=><label className="permission-choice" key={scope}><input type="checkbox" aria-label={`允许API创建${label}草稿`} checked={draftScopes.includes(scope)} disabled={busy||!desktopAvailable} onChange={e=>setDraftScopes(previous=>e.target.checked?[...previous,scope]:previous.filter(s=>s!==scope))}/>{label}</label>)}
     </fieldset></details>}
     <details className="permission-details"><summary>权限范围</summary><div className="scope-line">{scopes.map(scope => <code key={scope}>{scope}</code>)}</div></details>
     {secret && <div className="secret-box"><strong>仅显示一次</strong><div className="input-action">

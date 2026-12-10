@@ -6,6 +6,7 @@ import {componentRepairHint,nativeConnectionErrorText,rememberConnection} from '
 export interface NativeStatus {component_available:boolean;connected:boolean;account_id:string|null;error_code:string|null;scope:string;process_id?:number|null}
 export function NativeConnection({accountId,...workbench}:Workbench&{accountId:string}) {
   const {data,busy,act}=workbench;
+  const mac=data.status.platform==='darwin';
   const [status,setStatus]=useState<NativeStatus|null>(null),[processes,setProcesses]=useState<number[]>([]),[pid,setPid]=useState(''),[error,setError]=useState(''),[pollError,setPollError]=useState('');
   const generation=useRef(0), statusWrite=useRef(0);
   useEffect(()=>{generation.current++;setProcesses([]);setPid('');setError('');setPollError('');setStatus(null);return()=>{generation.current++;};},[accountId]);
@@ -25,6 +26,14 @@ export function NativeConnection({accountId,...workbench}:Workbench&{accountId:s
     const next=await command<NativeStatus>('native_connect',{accountId,revision:data.current_connection.revision,processId:ids[0]}).catch(e=>{throw new Error(nativeConnectionErrorText(e));});
     if(ticket===generation.current){statusWrite.current++;setStatus(next);setPollError('');}
     if(next.connected)rememberConnection(accountId,true);
+  }
+  if(mac){
+    const connected=status?.connected&&status.account_id===accountId;
+    return <section className="native-connection" aria-label="原生连接"><div className="section-title"><h3>Mac 微信消息通道</h3><span className="state-tag">{connected?'消息通道已连接':'消息通道未连接'}</span></div>
+      <p className="field">在 WeAL 主窗口左侧的「连接」页，可核对当前微信、选择会话与收发授权，并查看通道状态。</p>
+      {connected&&<button className="button" disabled={busy} onClick={()=>void act(()=>command('native_disconnect'))}>断开消息通道</button>}
+      {pollError&&<p className="error-notice" role="alert">{pollError}</p>}
+    </section>;
   }
   return <section className="native-connection" aria-label="原生连接"><div className="section-title"><h3>原生消息通道 <HelpTip label="原生连接是什么">连接电脑上已登录的微信，接收新消息并使用后台发送通道。无需先导入历史；支持范围按当前微信版本和能力检查结果显示。</HelpTip></h3><span className="state-tag">{status?.connected?'原生通道已连接':'原生通道未连接'}</span></div>
     <p className="field">接收新消息与原生发送 · 仅个人非商业自用</p>

@@ -6,20 +6,37 @@ const {StringDecoder}=require('node:string_decoder');
 const {requestLimit,decodeReply}=require('./management-limits.cjs');
 const fault=(code,message='')=>Object.assign(new Error(code),{code,...(/Windows\s*状态\s*(\d{1,10})/.test(message)?{windowsStatus:Number(message.match(/Windows\s*状态\s*(\d{1,10})/)[1])}:{})});
 class NativeService extends EventEmitter{
- constructor(profile,{directory=path.resolve(__dirname,'../../native-core'),launch=spawn}={}){super();this.profile=profile;this.directory=directory;this.launch=launch;this.child=null;this.starting=null;this.pending=new Map();this.sequence=0;this.closing=false;}
- available(){return fs.existsSync(path.join(this.directory,'weal-build.json'));}
+ constructor(profile,{directory=path.resolve(__dirname,'../../native-core'),launch=spawn,platform=process.platform,arch=process.arch}={}){
+  super();
+  this.profile=profile;
+  this.directory=directory;
+  this.launch=launch;
+  this.platform=platform;
+  this.arch=arch;
+  this.executable=platform==='darwin'?'WeALService':platform==='win32'?'WeALService.exe':null;
+  this.child=null;this.starting=null;this.pending=new Map();this.sequence=0;this.closing=false;
+ }
+ available(){return this.executable!==null&&fs.existsSync(path.join(this.directory,'weal-build.json'));}
  async verify(){
+  if(!this.executable)throw fault('CORE_UNSUPPORTED');
   const manifest=JSON.parse(await fs.promises.readFile(path.join(this.directory,'weal-build.json'),'utf8'));
-  if(manifest.product!=='WeAL Service'||manifest.executable!=='WeALService.exe'||!Array.isArray(manifest.files))throw fault('CORE_INVALID');
+  if(manifest?.product!=='WeAL Service'||manifest.executable!==this.executable||!Array.isArray(manifest.files))throw fault('CORE_INVALID');
+  const mac=this.platform==='darwin';
+  if(mac&&(!['arm64','x64'].includes(this.arch)||manifest.platform!==`darwin-${this.arch}`))throw fault('CORE_INVALID');
+  const directory=mac?await fs.promises.realpath(this.directory):this.directory;
   const seen=new Set();
   for(const file of manifest.files){
-   if(typeof file.path!=='string'||path.isAbsolute(file.path)||file.path.split(/[\\/]/).some(p=>!p||p==='.'||p==='..')||!/^[a-f0-9]{64}$/i.test(file.sha256))throw fault('CORE_INVALID');
+   if(typeof file?.path!=='string'||path.isAbsolute(file.path)||file.path.split(/[\\/]/).some(p=>!p||p==='.'||p==='..')||!/^[a-f0-9]{64}$/i.test(file.sha256))throw fault('CORE_INVALID');
    const key=file.path.toLowerCase();if(seen.has(key)||['werc-desktop.exe','wealcore.exe'].includes(key))throw fault('CORE_INVALID');seen.add(key);
-   const hash=crypto.createHash('sha256');for await(const chunk of fs.createReadStream(path.join(this.directory,file.path)))hash.update(chunk);
+   const filePath=path.join(directory,file.path);
+   if(mac&&(!(await fs.promises.lstat(filePath)).isFile()||await fs.promises.realpath(filePath)!==filePath))throw fault('CORE_INVALID');
+   const hash=crypto.createHash('sha256');for await(const chunk of fs.createReadStream(filePath))hash.update(chunk);
    if(hash.digest('hex')!==file.sha256.toLowerCase())throw fault('CORE_INVALID');
   }
-  if(!seen.has('wealservice.exe'))throw fault('CORE_INVALID');
-  return path.join(this.directory,'WeALService.exe');
+  if(!seen.has(this.executable.toLowerCase()))throw fault('CORE_INVALID');
+  const executable=path.join(directory,this.executable);
+  if(mac)await fs.promises.access(executable,fs.constants.X_OK);
+  return executable;
  }
  start(){
   if(this.closing)return Promise.reject(fault('CORE_CLOSED'));

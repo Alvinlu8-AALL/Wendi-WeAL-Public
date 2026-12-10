@@ -1,0 +1,3 @@
+// Exact 270645 arm64 functions before any callsite is redirected.
+{0x29426c0,5760,"559134b70fe3680ee901bdae8531da501655a28b660aa033580295e5dcd5b4b2"},
+{0x28e09a0,1376,"d6e5ea291f8132ca0d8deb6ab0c32baa670905c410ff902dd63bef117e65196f"},

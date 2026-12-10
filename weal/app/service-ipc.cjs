@@ -1,10 +1,10 @@
 'use strict';
 const {ipcMain,clipboard,dialog,Notification}=require('electron');
-const fs=require('node:fs');
+const {chooseArchive}=require('./archive-files.cjs');
 const {Backend}=require('./backend.cjs');
 const {NativeRuntime}=require('./native-runtime.cjs');
 function install(dir,windowFor,options={}){
-  let instance,busy=false,speechJob=null,closing=false,archiveError=null,nextArchiveRetry=0;
+  let instance,busy=false,closing=false,archiveError=null,nextArchiveRetry=0;
   function archive(required=false){
     if(instance)return instance;
     if(!required&&Date.now()<nextArchiveRetry)return null;
@@ -24,18 +24,7 @@ function install(dir,windowFor,options={}){
       notice.on('click',()=>{const win=windowFor();if(win&&!win.isDestroyed()){win.show();win.focus();win.webContents.send('backend:navigate','messages');}});notice.show();
     }
   });
-  ipcMain.handle('speech:choose',async(event)=>{
-    const win=windowFor();
-    if(closing||!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||speechJob)return {ok:false,error:'liveError'};
-    speechJob=new AbortController();
-    try{
-      const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'PCM WAV',extensions:['wav']}]});
-      if(r.canceled)return {ok:true,canceled:true};
-      const text=await require('./asr.cjs').transcribe(r.filePaths[0],speechJob.signal);
-      return {ok:true,text};
-    }catch(e){return {ok:false,error:['wavFormat','asrMissing'].includes(e.message)?e.message:'liveError'};}
-    finally{speechJob=null;}
-  });
+  const stopSpeech=require('./speech-ipc.cjs').installSpeech(windowFor);
   ipcMain.handle('backend:action',async(e,op,data={})=>{
     const win=windowFor();
     if(closing||!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||busy)return {ok:false,error:'busy'};
@@ -60,22 +49,15 @@ function install(dir,windowFor,options={}){
           await native.revoke(data.id);break;
         }
         case 'diagnostic':return {ok:true,...await native.state(),diagnostic:await native.diagnostic()};
-        case 'import':{
-          const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'WeAL JSON',extensions:['json']}]});
-          if(!r.canceled){const file=r.filePaths[0];if((await fs.promises.stat(file)).size>16*1024*1024)throw Error('format');archive(true).importArchive(JSON.parse(await fs.promises.readFile(file,'utf8')));}
+        case 'import':case 'export':
+          await chooseArchive(win,op,dialog,()=>archive(true));
           break;
-        }
-        case 'export':{
-          const r=await dialog.showSaveDialog(win,{defaultPath:'WeAL-messages.json',filters:[{name:'JSON',extensions:['json']}]});
-          if(!r.canceled){const rows=archive(true).db.prepare('SELECT chat,at,kind,body FROM archive ORDER BY at').all();await fs.promises.writeFile(r.filePath,JSON.stringify({format:'alwe-messages-v1',rows},null,2),'utf8');}
-          break;
-        }
         default:throw Error('op');
       }
       return {ok:true,...await native.state(data.query||''),...archiveState(data.query||'')};
     }catch(e){return {ok:false,error:/^[A-Z][A-Z_0-9]{1,70}$/.test(e.code||'')?e.code:e.message==='format'?'format':'unavailable'};}
     finally{busy=false;}
   });
-  return async()=>{closing=true;closeManagement();speechJob?.abort();await stopMonitor();await native.close();if(instance)await instance.close();};
+  return async()=>{closing=true;const managementDrained=closeManagement();stopSpeech();await stopMonitor();await native.close();await managementDrained;if(instance)await instance.close();};
 }
 module.exports={install};

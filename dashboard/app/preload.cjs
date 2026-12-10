@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('desktopBridge', {publicSetup:{action:(action,payload)=>ipcRenderer.invoke('public:setup',{action,payload})},
+contextBridge.exposeInMainWorld('desktopBridge', {platform:process.platform,publicSetup:{action:(action,payload)=>ipcRenderer.invoke('public:setup',{action,payload})},
   logs:{read:source=>ipcRenderer.invoke('runtime-log:read',source)},
   appearance:{load:()=>ipcRenderer.invoke('appearance:load'),save:value=>ipcRenderer.invoke('appearance:save',value)},
   personas:{action:(action,payload)=>ipcRenderer.invoke('personas:action',{action,payload})},

@@ -102,4 +102,3 @@ test('a private quote of the bot outgoing text survives a null core binding, wit
  const ambiguous=make();ambiguous.payload.message.metadata=ambiguous.payload.message.metadata.replace('</svrid>','</svrid><svrid>777</svrid>');assert.equal(project(ambiguous).quote.text,'');
  const roomEvent=make();roomEvent.payload.target_id=group;roomEvent.payload.route.conversation=group;roomEvent.mentions={source:'wechat_message_database',all:false,member_ids:[options.account]};assert.equal(project(roomEvent).quote.text,'');
 });
-

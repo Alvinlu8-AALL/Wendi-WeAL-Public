@@ -25,7 +25,14 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
       body: form || (body ? JSON.stringify(body) : undefined),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    if (!response.ok) throw Object.assign(new Error('werc_http_' + response.status), { status: response.status });
+    if (!response.ok) {
+      const error = Object.assign(new Error('werc_http_' + response.status), {status:response.status});
+      if (response.status === 412 && path.endsWith('/from-message')) {
+        const detail = await response.json().catch(() => null);
+        if (detail?.error === 'reply_origin_changed') error.code = 'reply_origin_changed';
+      }
+      throw error;
+    }
     return response.json();
   }
 
@@ -64,6 +71,13 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
         !text.trim() || typeof key !== 'string' || !/^[!-~]{16,128}$/.test(key)) {
       throw new Error('werc_invalid_send');
     }
+  }
+
+  let macPositionIds;
+  async function readOpenApi(signal) {
+    const spec = await request('/api/v1/openapi.json', {signal});
+    macPositionIds = spec.info?.title === 'WeAL local API';
+    return spec;
   }
 
   return {
@@ -110,7 +124,7 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
     },
     async quoteSupport(signal) {
       const [spec, capabilities] = await Promise.all([
-        request('/api/v1/openapi.json', {signal}),
+        readOpenApi(signal),
         request('/api/v1/capabilities', {query:{account_id:accountId}, signal}),
       ]);
       const post = spec.paths?.['/api/v1/messages/send/quote']?.post;
@@ -172,11 +186,34 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
           !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(outboxId)) throw new Error('werc_invalid_outbox_id');
       return request('/api/v1/outbox/' + outboxId, { query: { account_id: accountId }, signal });
     },
-    readMessages(after, signal) {
+    readMessages(after, signal, liveOnly=false, splitOnGap=false) {
       if (!Number.isSafeInteger(after) || after < -1) throw new Error('werc_invalid_cursor');
-      return request('/api/v1/messages/native', { query: { account_id: accountId, after }, signal });
+      return request('/api/v1/messages/native', { query: { account_id: accountId, after, ...(liveOnly?{live_only:'1'}:{}), ...(splitOnGap?{split_on_gap:'1'}:{}) }, signal });
     },
     getNativeIdentity(signal) { return request('/api/v1/connections/native-identity', {query:{account_id:accountId},signal}); },
+    async requireReplyAccess(signal) {
+      const fail=code=>Object.assign(Error(code),{code});
+      const capabilities=await request('/api/v1/capabilities',{query:{account_id:accountId},signal});
+      if(!Array.isArray(capabilities?.data))throw fail('reply_access_unverified');
+      const text=capabilities.data.find(row=>row?.id==='messages.send_text');
+      const available=text?.availability==='ready'&&text.requires_foreground===false;
+      if(Array.isArray(capabilities.ready)&&Array.isArray(capabilities.unavailable)){
+        // The portable backend filters these flags using the current grant and bound account.
+        if(!capabilities.ready.includes('wechat.receive'))throw fail('reply_access_unverified');
+        if(!available||!capabilities.ready.includes('wechat.send'))throw fail('reply_access_unavailable');
+      }else{
+        // Windows advertises server-wide capabilities. tools/list filters by the caller's scopes.
+        // Only enumerate tools. Calling a tool would create a real operation.
+        let list;
+        try{list=await request('/mcp',{body:{jsonrpc:'2.0',id:1,method:'tools/list',params:{}},signal});}
+        catch(e){if([404,405,501].includes(e.status))throw fail('reply_access_unverified');throw e;}
+        if(list?.jsonrpc!=='2.0'||list.id!==1||!Array.isArray(list.result?.tools))throw fail('reply_access_unverified');
+        const names=new Set(list.result.tools.map(tool=>tool?.name));
+        if(!names.has('send_text'))throw fail('reply_read_only');
+        if(!names.has('get_send_status'))throw fail('reply_status_unavailable');
+        if(!available)throw fail('reply_channel_unavailable');
+      }
+    },
     async pictureSupport(signal) {
       const res=await request('/api/v1/capabilities',{query:{account_id:accountId},signal});
       const ready=id=>Array.isArray(res.data)&&res.data.some(c=>c.id===id&&c.availability==='ready'&&c.requires_foreground===false);
@@ -206,10 +243,10 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
       if(!validReceiptId(id))throw Error('invalid_receipt');
       return request('/api/v1/outbox/'+id+'/reconcile',{body:{account_id:accountId},signal});
     },
-    sendText(username, text, key, signal) {
+    sendText(username, text, key, signal, replyOrigin) {
       checkSend(username, text, key);
-      return request('/api/v1/messages/send-text', {
-        key, signal, timeoutMs:45000, body: { account_id: accountId, username, text, wait_seconds: 8 },
+      return request(replyOrigin !== undefined ? '/api/v1/messages/send-text/from-message' : '/api/v1/messages/send-text', {
+        key, signal, timeoutMs:45000, body: { account_id: accountId, username, text, wait_seconds: 8, reply_origin:replyOrigin },
       });
     },
     conversation(command, signal) {
@@ -217,21 +254,31 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
         account_id:accountId,request_id:randomUUID(),command,
       },signal});
     },
-    sendQuote(username, text, key, original, signal) {
+    sendQuote(username, text, key, original, signal, replyOrigin) {
       checkSend(username, text, key);
       if (original && Object.hasOwn(original, 'position')) {
+        const signedId = validServerId(original.serverId);
+        const unsignedId = validMacServerId(original.serverId);
+        const usesMacIds = replyOrigin !== undefined || macPositionIds === true;
         if (original.accountId !== accountId || original.username !== username ||
             !Number.isSafeInteger(original.position) || original.position <= 0 ||
-            !validServerId(original.serverId) ||
+            (usesMacIds ? !unsignedId : !signedId && (!unsignedId || macPositionIds === false)) ||
             ['viewId','localId','source','selection'].some(k => Object.hasOwn(original,k))) {
           throw new Error('werc_invalid_quote_source');
         }
-        return request('/api/v1/messages/send/quote', {signal, timeoutMs:45000, body:{
-          account_id:accountId, message:{username, position:original.position, server_id:original.serverId,
+        const submit = () => request(replyOrigin !== undefined ? '/api/v1/messages/send/quote/from-message' : '/api/v1/messages/send/quote', {signal, timeoutMs:45000, body:{
+          account_id:accountId, reply_origin:replyOrigin, message:{username, position:original.position, server_id:original.serverId,
             text, idempotency_key:key},
         }});
+        if (!usesMacIds && !signedId) {
+          return readOpenApi(signal).then(() => {
+            if (!macPositionIds) throw new Error('werc_invalid_quote_source');
+            return submit();
+          });
+        }
+        return submit();
       }
-      if (original?.accountId !== accountId || original.username !== username ||
+      if (replyOrigin !== undefined || original?.accountId !== accountId || original.username !== username ||
           ![original.serverId, original.viewId, original.localId].every(v => typeof v === 'string' && v.length) ||
           (original.source != null && typeof original.source !== 'string')) {
         throw new Error('werc_invalid_quote_source');
@@ -246,9 +293,22 @@ function createWercClient({ origin = 'http://127.0.0.1:5031', accountId, token, 
 }
 
 function validReceiptId(v){return typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);}
+const replyAccessErrors={
+  reply_read_only:'当前授权可以读取微信，但没有回复权限。请在 WeAL 为当前账号选择「读取来信并发送回复」并重新复制连接配置。',
+  reply_status_unavailable:'当前授权缺少发送状态的读取权限。请在 WeAL 为该账号重新签发完整的收发授权。',
+  reply_channel_unavailable:'当前微信的后台文字发送通道尚未就绪。请在 WeAL 查看微信连接状态。',
+  reply_access_unavailable:'此授权可以读取账号，WeAL 尚未确认可在后台回复。请检查微信发送通道，并为该账号签发「读取来信并发送回复」授权。',
+  reply_access_unverified:'无法核实当前账号的微信收发权限。请检查 WeAL 版本和已签发的收发授权。'
+};
+
 function validServerId(id) {
   if (typeof id !== 'string' || !/^-?[1-9]\d{0,18}$/.test(id)) return false;
   const number = BigInt(id);
   return number >= -9223372036854775808n && number <= 9223372036854775807n;
 }
-module.exports = { createWercClient,validReceiptId,validServerId };
+
+function validMacServerId(id) {
+  return typeof id === 'string' && /^[1-9]\d{0,19}$/.test(id) && BigInt(id) <= 18446744073709551615n;
+}
+
+module.exports = {createWercClient, validReceiptId, validServerId, validMacServerId, replyAccessErrors};

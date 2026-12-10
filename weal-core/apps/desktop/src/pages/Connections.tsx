@@ -10,6 +10,7 @@ const accountStates: Record<string,string> = {registered:'未连接',needs_key:'
 
 export function Connections(workbench: Workbench) {
   const {data,busy,act}=workbench;
+  const mac=data.status.platform==='darwin';
   const slot=data.current_connection;
   const current=data.accounts.find(a=>a.id===slot.account_id);
   const archives=data.accounts.filter(a=>a.id!==slot.account_id);
@@ -19,7 +20,7 @@ export function Connections(workbench: Workbench) {
   const confirmation=useFeedbackPresence(removing);
   async function register(event:FormEvent) {
     event.preventDefault();
-    await act(async()=>{await command('register_account',{label});setLabel('');setConfigure(true);});
+    await act(async()=>{await command('register_account',{label});setLabel('');setConfigure(!mac);});
   }
   return <>
     <div className="section-title"><h2>当前微信</h2><span className="state-tag">单机 / 单微信</span></div>
@@ -29,15 +30,15 @@ export function Connections(workbench: Workbench) {
       <label className="permission-choice"><input type="checkbox" checked={confirmed} disabled={busy||!choice} onChange={e=>setConfirmed(e.target.checked)}/>确认此来源；旧 API 令牌保持撤销</label>
       <button className="button primary" disabled={busy||!desktopAvailable||!choice||!confirmed}>确定当前来源</button>
     </form> : current ? <>
-      <ul className="account-list"><li><div className="account-avatar">{current.label.slice(0,1)}</div><div className="account-content"><strong>{current.label}</strong><details><summary>来源信息</summary><code>{current.id}</code></details></div><span className="state-tag">{accountStates[current.state]??current.state}</span><button className="button" disabled={busy||!desktopAvailable} aria-label={`配置 ${current.label} 来源`} onClick={()=>setConfigure(v=>!v)}>配置</button><button className="icon-button" aria-label={`移除 ${current.label} 登记`} disabled={busy||!desktopAvailable} onClick={()=>setRemoving(current.id)}><Trash2 size={17}/></button></li></ul>
-      <p className="field">本机配置已保存 / 无需导入历史</p>
-      {configure&&<ConnectionSetup key={current.id} accountId={current.id} close={()=>setConfigure(false)} {...workbench}/>}
+      <ul className="account-list"><li><div className="account-avatar">{current.label.slice(0,1)}</div><div className="account-content"><strong>{current.label}</strong><details><summary>来源信息</summary><code>{current.id}</code></details></div><span className="state-tag">{mac?(slot.identity_verified?'微信已核验':'本机资料范围'):(accountStates[current.state]??current.state)}</span>{!mac&&<button className="button" disabled={busy||!desktopAvailable} aria-label={`配置 ${current.label} 来源`} onClick={()=>setConfigure(v=>!v)}>配置</button>}<button className="icon-button" aria-label={`移除 ${current.label} 登记`} disabled={busy||!desktopAvailable} onClick={()=>setRemoving(current.id)}><Trash2 size={17}/></button></li></ul>
+      <p className="field">{mac?'已保存此本机资料范围。微信连接在主窗口左侧的「连接」页配置。':'本机配置已保存 / 无需导入历史'}</p>
+      {!mac&&configure&&<ConnectionSetup key={current.id} accountId={current.id} close={()=>setConfigure(false)} {...workbench}/>}
       <NativeConnection key={`native/${current.id}`} accountId={current.id} {...workbench}/>
     </> : <>
-      <div className="empty-state"><Cable size={36} strokeWidth={1.3}/><h3>尚未配置微信</h3><p>先配置当前客户端，无需导入历史。</p></div>
-      <form onSubmit={register} className="register-form"><label htmlFor="account-label">本机标签</label><div className="input-action"><input id="account-label" maxLength={80} placeholder="我的微信" value={label} onChange={e=>setLabel(e.target.value)} disabled={!desktopAvailable||busy}/><button className="button primary" disabled={!desktopAvailable||busy||!label.trim()}><Plus size={16}/>配置当前微信</button></div><p className="field form-hint">仅保存本机配置，不自动读取微信。</p></form>
+      <div className="empty-state"><Cable size={36} strokeWidth={1.3}/><h3>{mac?'尚未登记本机资料范围':'尚未配置微信'}</h3><p>{mac?'可登记本机范围，离线拟稿或导入快照。要使用已登录的微信，请打开 WeAL 主窗口的「连接」页。':'先配置当前客户端，无需导入历史。'}</p></div>
+      <form onSubmit={register} className="register-form"><label htmlFor="account-label">本机标签</label><div className="input-action"><input id="account-label" maxLength={80} placeholder="我的微信" value={label} onChange={e=>setLabel(e.target.value)} disabled={!desktopAvailable||busy}/><button className="button primary" disabled={!desktopAvailable||busy||!label.trim()}><Plus size={16}/>{mac?'登记本机资料范围':'配置当前微信'}</button></div><p className="field form-hint">仅保存本机配置，不自动读取微信。</p></form>
     </>}
     {archives.length>0&&<details className="permission-details"><summary>保留的旧资料 / {archives.length}</summary><ul>{archives.map(a=><li key={a.id}><strong>{a.label}</strong><code>{a.id}</code></li>)}</ul><p className="field">在会话页按归档范围浏览和导出，不提供微信连接切换。</p></details>}
-    {confirmation.value&&<section className="confirmation feedback-surface" data-motion={confirmation.animated} data-exiting={confirmation.exiting} inert={confirmation.exiting} aria-hidden={confirmation.exiting||undefined} role={confirmation.exiting?undefined:'alertdialog'} aria-labelledby="remove-title" onTransitionEnd={e=>{if(e.target===e.currentTarget&&e.propertyName==='opacity'&&confirmation.exiting)confirmation.finish();}}><h3 id="remove-title">移除本机配置？</h3><p>会删除此范围在本软件内的密钥、导入记录、音频和任务，并撤销令牌。不会修改微信原数据。</p><div className="actions"><button className="button" onClick={()=>setRemoving(null)}>取消</button><button className="button danger" disabled={busy||!desktopAvailable} onClick={()=>void act(async()=>{await command('remove_account',{id:removing});setRemoving(null);setConfigure(false);})}>确认移除</button></div></section>}
+    {confirmation.value&&<section className="confirmation feedback-surface" data-motion={confirmation.animated} data-exiting={confirmation.exiting} inert={confirmation.exiting} aria-hidden={confirmation.exiting||undefined} role={confirmation.exiting?undefined:'alertdialog'} aria-labelledby="remove-title" onTransitionEnd={e=>{if(e.target===e.currentTarget&&e.propertyName==='opacity'&&confirmation.exiting)confirmation.finish();}}><h3 id="remove-title">移除本机配置？</h3><p>{mac?'移除此本机资料范围。当前微信正在使用的范围不可移除。':'会删除此范围在本软件内的密钥、导入记录、音频和任务，并撤销令牌。不会修改微信原数据。'}</p><div className="actions"><button className="button" onClick={()=>setRemoving(null)}>取消</button><button className="button danger" disabled={busy||!desktopAvailable} onClick={()=>void act(async()=>{await command('remove_account',{id:removing});setRemoving(null);setConfigure(false);})}>确认移除</button></div></section>}
   </>;
 }

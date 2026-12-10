@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "architecture": "arm64",
+  "profiles": [
+    {
+      "version": "4.2.0.54",
+      "build": "270390",
+      "uuid": "DCB33DF7-9EBD-390F-A9BE-0AD0EB3CDD80",
+      "sha256": "9beeba8587f6b342a459e7e583d662859da2a701268787967f849f17dfc00596"
+    },
+    {
+      "version": "4.2.1.12",
+      "build": "270604",
+      "uuid": "4C4C4478-5555-3144-A131-30F3F94D8ECC",
+      "sha256": "f99eae67e97bf49c49e9af799971fdd751138ed0db2c0df25376b3126735b057",
+      "main_arm64_sha256": "f6aeba431e1c3719853ae79ac085c6c9d211559807279a948c3c30f65e722e3b",
+      "load_host_arm64_sha256": "3365813f52814be69f59080d45757ece59682618276d32b480256bea0c95d0b4",
+      "helper_arm64_sha256": {
+        "WeChatHelper": "2be4a614228bc2cb25dd19f5625647738a57012b54d17de1dbecae0e2649692f",
+        "XPlayer": "0e7dcec2fb7854d99cbf49e3755448aa3000fa218e72d1e73354aee5fc5491f0"
+      }
+    },
+    {
+      "version": "4.2.1.53",
+      "build": "270645",
+      "uuid": "4C4C4463-5555-3144-A1F1-1D597DB7759C",
+      "sha256": "cbec1b3945083f8676dd0bbb8b7da6276c56d916714bba85db62fa96dd7618f4",
+      "main_arm64_sha256": "329e3c24abac79161daf4bc4488aae0f7940858fa6fdfd4b2ac194af9e7de3f9",
+      "load_host_arm64_sha256": "80e645cf803e3a82f7b38d45c97785b996d5ab19e49dbd32ef55852b7448e168",
+      "helper_arm64_sha256": {
+        "WeChatHelper": "706d40a30fbaea6566bfcc1592d86449096e2fcedbd7c2032217abd45c9051a1",
+        "XPlayer": "2160d9cda1b7a31c7f56d736a924166e7c321996cd9c4fddaa81571fc6ea9370"
+      }
+    },
+    {
+      "version": "4.2.1.96",
+      "build": "270688",
+      "uuid": "4C4C4468-5555-3144-A1D3-8FC61562259E",
+      "sha256": "4093bbaef71ac8ca13842e4477ef947e08c6525a0406ba961cbbba747d06992e",
+      "main_arm64_sha256": "bd8d5ee9d36da1e38555063e262ba65055ababcbdffdef5521181508baee971c",
+      "load_host_arm64_sha256": "3eb410bc34fc1b2141d74a19da68b6e4ae9843bbbe9497dec157ab86fb0f1b9e",
+      "helper_arm64_sha256": {
+        "WeChatHelper": "1c5997ee4c0b38ce21d6ebb4070f62214b4a24cefc438288282a7c7954d6052a",
+        "XPlayer": "515ffe03b2f723a29654cb014c46e7889e7f88f09d1a9d571b97a6b87d8a7e49"
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 const {spawn}=require('node:child_process');
 const path=require('node:path');
 class MemoryTransport{
- constructor({directory,python=path.join(__dirname,'../wechat-native/runtime/python.exe'),spawnProcess=spawn,requestTimeoutMs=45000,startTimeoutMs=90000,closeTimeoutMs=5000}){
+ constructor({directory,python=require('../platform-services.cjs').pythonPath(),spawnProcess=spawn,requestTimeoutMs=45000,startTimeoutMs=90000,closeTimeoutMs=5000}){
   this.tasks=new Map();this.sequence=0;this.buffer='';this.closed=false;this.exited=false;this.requestTimeoutMs=requestTimeoutMs;this.closeTimeoutMs=closeTimeoutMs;
   this.ready=new Promise((resolve,reject)=>{this.resolveReady=resolve;this.rejectReady=reject;});this.ready.catch(()=>{});
   this.child=spawnProcess(python,['-I','-B','-X','utf8',path.join(__dirname,'worker.py'),directory],{windowsHide:true,stdio:['pipe','pipe','ignore']});

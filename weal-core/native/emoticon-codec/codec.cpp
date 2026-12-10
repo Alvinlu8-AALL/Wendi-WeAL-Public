@@ -9,8 +9,10 @@ extern "C" {
 #include <cstdio>
 #include <iostream>
 #include <vector>
+#ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#endif
 namespace {
 constexpr uint32_t MAGIC=0x45525657, MAX_BYTES=1024*1024;
 struct Bytes:std::vector<uint8_t>{using std::vector<uint8_t>::vector;~Bytes(){volatile uint8_t* p=data();for(size_t i=0;i<size();i++)p[i]=0;}};
@@ -45,7 +47,9 @@ struct Decoder {
 };
 }
 int main(){try{
+#ifdef _WIN32
  _setmode(_fileno(stdin),_O_BINARY);_setmode(_fileno(stdout),_O_BINARY);
+#endif
  if(read_word()!=MAGIC||read_word()!=1)return 2;auto width=read_word(),height=read_word(),count=read_word();
  if(width==0||height==0||width>1024||height>1024||count==0||count>120||uint64_t(width)*height*count>48'000'000)return 3;
  std::vector<Frame> frames(count);size_t total=0;

@@ -103,6 +103,69 @@ test('only an exact native-queued multipart text task with a saved receipt can a
  }
 });
 
+test('a scoped Mac terminal receipt clears Wendi queue evidence without allowing replay',async t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const {randomUUID}=require('node:crypto');
+ const {SendJournal}=require('../app/wechat-native/send-journal.cjs');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'wendi-terminal-receipt-'));
+ const w=new WercTransport('unused');w.accountId='slot';
+ t.after(async()=>{await w.stop();fs.rmSync(dir,{recursive:true,force:true});});
+ const item={chatId:'peer',messageId:'1',kind:'text',payload:'first'},id=randomUUID(),otherId=randomUUID();
+ const queued={state:'unknown',evidence:'native_queued',metadata:{id,account_id:'slot'}};
+ const failed={...queued,evidence:'native_failed',evidence_source:'mac-personal-wechat'};
+ let receipt=queued,sends=0;
+ w.api={sendText:async()=>{sends++;return {data:queued};},reconcile:async()=>({data:receipt})};
+ w.permits.set(item.messageId,{chatId:item.chatId,sourceKey:'event',at:Date.now(),next:0});
+ const journal=new SendJournal(dir,'account');
+ await journal.send(item,bindReceipt=>w.request('send',{messageId:item.messageId,text:item.payload},undefined,{bindReceipt}));
+ const [pending]=journal.pendingReceipts();
+ assert.equal(pending.id,id);
+ assert.equal(journal.snapshot()[0].status,'queued_unconfirmed');
+ assert.equal(journal.submittedText(item.chatId,item.messageId,item.payload).status,'submitted');
+
+ for(const metadata of [{id:otherId,account_id:'slot'},{id,account_id:'other'}]){
+  receipt={...failed,metadata};
+  await assert.rejects(w.reconcileReceipt(id),{code:'receipt_mismatch'});
+ }
+ for(const invalid of [{evidence_source:undefined},{evidence_source:'mac-onebot-development'},
+  {metadata:{...failed.metadata,outbox_id:otherId}},{state:'queued'}]){
+  receipt={...failed,...invalid};
+  assert.equal((await w.reconcileReceipt(id)).nativeFailed,undefined);
+ }
+ receipt=failed;
+ const outcome=await w.reconcileReceipt(id);
+ assert.deepEqual(outcome,{nativeConfirmed:false,queuedUnconfirmed:false,nativeFailed:true});
+ journal.applyReceipt(pending.key,otherId,outcome);
+ assert.equal(journal.snapshot()[0].status,'queued_unconfirmed');
+ journal.applyReceipt(pending.key,id,outcome);
+ journal.applyReceipt(pending.key,id,{queuedUnconfirmed:true});
+ const reopened=new SendJournal(dir,'account');
+ assert.equal(reopened.snapshot()[0].status,'unknown');
+ assert.equal(reopened.snapshot()[0].evidence,'native_failed');
+ assert.equal(reopened.submittedText(item.chatId,item.messageId,item.payload),null);
+ assert.deepEqual(reopened.pendingReceipts(),[]);
+ await assert.rejects(reopened.send(item,()=>assert.fail('must not resubmit')),{code:'send_already_recorded'});
+ assert.equal(sends,1);
+});
+
+test('a Mac failure in the original quote response must bind the exact Wendi task',async()=>{
+ const {randomUUID}=require('node:crypto');
+ const w=new WercTransport('unused');w.accountId='slot';w.positionQuotes=true;
+ const id=randomUUID(),origin={position:1,serverId:'18446744073709551614'};
+ const permit={chatId:'peer',sourceKey:'event',at:Date.now(),next:0,origin,
+  quote:{original:{...origin,username:'peer',accountId:'slot'}}};
+ w.api={sendQuote:async()=>({data:{state:'unknown',evidence:'native_failed',evidence_source:'mac-personal-wechat',
+  metadata:{id,account_id:'slot'}}})};
+ w.permits.set('1',{...permit});
+ await assert.rejects(w.request('send-quote',{messageId:'1',text:'first'}),{code:'quote_result_unknown'});
+ w.permits.set('2',{...permit});
+ let bound;
+ const result=await w.request('send-quote',{messageId:'2',text:'first'},undefined,{bindReceipt:task=>{bound=task;}});
+ assert.equal(bound,id);
+ assert.deepEqual(result,{nativeConfirmed:false,queuedUnconfirmed:false,nativeFailed:true});
+ await w.stop();
+});
+
 test('quote author identity is scoped to the bound WeChat account and current sender without exposing ids',()=>{
  const opts2={...opts,scope:'all',account:'wxid_self',peer:'wxid_person'};
  for(const [id,role] of [['wxid_self','assistant'],['wxid_person','sender'],['wxid_another','other']]){
@@ -111,4 +174,22 @@ test('quote author identity is scoped to the bound WeChat account and current se
   const event=incomingRow(r,'slot',opts2,now);
   assert.equal(event.quote.authorRole,role);assert.equal(event.quote.name,'');assert(!JSON.stringify(event.quote).includes(id));
  }
+});
+
+test('a Mac WeAL read retries a brief 503 at the same cursor and stops on sustained failure or a revoked grant',async()=>{
+  for (const statuses of [[503,200],[503,503],[403]]) {
+    const w=new WercTransport('unused');
+    w.cursor=7;w.macWealSession=true;
+    const reads=[],failures=[];
+    w.on('failure',code=>failures.push(code));
+    w.api={async readMessages(after){
+      assert.equal(after,7);
+      const status=statuses[reads.length];reads.push(status);
+      if(status!==200)throw Object.assign(Error('fixture response'),{status});
+      w.abort.abort();return {data:[],next_cursor:7};
+    },async waitForIncoming(){throw Error('unexpected wait');}};
+    await w.poll();await w.stop();
+    assert.deepEqual(reads,statuses);
+    assert.deepEqual(failures,statuses.at(-1)===200?[]:[statuses.at(-1)===403?'werc_credentials_unavailable':'werc_status_unavailable']);
+  }
 });

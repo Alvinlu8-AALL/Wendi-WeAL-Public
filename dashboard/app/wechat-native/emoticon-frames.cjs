@@ -10,7 +10,7 @@ function gifPayload(bytes){
 async function emoticonFrames(root,file,{spawnProcess=spawn,timeoutMs=25000}={}){
  const bytes=readImage(root,file);identify(gifPayload(bytes));const output=file+'.png';if(fs.existsSync(output))throw Object.assign(Error('emoticon_unavailable'),{code:'emoticon_unavailable'});
  return new Promise((resolve,reject)=>{
-  const child=spawnProcess(path.join(__dirname,'../media/EmoticonFrames.exe'),[file,output],{windowsHide:true,stdio:['ignore','pipe','ignore']});
+  const child=spawnProcess(process.platform==='darwin'?require('../platform-services.cjs').pythonPath():path.join(__dirname,'../media/EmoticonFrames.exe'),process.platform==='darwin'?['-I','-B',path.join(__dirname,'../media/emoticon_frames.py'),file,output]:[file,output],{windowsHide:true,stdio:['ignore','pipe','ignore']});
   let done=false,buffer='';
   function finish(error,value){
    if(done)return;

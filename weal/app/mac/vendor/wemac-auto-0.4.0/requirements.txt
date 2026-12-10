@@ -1,0 +1,6 @@
+# Upstream pyproject.toml optional extras, hook and resources.
+# Base package requires Python >=3.10 and has no install dependencies.
+frida==17.28.1
+Pillow>=10
+zstandard>=0.22
+certifi>=2024.2.2

@@ -2,7 +2,7 @@
 // UI-only preferences; no backend, account, or authorization state is changed.
 window.wealSidebar=(()=>{
  const groups=[
-  {id:'workspace',title:'navWorkspace',pages:['overview','connection','bots']},
+  {id:'workspace',title:'navWorkspace',pages:window.backend?.mac?['connection','overview','bots']:['overview','connection','bots']},
   {id:'messages',title:'navMessages',pages:['messages','outbox','speech','management']},
   {id:'system',title:'navSystem',pages:['capabilities','diagnostics','appearance']}
  ];

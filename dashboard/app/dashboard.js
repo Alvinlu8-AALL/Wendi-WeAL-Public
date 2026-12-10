@@ -30,7 +30,7 @@
  renderOverview=function(){
   const v=view(),p=wx.permissions,allowed=p?.chats.filter(x=>x.enabled)||[],priv=allowed.filter(x=>x.kind==='private').length,groups=allowed.filter(x=>x.kind==='group').length;
   const receipt=wx.sendRecords?.[0];
-  const receiptLabel={queued_unconfirmed:'后台已入队，送达待确认',submitting:'正在提交',native_confirmed:'原生已确认（手机未核实）',unknown:'结果未知，不重发',not_submitted:'提交前已取消'}[receipt?.status];
+  const receiptLabel={queued_unconfirmed:'后台已入队，送达待确认',submitting:'正在提交',native_confirmed:'原生已确认（手机未核实）',unknown:'结果未知，不重发',native_failed:'客户端发送任务失败，送达未确认',not_submitted:'提交前已取消'}[receipt?.evidence||receipt?.status];
   const diagnostic=v.d?'最近一次：'+esc(new Date(v.d.at).toLocaleString('zh-CN',{hour12:false}))+(v.d.elapsedMs!==undefined?' · '+(v.d.elapsedMs/1000).toFixed(1)+' 秒':'')+(v.failed&&v.d.retries!==undefined?' · 已重试 '+v.d.retries+' 次':'')+(v.failed&&v.d.retryStopLabel?' · '+esc(v.d.retryStopLabel):''):'尚无与当前连接对应的请求结果。';
   const u=v.d?.usage||{},usageLine=Number.isSafeInteger(u.prompt_tokens)?`本次聊天输入 ${u.prompt_tokens} token，输出 ${u.completion_tokens??'未知'} token`:'尚无接口返回的实际用量；不以字符数估算计费用量。';
   const cacheLine=Number.isSafeInteger(u.prompt_cache_hit_tokens)&&Number.isSafeInteger(u.prompt_cache_miss_tokens)?`缓存命中 ${u.prompt_cache_hit_tokens}，未命中 ${u.prompt_cache_miss_tokens} token`:'上游尚未提供缓存命中数据';

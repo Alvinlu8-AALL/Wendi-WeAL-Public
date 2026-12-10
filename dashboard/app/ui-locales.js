@@ -1,6 +1,15 @@
 /* Offline interface copy only. Never translate personality prompts or chat content. */
 (()=>{
 const rows=`
+导入已有的本机连接|匯入現有的本機連線|Import an existing local connection|既存のローカル接続を読み込む|기존 로컬 연결 가져오기
+这版 WeAL 可以检测本机微信。原好友和群聊的后台收发尚未接通。|此版 WeAL 可偵測本機微信。好友與群組的背景收發尚未開通。|WeAL can detect WeChat on this Mac. Background messaging in existing chats and groups is currently unavailable.|この Mac の WeChat を検出できます。既存の友人やグループとのバックグラウンド送受信は未対応です。|이 Mac에서 위챗을 감지할 수 있습니다. 기존 친구 및 그룹 채팅의 백그라운드 송수신은 아직 지원되지 않습니다.
+打开 WeAL 的「微信连接」，即可查看微信版本和运行状态。|開啟 WeAL 的「微信連線」，即可查看微信版本和執行狀態。|Open WeChat connection in WeAL to see the installed version and whether WeChat is running.|WeAL の WeChat 接続でバージョンと起動状態を確認できます。|WeAL의 위챗 연결에서 버전과 실행 상태를 확인할 수 있습니다.
+配置模型后即可与温迪试聊。|設定模型後即可與溫迪試聊。|Connect a model to chat with Wendi.|モデルを設定すると温迪と会話できます。|모델을 연결하면 온디와 대화할 수 있습니다.
+在聊天测试页选择模型服务，填写自己的 API Key，保存连接后即可读取模型并试聊。|在聊天測試頁選擇服務、輸入自己的 API Key 並儲存，即可取得模型並試聊。|Choose a provider in Chat playground, enter your API key and save the connection. Then load the models and start chatting.|チャットテストでサービスを選び、ご自分の API キーを入力して接続を保存してください。その後、モデルを読み込んで会話できます。|채팅 테스트에서 서비스를 선택하고 API 키를 입력한 후 연결을 저장하세요. 모델 목록을 불러온 뒤 대화를 시작할 수 있습니다.
+使用 OFM 时，请先安装并打开 OFM，再选择本机服务。|使用 OFM 時，請先安裝並開啟 OFM，再選擇本機服務。|To use OFM, install and open it first, then select the local service.|OFM を利用する場合は、先にインストールして起動してからローカルサービスを選択してください。|OFM을 사용하려면 먼저 설치하고 실행한 뒤 로컬 서비스를 선택하세요.
+2. 本机微信|2. 本機微信|2. WeChat on this Mac|2. この Mac の WeChat|2. 이 Mac의 위챗
+3. 设置人格|3. 設定人格|3. Set up a persona|3. 人格を設定|3. 페르소나 설정
+默认人格为温迪。你可以编辑温迪，也可以创建自己的角色。|預設人格為溫迪。你可以編輯溫迪，也可以建立自己的角色。|Wendi is the default persona. Edit Wendi or create a character of your own.|初期の人格は温迪です。設定を編集したり、自分のキャラクターを作成したりできます。|기본 페르소나는 온디입니다. 온디를 편집하거나 자신만의 캐릭터를 만들 수 있습니다.
 收起侧边栏|收起側邊欄|Hide sidebar|サイドバーを閉じる|사이드바 접기
 展开侧边栏|展開側邊欄|Show sidebar|サイドバーを開く|사이드바 펼치기
 主导航|主導覽|Main navigation|メインナビゲーション|기본 탐색
@@ -56,7 +65,7 @@ QQ音乐|QQ音樂|QQ Music|QQ Music|QQ Music
 打开功能检索 ↗|開啟功能檢索 ↗|Open feature finder ↗|機能検索を開く ↗|기능 검색 열기 ↗
 在工作台开启监听，|在工作台開啟監聽，|Start listening from the dashboard.|ダッシュボードで受信を開始。|대시보드에서 수신을 시작하세요.
 在功能检索查找设置。|在功能檢索尋找設定。|Find settings in Feature finder.|機能検索から設定を探せます。|기능 검색에서 설정을 찾으세요.
-配置自动保存在这台 Windows 电脑|設定自動儲存在這台 Windows 電腦|Settings are saved on this PC|設定はこの PC に保存されます|설정은 이 PC에 저장됩니다
+配置自动保存在这台电脑|設定自動儲存在這台電腦|Settings are saved on this PC|設定はこの PC に保存されます|설정은 이 PC에 저장됩니다
 导出配置|匯出設定|Export settings|設定をエクスポート|설정 내보내기
 关闭|關閉|Close|閉じる|닫기
 取消|取消|Cancel|キャンセル|취소
@@ -484,7 +493,7 @@ API 基础地址|API 基礎位址|API base URL|API ベース URL|API 기본 URL
 发给 AI 的消息|傳給 AI 的訊息|Message to the model|モデルへのメッセージ|모델에 보낼 메시지
 输入一条新消息…|輸入一則新訊息…|Type a new message…|新しいメッセージを入力…|새 메시지 입력…
 发送 ↗|傳送 ↗|Send ↗|送信 ↗|보내기 ↗
-使用 Windows 加密保存在本机|使用 Windows 加密儲存於本機|Store locally with Windows encryption|Windows 暗号化でローカルに保存|Windows 암호화로 로컬 저장
+使用系统加密保存在本机|使用系統加密儲存於本機|Save on this device using system encryption|システム暗号化でこのデバイスに保存|시스템 암호화를 사용하여 이 기기에 저장
 `;
 const connection=`
 先在这里，和温迪聊聊。|先在這裡，和溫迪聊聊。|Try a conversation here.|まずは、ここで話してみよう。|먼저 여기서 대화해 보세요.

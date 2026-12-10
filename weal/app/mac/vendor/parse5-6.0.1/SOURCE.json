@@ -1,0 +1,16 @@
+{
+  "upstream": "https://github.com/inikulin/parse5/tree/v6.0.1",
+  "npm": "https://registry.npmjs.org/parse5/-/parse5-6.0.1.tgz",
+  "integrity": "sha512-Ofn/CTFzRGTTxwpNEs9PP93gXShHcTq255nzRYSKe8AkVpZY7e1fpmTfOyoIvjP5HG7Z2ZM7VS9PPhQGW2pOpw==",
+  "license": "MIT",
+  "selection": "Unmodified HTML5 tokenizer and its four internal dependencies only; tree builder is not shipped.",
+  "sha256": {
+    "lib/tokenizer/index.js": "0c0c3c8a23bb62426ae4ca447d1736ab1e2e6c5e82079be5e733181c602591a5",
+    "lib/tokenizer/preprocessor.js": "929e49e8dc826c6ed383af90603f1fd34480fa20206d948460b09c3e3c1381c6",
+    "lib/tokenizer/named-entity-data.js": "af066c4928d686cde38b8188c836d3bd800f205631b39c9db0c8b3428a0223d3",
+    "lib/common/unicode.js": "0273c50be354733b19e5cfd88c19315f936a64a25f2b7777685e69e78e39ede0",
+    "lib/common/error-codes.js": "c23d5ae4fdf308396b66bebb5d2e01901a958777a234573d5253440711c9245d",
+    "LICENSE": "8c535800331e1e4439835555b3f9edc7fe9dee2fab0d8bbbd5a982e8b8343d4d",
+    "package.json": "02bd2b4428d422c1724ef1ae9ee0714d2a7f193696e4bfa4297ac65ba3084a71"
+  }
+}

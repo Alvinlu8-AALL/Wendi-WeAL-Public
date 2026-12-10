@@ -33,7 +33,7 @@ class GroupScene {
   this.observe({chatId,senderId,text,at,key,replyTo,replyToText,role:'assistant',status},grant,false,now);
   row=this.rooms.get(chatId)?.rows.find(r=>r.key===key);if(row)row.nextPart=1;
  }
- observe({chatId,senderId,text,at,key,quote,replyTo,replyToText,role='user',status='sent'},grant,selected=false,now=Date.now()){
+ observe({chatId,senderId,text,at,key,quote,replyTo,replyToText,role='user',status='sent',fileAvailable=false},grant,selected=false,now=Date.now()){
   if(!grant){this.clear(chatId);return [];}
   if(typeof text!=='string'||!text.trim()||isOverrideRequest(text))return [];
   if(isContextReset(text)){this.clear(chatId);return [];}
@@ -45,18 +45,22 @@ class GroupScene {
    room={grant,rows:[]};this.rooms.set(chatId,room);
   }
   room.rows=room.rows.filter(row=>now-row.at<WINDOW_MS);
-  if(room.rows.some(row=>row.key===key))return [];
+  const index=room.rows.findIndex(row=>row.key===key);
+  const existing=room.rows[index];
+  if(existing&&(!fileAvailable||existing.senderId!==senderId||existing.text!==text||existing.at!==at))return [];
   let context=[];
   if(selected){
    const names=new Map();
    const label=id=>{if(!id)return '未记录';if(id===senderId)return '当前发言人';if(!names.has(id))names.set(id,this.nameFor?.(id)||'群友'+(names.size+1));return names.get(id);};
-   context=room.rows.filter(row=>row.at<=at&&at-row.at<WINDOW_MS).sort((a,b)=>a.at-b.at).map(row=>{
+   const prior=existing?room.rows.slice(0,index):room.rows;
+   context=prior.filter(row=>row.at<=at&&at-row.at<WINDOW_MS).sort((a,b)=>a.at-b.at).map(row=>{
     if(row.role==='assistant')return {role:'assistant',status:row.status,at:row.at,content:row.text,groupAttribution:{发言者:this.selfName+'（你）',回应对象:label(row.replyTo),...row.replyToText?{当时回应的消息:row.replyToText}:{},...row.excerpted?{仅有部分正文:true}:{}}};
     const quoted=row.quote?quoteData(row.quote):null;
     if(quoted&&row.quote.authorRole==='sender')quoted.引用来源='这条发言的说话者（'+label(row.senderId)+'）';
     return {role:'user',status:'received',at:row.at,content:JSON.stringify({发言者:label(row.senderId),原话:row.text,...quoted?{微信引用:quoted}:{}})};
    });
   }
+  if(existing)return context;
   const saved=[...text].slice(0,role==='assistant'?4000:2000).join('');
   room.rows.push({senderId,text:saved,at,key,role,quote,replyTo,replyToText:typeof replyToText==='string'?replyToText.slice(0,2000):'',excerpted:saved.length<text.length,status:status==='sent'?'sent':'submitted'});
   trimRows(room);

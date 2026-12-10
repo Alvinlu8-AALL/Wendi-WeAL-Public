@@ -30,6 +30,14 @@ class OutgoingMedia{
    return {sent:false,data:{id,account_id:account,expires_at:new Date(expires).toISOString(),[gif?'sha256':'source_sha256']:hash}};
   }finally{this.pending--;}
  }
- get(account,id,kind){this.prune();const asset=this.assets.get(id);return asset?.account===account&&(asset.kind==='gif')===(kind==='emoticon')?asset:null;}
+ get(account,id,kind){
+  const row=this.saved?.byId(account,id);
+  if(row&&((kind==='image'&&row.kind==='image_upload')||(kind==='emoticon'&&row.kind==='emoticon'))){
+   const asset=this.saved.read(row);
+   if(asset&&(kind==='image'?asset.mime==='image/png':asset.mime==='image/gif'))return {account,bytes:asset.bytes,kind:kind==='image'?'png':'gif'};
+  }
+  // Keep already issued legacy development assets usable until their expiry.
+  this.prune();const asset=this.assets.get(id);return asset?.account===account&&(asset.kind==='gif')===(kind==='emoticon')?asset:null;
+ }
 }
 module.exports={OutgoingMedia};

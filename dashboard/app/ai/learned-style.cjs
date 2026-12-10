@@ -28,7 +28,7 @@ function buildHint(counts){
 }
 function readHistory(dataDir,policy){
  return new Promise(resolve=>{
-  const proc=execFile(path.join(__dirname,'../wechat-native/runtime/python.exe'),['-I','-B','-X','utf8',path.join(__dirname,'../memory/style_metrics.py'),path.join(dataDir,'聊天记忆','memory.sqlite3')],{windowsHide:true,timeout:30000,maxBuffer:65536,encoding:'utf8'},(e,out)=>{
+  const proc=execFile(require('../platform-services.cjs').pythonPath(),['-I','-B','-X','utf8',path.join(__dirname,'../memory/style_metrics.py'),path.join(dataDir,'聊天记忆','memory.sqlite3')],{windowsHide:true,timeout:30000,maxBuffer:65536,encoding:'utf8'},(e,out)=>{
    try{resolve(e?null:JSON.parse(out));}catch{resolve(null);}
   });proc.stdin.on('error',()=>{});proc.stdin.end(JSON.stringify(policy));
  });

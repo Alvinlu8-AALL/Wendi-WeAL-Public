@@ -5,6 +5,8 @@ const allowed=new Set(require('./management-commands.json'));
 const denied=new Set(['weal_bridge_ready','weal_bridge_reply','smoke_shutdown','exit_failed_startup','close_desktop','install_update','download_update']);
 function install(native,windowFor,onPreferences){
  let closing=false,count=0;
+ let finishClose;
+ const drained=new Promise(resolve=>{finishClose=resolve;});
  const onEvent=value=>{const win=windowFor();if(!closing&&win&&!win.isDestroyed()&&['key-scan-progress','werc-lock-changed'].includes(value.name))win.webContents.send('management:event',value);};
  native.core.on('service-event',onEvent);
  ipcMain.handle('management:command',async(event,command,args={})=>{
@@ -31,14 +33,15 @@ function install(native,windowFor,onPreferences){
    if(['save_desktop_preferences','desktop_preferences'].includes(command)){
     result.launch_on_login=app.getLoginItemSettings().openAtLogin;
    }
-   if(command==='set_api_enabled'){
+   // The Windows runtime persists its own restore settings after a service command.
+   if(command==='set_api_enabled' && typeof native.save==='function'){
     native.port=args.port;native.save({resumeApi:args.enabled===true});
    }
    if(command==='native_disconnect'){native.setAutoConnect(false);}
    return {ok:true,value:result};
   }catch(error){return {ok:false,error:{code:/^[A-Z][A-Z0-9_]{1,70}$/.test(error.code||'')?error.code:'CORE_ERROR',message:'本机操作未完成，请查看错误码和原任务状态'}};}
-  finally{count--;}
+  finally{count--;if(closing&&count===0)finishClose();}
  });
- return ()=>{closing=true;native.core.off('service-event',onEvent);ipcMain.removeHandler('management:command');};
+ return ()=>{closing=true;native.core.off('service-event',onEvent);ipcMain.removeHandler('management:command');if(count===0)finishClose();return drained;};
 }
 module.exports={install};

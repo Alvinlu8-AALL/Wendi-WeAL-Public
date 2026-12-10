@@ -39,7 +39,7 @@ export function Audio({ data, busy, act, refresh, setError }: Workbench) {
       <button className="button primary" disabled={busy || !desktopAvailable || !accountId || !file}><Upload size={16}/>导入音频</button>
     </form>
     <p className="field">PCM16 WAV / 最多 8 MiB / 24 小时后清理</p>
-    <ModelManager/>
+    <ModelManager mac={data.status.platform==='darwin'}/>
     {assets.length ? <ul className="audio-list">{assets.map(asset => <li key={asset.id}>
       <AudioLines size={20}/><div className="audio-content"><strong>{(asset.audio.duration_ms / 1000).toFixed(2)} 秒 / {asset.audio.sample_rate} Hz / {asset.audio.channels} 声道</strong><code>{asset.id}</code><p className="field">{(asset.size / 1024).toFixed(1)} KiB / 加密保存 / 未发送</p></div>
       <AudioPreview key={`${accountId}/${asset.id}`} accountId={accountId} assetId={asset.id} disabled={busy} onError={setError}/>

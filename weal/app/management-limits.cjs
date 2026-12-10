@@ -4,6 +4,7 @@
 const uploads=new Map([['upload_audio',8],['upload_image',8],['upload_file',8],['upload_video',16],['upload_emoticon',1]]);
 const MiB=1024*1024;
 function requestLimit(command,args){
+ if(command==='article_action'&&args?.operation?.action==='edit')return 8*MiB;
  const mib=uploads.get(command);
  if(!mib)return MiB;
  if(!Array.isArray(args?.bytes)||args.bytes.length>mib*MiB||args.bytes.some(v=>!Number.isInteger(v)||v<0||v>255))throw Object.assign(Error('Invalid media payload'),{code:'INVALID_ARGUMENT'});

@@ -9,7 +9,11 @@ async function videoFrames(rootPath,filePath,{spawnProcess=spawn,timeoutMs=30000
  try{return await new Promise(resolve=>{
   let child,done=false,buffer='',expired=false,timer;
   const finish=r=>{if(done)return;done=true;clearTimeout(timer);resolve(r);};
-  try{child=spawnProcess(path.join(__dirname,'../wechat-native/runtime/python.exe'),['-I','-B','-X','utf8',path.join(__dirname,'frames.py'),filePath,output],{windowsHide:true,stdio:['ignore','pipe','ignore']});
+  const nativeHelper=path.resolve(__dirname,'../../bin/wendi-video-frames');
+  const useNative=process.platform==='darwin' && fs.existsSync(nativeHelper);
+  const program=useNative?nativeHelper:require('../platform-services.cjs').pythonPath();
+  const args=useNative?[filePath,output]:['-I','-B','-X','utf8',path.join(__dirname,'frames.py'),filePath,output];
+  try{child=spawnProcess(program,args,{windowsHide:true,stdio:['ignore','pipe','ignore']});
    timer=setTimeout(()=>{expired=true;child.kill();finish({ok:false,error:'video_timeout'});},timeoutMs);
    child.on('error',()=>finish({ok:false,error:'video_unavailable'}));
    child.stdout.on('data',b=>{buffer+=b.toString();if(buffer.length>2500){expired=true;child.kill();}});

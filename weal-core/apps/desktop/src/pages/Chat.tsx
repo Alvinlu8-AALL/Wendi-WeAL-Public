@@ -13,8 +13,10 @@ import {HelpTip} from '../components/HelpTip';
 
 export function Chat(workbench:Workbench&{onConnect?:()=>void;notificationTarget?:NotificationNavigation|null}) {
   const {data}=workbench;
+  const mac=data.status.platform==='darwin';
+  const modes=mac?['native','imported_snapshot']:['native','live_window','imported_snapshot'];
   const [archive,setArchive]=useState('');
-  const [mode,setMode]=useState(()=>{try{const saved=localStorage.getItem('werc.chat.mode');return ['native','live_window','imported_snapshot'].includes(saved??'')?saved!:'native';}catch{return 'native';}});
+  const [mode,setMode]=useState(()=>{try{const saved=localStorage.getItem('werc.chat.mode');return modes.includes(saved??'')?saved!:'native';}catch{return 'native';}});
   const [clearedScope,setClearedScope]=useState<string|null>(null),[clearing,setClearing]=useState(false),[cacheError,setCacheError]=useState('');
   useEffect(()=>{const n=workbench.notificationTarget;if(n?.page==='history'){setMode('native');setArchive(n.account);}},[workbench.notificationTarget]);
   const accountId=archive||data.current_connection.account_id||'';
@@ -29,19 +31,19 @@ export function Chat(workbench:Workbench&{onConnect?:()=>void;notificationTarget
     finally{setClearing(false);}
   }
   return <>
-    <div className="chat-mode-tabs" role="group" aria-label="会话内容">{([['live_window','微信会话'],['native','实时新消息'],['imported_snapshot','离线归档']] as const).map(([id,label])=><button className="button" key={id} aria-pressed={mode===id} onClick={()=>chooseMode(id)}>{label}</button>)}<HelpTip label="会话内容说明">微信会话用于浏览当前电脑保存的聊天和资料；实时新消息用于连接期间接收的消息；离线归档用于已导入的历史快照。</HelpTip></div>
+    <div className="chat-mode-tabs" role="group" aria-label="会话内容">{([['live_window','微信会话'],['native','实时新消息'],['imported_snapshot','离线归档']] as const).filter(([id])=>modes.includes(id)).map(([id,label])=><button className="button" key={id} aria-pressed={mode===id} onClick={()=>chooseMode(id)}>{label}</button>)}<HelpTip label="会话内容说明">{mac?'实时新消息是已授权范围内保存的消息。离线归档用于浏览自己导入的明文 SQLite 快照。':'微信会话用于浏览当前电脑保存的聊天和资料；实时新消息用于连接期间接收的消息；离线归档用于已导入的历史快照。'}</HelpTip></div>
     <details className="chat-scope"><summary>来源与范围</summary><div className="chat-toolbar">
-      <label>查看<select aria-label="聊天读取模式" value={mode} onChange={e=>{setMode(e.target.value);try{localStorage.setItem('werc.chat.mode',e.target.value);}catch{/* Preference storage is optional. */}}}><option value="imported_snapshot">已导入快照</option><option value="native">实时接收</option><option value="live_window">微信历史与资料</option></select></label><HelpTip label="如何选择消息来源">实时接收显示连接期间保存的消息；微信历史与资料按需读取当前电脑保存的数据；历史快照用于离线浏览已归档资料。不同来源分别展示，避免把旧快照误认成实时消息。</HelpTip>
+      <label>查看<select aria-label="聊天读取模式" value={mode} onChange={e=>chooseMode(e.target.value)}><option value="imported_snapshot">已导入快照</option><option value="native">实时接收</option>{!mac&&<option value="live_window">微信历史与资料</option>}</select></label><HelpTip label="如何选择消息来源">{mac?'实时接收显示连接期间保存的消息。历史快照用于离线浏览已归档资料。':'实时接收显示连接期间保存的消息；微信历史与资料按需读取当前电脑保存的数据；历史快照用于离线浏览已归档资料。不同来源分别展示，避免把旧快照误认成实时消息。'}</HelpTip>
       <label>资料范围<select aria-label="聊天归档范围" value={archive} disabled={!desktopAvailable} onChange={e=>setArchive(e.target.value)}><option value="">{data.accounts.find(a=>a.id===data.current_connection.account_id)?.label??'尚未配置当前微信'}</option>{data.accounts.filter(a=>a.id!==data.current_connection.account_id).map(a=><option key={a.id} value={a.id}>归档 / {a.label}</option>)}</select></label>
       <span className="state-tag">{mode==='native'?'连接期间保存的消息':mode==='live_window'?'当前微信资料':'离线快照'}</span>
     </div></details>
     {!account&&<button className="button primary" onClick={workbench.onConnect}>前往连接微信</button>}
-    {mode==='live_window'?(account?<LiveChat key={scope} accountId={account.id} current={account.id===data.current_connection.account_id}/>:<p className="empty-inline">尚未配置微信。</p>):mode==='native'?(account?<NativeChat key={account.id} accountId={account.id} focus={workbench.notificationTarget} {...workbench}/>:<p className="empty-inline">尚未配置微信。</p>):clearedScope===scope?<div className="empty-state" role="status"><h3>查询缓存已清理</h3><button className="button" onClick={()=>setClearedScope(null)}>重新打开会话</button></div>:account&&sources.length>0?<ChatWorkspace key={scope} accountId={account.id} sources={sources} scope={scope} onOpenLive={()=>setMode('live_window')}/>:<div className="empty-state"><MessageSquare size={36} strokeWidth={1.3}/><h3>{account?'此范围还没有历史快照':'尚未配置微信'}</h3><p>连接后可查看实时接收；查看历史请切换到“微信历史与资料”。</p></div>}
+    {mode==='live_window'&&!mac?(account?<LiveChat key={scope} accountId={account.id} current={account.id===data.current_connection.account_id}/>:<p className="empty-inline">尚未配置微信。</p>):mode==='native'?(account?<NativeChat key={account.id} accountId={account.id} focus={workbench.notificationTarget} {...workbench}/>:<p className="empty-inline">尚未配置微信。</p>):clearedScope===scope?<div className="empty-state" role="status"><h3>查询缓存已清理</h3><button className="button" onClick={()=>setClearedScope(null)}>重新打开会话</button></div>:account&&sources.length>0?<ChatWorkspace key={scope} accountId={account.id} sources={sources} scope={scope} mac={mac} onOpenLive={()=>chooseMode(mac?'native':'live_window')}/>:<div className="empty-state"><MessageSquare size={36} strokeWidth={1.3}/><h3>{account?'此范围还没有历史快照':'尚未配置微信'}</h3><p>{mac?'展开下方“快照来源、导入与独立导出”可选择明文 SQLite 文件。':'连接后可查看实时接收；查看历史请切换到“微信历史与资料”。'}</p></div>}
     <details className="chat-cache"><summary>查询缓存</summary><p className="field">只清理当前资料范围的可重建查询缓存，不删除快照或密钥。</p><button className="button" disabled={!desktopAvailable||!account||clearing} onClick={()=>void clearCache()}>{clearing?'正在清理…':'清理查询缓存'}</button>{cacheError&&<p role="alert" className="error-notice">{cacheError}</p>}</details>
     <details className="chat-management"><summary>快照来源、导入与独立导出</summary><SnapshotManager {...workbench}/></details>
   </>;
 }
-function ChatWorkspace({accountId,sources,scope,onOpenLive}:{accountId:string;sources:Workbench['data']['history_sources'];scope:string;onOpenLive:()=>void}) {
+function ChatWorkspace({accountId,sources,scope,onOpenLive,mac}:{accountId:string;sources:Workbench['data']['history_sources'];scope:string;onOpenLive:()=>void;mac:boolean}) {
   const [sourceId,setSourceId]=useState<string|null>(null),[conversation,setConversation]=useState<ConversationView|null>(null);
   const [draft,setDraft]=useState(''),[search,setSearch]=useState('');
   const selectedScope=`${scope}/${sourceId??'aggregate'}`;
@@ -62,12 +64,12 @@ function ChatWorkspace({accountId,sources,scope,onOpenLive}:{accountId:string;so
         {!list.loading&&!list.error&&list.data&&!items.length&&<p className="chat-empty">当前范围没有会话。</p>}
         {list.data?.next_cursor&&<button className="button" disabled={list.loading} onClick={()=>void more()}>更多会话</button>}
       </aside>
-      {conversation?<Conversation key={`${selectedScope}/${conversation.id}`} accountId={accountId} conversation={conversation} sourceId={sourceId} scope={selectedScope} back={()=>setConversation(null)} onOpenLive={onOpenLive}/>:<section className="chat-placeholder"><MessageSquare size={32} strokeWidth={1.2}/><h3>选择一个会话</h3><p>预览最新消息，或按日期定位。</p></section>}
+      {conversation?<Conversation key={`${selectedScope}/${conversation.id}`} accountId={accountId} conversation={conversation} sourceId={sourceId} scope={selectedScope} back={()=>setConversation(null)} onOpenLive={onOpenLive} mac={mac}/>:<section className="chat-placeholder"><MessageSquare size={32} strokeWidth={1.2}/><h3>选择一个会话</h3><p>预览最新消息，或按日期定位。</p></section>}
     </div>
   </>;
 }
 function QueryLoading({cancel,canceling}:{cancel:()=>void;canceling:boolean}) {return <div className="query-loading" role="status"><span>{canceling?'正在取消扫描…':'正在准备或查询快照…'}</span><button className="button" onClick={cancel} disabled={canceling}>取消查询</button></div>;}
-function Conversation({accountId,conversation,sourceId,scope,back,onOpenLive}:{accountId:string;conversation:ConversationView;sourceId:string|null;scope:string;back:()=>void;onOpenLive:()=>void}) {
+function Conversation({accountId,conversation,sourceId,scope,back,onOpenLive,mac}:{accountId:string;conversation:ConversationView;sourceId:string|null;scope:string;back:()=>void;onOpenLive:()=>void;mac:boolean}) {
   const [draft,setDraft]=useState(''),[search,setSearch]=useState(''),[date,setDate]=useState(''),[anchor,setAnchor]=useState('');
   const messages=useMessages(accountId,conversation.id,sourceId,scope,search);
   const [pages,setPages]=useState<TimelinePage[]|null>(null);
@@ -111,7 +113,8 @@ function Conversation({accountId,conversation,sourceId,scope,back,onOpenLive}:{a
   }
   async function exportConversation(e:FormEvent) {
     e.preventDefault();setExporting(true);setExportError('');setExported(null);
-    try{setExported(await command<number>('save_history_export',{accountId,query:{...baseQuery(),conversation_id:conversation.id,search:search||null},format:'json',path:exportPath}));}
+    try{const target=mac?await command<string|null>('choose_directory_export_path',{format:'json',suggestedName:'WeAL-会话记录.json'}):exportPath;
+      if(target)setExported(await command<number>('save_history_export',{accountId,query:{...baseQuery(),conversation_id:conversation.id,search:search||null},format:'json',path:target}));}
     catch(e){setExportError(e instanceof Error?e.message:String(e));}finally{setExporting(false);}
   }
   return <section className="timeline-panel" aria-label="聊天时间线">
@@ -130,8 +133,8 @@ function Conversation({accountId,conversation,sourceId,scope,back,onOpenLive}:{a
       {!messages.loading&&messages.data&&!display.length&&<p className="chat-empty">当前条件下没有消息。</p>}
       {after&&<button className="button timeline-page" disabled={messages.loading} onClick={()=>void page('newer',after)}><ArrowDown size={15}/>更新消息</button>}
     </div>
-    {selected&&<section className="message-details" aria-label="消息详情"><div><h3>消息详情</h3><button className="button" onClick={()=>setSelected(null)}>关闭</button></div><dl><dt>服务端 ID</dt><dd><code>{selected.server_id}</code></dd><dt>本地 ID / 序列</dt><dd><code>{selected.local_id} / {selected.sequence}</code></dd><dt>消息锚点</dt><dd><code>{selected.id}</code></dd><dt>发送者</dt><dd>{selected.sender_id??'未解析'}</dd></dl><p className="field">时间线最多保留 180 条；更早记录仍可分页查看。</p>{selected.text&&<pre dir="auto">{selected.text}</pre>}<HelpTip label="快照媒体说明">此导入快照只包含已解码文字和消息标识。查看图片、视频或附件，可切换“微信历史与资料”读取当前微信；离线归档的媒体可从已保存资料中查看。</HelpTip></section>}
-    <details className="chat-export"><summary>导出当前会话</summary><form onSubmit={e=>void exportConversation(e)}><label>JSON 目标文件（相对系统下载目录）<input aria-label="聊天导出路径" value={exportPath} onChange={e=>setExportPath(e.target.value)} disabled={exporting}/></label><button className="button" disabled={exporting||!exportPath.trim()||sourceId!==null}><Download size={15}/>导出</button></form><p className="field">聚合快照 / 当前会话与关键词 / 32MiB 上限 / 不覆盖文件。选择单份快照时不导出不同范围。</p>{exported!==null&&<p role="status">已导出 {exported.toLocaleString()} 字节</p>}{exportError&&<p role="alert">{exportError}</p>}</details>
-    <div className="chat-composer"><p className="field">正在浏览历史快照</p><button className="button" onClick={onOpenLive}>前往微信历史与资料</button><HelpTip label="如何从历史快照发送消息">先切换到当前登录微信，打开会话并准备收件人，即可手动发送；历史快照本身只用于回看。</HelpTip></div>
+    {selected&&<section className="message-details" aria-label="消息详情"><div><h3>消息详情</h3><button className="button" onClick={()=>setSelected(null)}>关闭</button></div><dl><dt>服务端 ID</dt><dd><code>{selected.server_id}</code></dd><dt>本地 ID / 序列</dt><dd><code>{selected.local_id} / {selected.sequence}</code></dd><dt>消息锚点</dt><dd><code>{selected.id}</code></dd><dt>发送者</dt><dd>{selected.sender_id??'未解析'}</dd></dl><p className="field">时间线最多保留 180 条；更早记录仍可分页查看。</p>{selected.text&&<pre dir="auto">{selected.text}</pre>}<HelpTip label="快照媒体说明">{mac?'此快照包含已导入的文字和消息标识。可在实时新消息中查看已授权接收的媒体。':'此导入快照只包含已解码文字和消息标识。查看图片、视频或附件，可切换“微信历史与资料”读取当前微信；离线归档的媒体可从已保存资料中查看。'}</HelpTip></section>}
+    <details className="chat-export"><summary>导出当前会话</summary><form onSubmit={e=>void exportConversation(e)}>{!mac&&<label>JSON 目标文件（相对系统下载目录）<input aria-label="聊天导出路径" value={exportPath} onChange={e=>setExportPath(e.target.value)} disabled={exporting}/></label>}<button className="button" disabled={exporting||(!mac&&!exportPath.trim())||sourceId!==null}><Download size={15}/>{mac?'选择位置并导出':'导出'}</button></form><p className="field">聚合快照 / 当前会话与关键词 / 32MiB 上限 / 不覆盖文件。选择单份快照时不导出不同范围。</p>{exported!==null&&<p role="status">已导出 {exported.toLocaleString()} 字节</p>}{exportError&&<p role="alert">{exportError}</p>}</details>
+    <div className="chat-composer"><p className="field">正在浏览历史快照</p><button className="button" onClick={onOpenLive}>{mac?'查看实时新消息':'前往微信历史与资料'}</button><HelpTip label="如何从历史快照发送消息">{mac?'历史快照只用于回看。要手动发送，请在 WeAL 主窗口连接微信，然后在完整发送队列核对并批准草稿。':'先切换到当前登录微信，打开会话并准备收件人，即可手动发送；历史快照本身只用于回看。'}</HelpTip></div>
   </section>;
 }

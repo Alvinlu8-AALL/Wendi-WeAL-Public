@@ -5,7 +5,7 @@ const failure=code=>Object.assign(Error(code),{code});
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 const lockDelay=new Int32Array(new SharedArrayBuffer(4));
-const statuses=['submitting','native_confirmed','unknown','not_submitted'];
+const statuses=['submitting','native_confirmed','native_failed','unknown','not_submitted'];
 // An audit/duplicate guard, never a replay queue. No message bodies or raw account IDs.
 class SendJournal{
  constructor(directory,account,{now=Date.now,maxRows=4096,maxBytes=2097152}={}){
@@ -76,10 +76,15 @@ class SendJournal{
    if(!uuid(id)||this.receipts.has(key)||[...this.receipts.values()].includes(id))throw failure('send_receipt_conflict');
    this.receipts.set(key,id);this.save();
   });}
-  catch(e){row.status=(kind==='image'&&['picture_unavailable','picture_channel_unavailable'].includes(e.code))||(kind==='quote'&&e.code==='quote_source_unavailable')?'not_submitted':'unknown';row.updatedAt=this.now();this.save();throw e;}
-  if(result?.queuedUnconfirmed===true&&result.nativeConfirmed!==true)this.queuedKeys.add(key);
-  if(result?.nativeConfirmed===true)this.receipts.delete(key);
-  row.status=result?.nativeConfirmed===true?'native_confirmed':'unknown';row.updatedAt=this.now();this.save();
+  catch(e){row.status=e.code==='reply_origin_changed'||(kind==='image'&&['picture_unavailable','picture_channel_unavailable'].includes(e.code))||(kind==='quote'&&e.code==='quote_source_unavailable')?'not_submitted':'unknown';row.updatedAt=this.now();this.save();throw e;}
+  if(result?.nativeConfirmed===true){
+   row.status='native_confirmed';this.receipts.delete(key);
+  }else if(result?.nativeFailed===true&&this.receipts.has(key))row.status='native_failed';
+  else{
+   row.status='unknown';
+   if(result?.queuedUnconfirmed===true)this.queuedKeys.add(key);
+  }
+  row.updatedAt=this.now();this.save();
   return result;
  }
  pendingReceipts(){
@@ -97,6 +102,7 @@ class SendJournal{
   const row=this.rows.find(r=>r.key===key);
   if(row?.status!=='unknown'||this.receipts.get(key)!==id)return;
   if(result?.nativeConfirmed===true){row.status='native_confirmed';this.receipts.delete(key);this.queuedKeys.delete(key);}
+  else if(result?.nativeFailed===true){row.status='native_failed';this.queuedKeys.delete(key);}
   else if(result?.queuedUnconfirmed===true&&!this.queuedKeys.has(key))this.queuedKeys.add(key);
   else return;
   row.updatedAt=this.now();this.save();
@@ -150,6 +156,13 @@ class SendJournal{
   return parts.length?{content:parts.join('\n\n'),status:allConfirmed?'sent':'submitted'}:null;
  }
  matchesChat(chatHash,chatId){return chatHash===hash([this.accountHash,chatId]);}
- snapshot(){if(this.broken)throw failure('send_journal_unavailable');return this.rows.slice(-10).reverse().map(({key,chatHash,kind,partIndex,partCount,status,updatedAt})=>({chatHash,kind,partIndex,partCount,status:this.queuedKeys.has(key)?'queued_unconfirmed':status,updatedAt}));}
+ snapshot(){
+  if(this.broken)throw failure('send_journal_unavailable');
+  return this.rows.slice(-10).reverse().map(({key,chatHash,kind,partIndex,partCount,status,updatedAt})=>({
+   chatHash,kind,partIndex,partCount,updatedAt,
+   status:status==='native_failed'?'unknown':this.queuedKeys.has(key)?'queued_unconfirmed':status,
+   ...status==='native_failed'?{evidence:status}:{}
+  }));
+ }
 }
 module.exports={SendJournal};

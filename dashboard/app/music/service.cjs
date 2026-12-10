@@ -93,6 +93,6 @@ function createMusicManager({dataDir,safeStorage,stopWechat=async()=>{},openAuth
   if(action==='configure'){if(p.consent!==true)throw fail('consent_required');service.validate(p);await stopWechat();return {ok:true,state:service.configure(p),message:'QQ音乐设置已加密保存。请到微信接入重新开启自动回复。'};}
   if(action==='check'){const evidence=await service.lookup('搜歌：晴天');const reason=({not_configured:'请先填写并保存QQ音乐官方Key。',disabled:'请先启用QQ音乐查询。',connection_invalid:'本机加密连接暂时不可读。',unauthorized:'官方授权未通过，请检查本机Key。',rate_limited:'官方请求较多，请稍后重试。',busy:'本机查询较多，请稍后再试。',timeout:'官方搜索等待超时。',empty:'没有找到合适歌曲。'})[evidence?.status]||'官方服务暂时没有返回可用结果。';return {ok:evidence?.status==='ok',state:service.status(),evidence,message:evidence?.status==='ok'?'QQ音乐搜索已返回实际歌曲；未调用DeepSeek，也未发微信。':'尚未取得搜索结果：'+reason};}
   throw fail('settings');
- }catch(e){return {ok:false,state:service.status(),message:({settings:'请检查启用选项与推荐数量。',key_required:'请只在本页填写QQ音乐官方Key；留空可沿用已存Key。',consent_required:'请先确认音乐搜索关键词的发送范围。',secure_storage:'Windows本机加密当前不可用，未保存。',cancelled:'本次查询已取消。'})[e.code]||'操作未完成，请检查本机连接；没有输出密钥。'};}}};
+ }catch(e){return {ok:false,state:service.status(),message:({settings:'请检查启用选项与推荐数量。',key_required:'请只在本页填写QQ音乐官方Key；留空可沿用已存Key。',consent_required:'请先确认音乐搜索关键词的发送范围。',secure_storage:'系统加密存储当前不可用，未保存。',cancelled:'本次查询已取消。'})[e.code]||'操作未完成，请检查本机连接；没有输出密钥。'};}}};
 }
 module.exports={MusicService,createMusicManager,officialSearch};

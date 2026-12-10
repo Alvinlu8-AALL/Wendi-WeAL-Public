@@ -22,7 +22,7 @@ export interface HistoryContact { username: string; nickname: string | null; rem
 export interface HistorySession { username: string; summary: string | null; timestamp: number; unread_count: number | null }
 export interface MessagePage { data: HistoryMessage[]; next_cursor: string | null; source_ids: string[]; data_mode: string }
 export interface CurrentConnection { account_id: string | null; revision: string; selection_required: boolean; identity_verified: boolean }
-export interface Bootstrap { current_connection: CurrentConnection; status: { product: string; version: string; stage: string; api_enabled: boolean; real_wechat_verified: boolean }; accounts: Account[]; tokens: TokenInfo[]; capabilities: Capability[]; api_address: string | null; bindings: ClientBinding[]; key_statuses: KeyStatus[]; audio_assets: AudioAsset[]; image_assets: ImageAsset[]; file_assets:FileAsset[]; operations: Operation[]; history_sources: HistorySource[] }
+export interface Bootstrap { current_connection: CurrentConnection; status: { product: string; version: string; stage: string; api_enabled: boolean; real_wechat_verified: boolean; platform?: string; local_drafts?: boolean }; accounts: Account[]; tokens: TokenInfo[]; capabilities: Capability[]; api_address: string | null; bindings: ClientBinding[]; key_statuses: KeyStatus[]; audio_assets: AudioAsset[]; image_assets: ImageAsset[]; file_assets:FileAsset[]; operations: Operation[]; history_sources: HistorySource[] }
 export const desktopAvailable = isTauri();
 export async function command<T>(name: string, args?: Record<string, unknown>): Promise<T> {
   if (!desktopAvailable) throw new Error('当前为界面预览，未连接 Tauri 本机核心；不能执行管理操作。');

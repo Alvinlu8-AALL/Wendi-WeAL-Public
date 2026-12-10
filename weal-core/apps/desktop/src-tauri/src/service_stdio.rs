@@ -39,7 +39,34 @@ pub(super) fn pipes_available() -> bool {
     is_pipe(STD_INPUT_HANDLE) && is_pipe(STD_OUTPUT_HANDLE)
 }
 
-#[cfg(not(windows))]
+#[cfg(unix)]
+fn inherited_pipe(stream: impl std::os::fd::AsFd) -> bool {
+    use std::os::unix::{fs::FileTypeExt, net::UnixStream};
+
+    let Ok(fd) = stream.as_fd().try_clone_to_owned() else {
+        return false;
+    };
+    let file = std::fs::File::from(fd);
+    let Ok(metadata) = file.metadata() else {
+        return false;
+    };
+    let kind = metadata.file_type();
+    if kind.is_fifo() {
+        return true;
+    }
+    // Node creates connected Unix-domain sockets for its child stdio pipes.
+    kind.is_socket()
+        && UnixStream::from(std::os::fd::OwnedFd::from(file))
+            .peer_addr()
+            .is_ok()
+}
+
+#[cfg(unix)]
+pub(super) fn pipes_available() -> bool {
+    inherited_pipe(io::stdin()) && inherited_pipe(io::stdout())
+}
+
+#[cfg(not(any(unix, windows)))]
 pub(super) fn pipes_available() -> bool {
     false
 }
@@ -165,6 +192,27 @@ mod tests {
             parse(&["--service-stdio", "--data-directory", "Bot Profile"]).unwrap(),
             std::env::current_dir().unwrap().join("Bot Profile")
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn accepts_unix_child_stdio_but_rejects_regular_files_and_network_sockets() {
+        use std::net::{TcpListener, TcpStream};
+        use std::os::unix::net::UnixStream;
+
+        let (pipe_in, pipe_out) = io::pipe().unwrap();
+        assert!(inherited_pipe(&pipe_in));
+        assert!(inherited_pipe(&pipe_out));
+        let (child_in, child_out) = UnixStream::pair().unwrap();
+        assert!(inherited_pipe(&child_in));
+        assert!(inherited_pipe(&child_out));
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        assert!(!inherited_pipe(std::fs::File::open(manifest).unwrap()));
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let connection = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (_server, _) = listener.accept().unwrap();
+        assert!(!inherited_pipe(connection));
     }
 
     #[test]

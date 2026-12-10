@@ -5,7 +5,6 @@ const {LearnedStyle,stylePolicy}=require('../ai/learned-style.cjs');
 const {shouldLeaveAcknowledgementQuiet}=require('../ai/turn-taking.cjs');
 const PHOTO_JOIN_MS=8000;
 const PHOTO_POLL_GRACE_MS=900; // Match on message timestamps; allow one poll for a photo in transit.
-const {NativeTransport}=require('./transport.cjs');
 const {localBase}=require('../wechat-test/alpha-client.cjs');
 const {createReceiverMonitor}=require('./receiver-monitor.cjs');
 const {SendJournal}=require('./send-journal.cjs');
@@ -31,6 +30,7 @@ const {videoFrames}=require('../video/frames.cjs');
 const TESTER='应用管理员';
 const backendProfiles=require('./backend-provider.cjs');
 const ERRORS={werc_receiver_offline:'WeRC 已断开微信原生接收，请在 WeRC 的连接页连接当前微信，再开启温迪监听。',werc_status_unavailable:'暂时无法核实 WeRC 的微信接收状态，请检查 WeRC 本机服务后再开启监听。',send_journal_unavailable:'发送记录无法安全保存，已停止；不会继续发送或自动清空记录。',send_already_recorded:'这条气泡已有发送记录，已阻止再次提交；请先核对原结果。',send_journal_conflict:'发送内容与原记录不一致，已阻止再次提交。',daily_budget_unavailable:'每日额度记录不可用，已停止；请检查本机备份，不会自动清零额度。',pair_missing:'未找到原来绑定的小号和管理员私聊，请先恢复本机加密的 Alpha 绑定。',native_unavailable:'没有找到与已绑定小号匹配的受支持微信，请确认电脑版微信已登录。',native_operation_failed:'原生微信连接没有完成，已停止。请查看本机诊断；不会改用屏幕点击。',account_not_unique:'没有找到唯一匹配的小号进程，已停止。',account_mismatch:'当前微信账号与绑定小号不同，已停止。',native_timeout:'原生操作等待超时，结果尚未确认，已停止且不会重发。',native_exited:'原生连接已退出，已停止自动回复。',send_unconfirmed:'原生发送结果未确认，已停止，不会自动重发。',cleanup_pending:'原生任务尚在清理，请保持微信打开，清理完成前不要重新连接。',native_queue_overflow:'微信事件队列溢出，已停止，避免漏认或重复回复。',ai_settings_changed:'AI 设置发生变化，请重新连接原生微信通道。',consent_required:'请先确认当前回复范围并使用已保存的 AI 设置。',paused:'回复规则已暂停或关闭私聊，请先恢复。',session_limit:'本次连接已处理200条，已停止；需要时重新开启。',reply_capability_expired:'该消息的回复时限已过，已停止且不会重发。'};
+Object.assign(ERRORS,require('./werc-client.cjs').replyAccessErrors);
 const error=code=>Object.assign(Error(ERRORS[code]||ERRORS.native_operation_failed),{code});
 const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_.-]{1,127}$/.test(x)&&!['filehelper','weixin','fmessage'].includes(x);
 function legacyPeer(dataDir,safeStorage){
@@ -56,7 +56,7 @@ function legacyPrivatePair(dataDir,safeStorage){
   return {account,peer:b.peerId};
  }catch{const e=error('pair_missing');e.pairDiagnostic=diagnostic;throw e;}
 }
-function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=null,safeStorage,getConfig,notice=()=>{},makeTransport=o=>new NativeTransport(o),getPair=()=>loadPair(dataDir,safeStorage),getLegacyPeer=()=>legacyPeer(dataDir,safeStorage),getExamples=()=>[],getMemory=()=>null,getMusic=()=>null,makeAi=()=>new AiClient({directory:path.join(dataDir,'AI 本机连接'),safeStorage,getConfig,getExamples,requestLimit:200}),now=Date.now,accessDefault='selected',makeReceiverMonitor=createReceiverMonitor,scheduleReconnect=setTimeout,clearReconnect=clearTimeout}){
+function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=null,safeStorage,getConfig,notice=()=>{},makeTransport=o=>process.platform==='darwin'?require('./werc-transport.cjs').createWechatTransport(o):new (require('./transport.cjs').NativeTransport)(o),getPair=()=>loadPair(dataDir,safeStorage),getLegacyPeer=()=>legacyPeer(dataDir,safeStorage),getExamples=()=>[],getMemory=()=>null,getMusic=()=>null,makeAi=()=>new AiClient({directory:path.join(dataDir,'AI 本机连接'),safeStorage,getConfig,getExamples,requestLimit:200}),now=Date.now,accessDefault='selected',makeReceiverMonitor=createReceiverMonitor,scheduleReconnect=setTimeout,clearReconnect=clearTimeout}){
  const recordStage=require('../runtime-log.cjs').trackConnection(path.join(dataDir,'微信原生连接'),ERRORS);
  let state={stage:'idle',transport:'native',tester:TESTER,connected:false,mode:null,received:0,replied:0,skipped:0,message:'使用免费原生通道连接温迪小号。',error:null,backendName:backendProfiles.selectedBackend(dataDir)==='weal'?'WeAL':'WeRC',backendChoices:backendProfiles.backendChoices(dataDir)};
  let backendSwitching=false;
@@ -135,6 +135,10 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
    }
    return result;
   }catch(e){
+   if(e.code==='reply_origin_changed'){
+    clients.get(item.chatId)?.clear?.();
+    await worker.request('discard',{messageId:item.messageId}).catch(()=>{});
+   }
    if(worker?.backend==='werc'&&e.code==='werc_send_unconfirmed'){
     await getMemory()?.uncertain?.(item);
     clients.get(item.chatId)?.clear?.();
@@ -191,6 +195,8 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
   if(stopping)return stopping;
   const code=e.code||e.message||'native_operation_failed',message=ERRORS[code]||ERRORS.native_operation_failed;
   const intent=['werc_receiver_offline','werc_status_unavailable'].includes(code)?recovery:null;
+  const checkpoint=intent && transport?.receiveCheckpoint?.();
+  if(checkpoint)intent.receiveCheckpoint=checkpoint;
   await stop(message,!!intent);
   if(intent&&recovery===intent&&state.stage==='paused'){waitForWerc(intent,code);return;}
   if(state.stage==='paused'&&!transport)update({error:code in ERRORS?code:'native_operation_failed',message,...code==='send_journal_unavailable'&&journal?.lastFailure?{lastIssue:{phase:'send_journal',...journal.lastFailure,at:now()}}:{}});
@@ -525,9 +531,9 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
   parts=parts||[reply];
   const quoteWorker=transport;
   const canPrepare=state.mode==='ai' && (quoteWorker?.wantsNativeQuote?.(item) ||
-    !item.quote && !!quoteWorker?.quoteBinding && quoteWorker.quoteBinding.chatId===item.chatId && quoteWorker.quoteBinding.expiresAt>now());
+    !item.quote && !item.mediaType && !!quoteWorker?.quoteBinding && quoteWorker.quoteBinding.chatId===item.chatId && quoteWorker.quoteBinding.expiresAt>now());
   let readyQuote=false;
-  if(canPrepare && !item.mediaType){
+  if(canPrepare){
    active(g);
    if(replyPermit(item)!==permit){clientDiscard(item);return;}
    readyQuote=await quoteWorker.prepareNativeQuote(item.messageId);
@@ -670,6 +676,9 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
     if(sticker)sticker[stickerLink]={answered:true,grant:item.stickerGrant,prepaid:true};
    }
   }},onError:async e=>{if(g!==epoch)return;
+   if(e.code==='reply_origin_changed'){
+    update({stage:'listening',skipped:state.skipped+1,lastIssue:{phase:'send',code:e.code,at:now()},message:'WeAL 已无法核对这条来信与当前连接，本条回复未提交。继续监听新消息。'});return;
+   }
    if(mode==='ai'&&e.code==='picture_channel_unavailable'){update({stage:'listening',pictureStage:'unavailable',skipped:state.skipped+1,lastIssue:{phase:'picture_channel',code:e.code,at:now()},message:'WeRC 当前连接未提供可用的后台发图能力，本条没有发送图片或配文。'});return;}
    if(mode==='ai'&&['quote_source_unavailable','quote_result_unknown','quote_rejected'].includes(e.code)){
     update({stage:'listening',skipped:state.skipped+1,lastIssue:{phase:'quote',code:e.code,at:now()},message:e.code==='quote_source_unavailable'?'引用视图已失效，本条未提交。':e.code==='quote_rejected'?'WeRC 拒绝了本次引用，继续监听。':'引用发送结果未知，本条不重发，继续监听。'});return;
@@ -704,7 +713,8 @@ function createNativeManager({window,dataDir,contentDir=dataDir,contextRouter=nu
    worker.groupSceneGrant=id=>contextRouter.run({chatId:id},()=>sceneGrant(id));
   }
   worker.groupChanceFor=id=>g===epoch&&mode==='ai'?ensureAccess().groupChance(id):0;worker.on('chat-seen',v=>{if(g===epoch){ensureAccess().observe(v);update({});}});worker.on('image-diagnostic',v=>{if(g===epoch)update({imageDownload:{code:v.code,success:v.success,report:v.report}});});worker.on('emoticon-diagnostic',v=>{if(g!==epoch)return;const d={};if(['sticker_hash_mismatch','invalid_gif','invalid_media','unexpected_media_type','asset_mismatch','too_large','empty_response','sticker_source_unavailable','invalid_attachment','download_timeout','download_failed'].includes(v.reason))d.reason=v.reason;if(['wxapp','vweixinf','vweixin','qpic','weixin','other','unknown'].includes(v.cdnFamily))d.cdnFamily=v.cdnFamily;if(['metadata','request','response','bytes','integrity','downloaded','http_error','original_request'].includes(v.stage))d.stage=v.stage;for(const k of ['length','bytes','httpStatus','nativeHttpStatus'])if(Number.isInteger(v[k])&&v[k]>=0&&v[k]<=2097153)d[k]=v[k];for(const k of ['hasEmoji','hasCdn','hasEncrypted','hasThumbnail','hasMd5','originAllowed','matches'])if(typeof v[k]==='boolean')d[k]=v[k];update({emoticonDiagnostic:{...state.emoticonDiagnostic,...d}});});worker.on('document-diagnostic',v=>{if(g===epoch)update({documentDownload:{code:v.code,success:v.success,report:v.report}});});worker.on('incoming',v=>incoming(v,g));worker.on('failure',code=>{if(g===epoch)void fail(error(code));});
-  try{const result=await worker.request('connect',{account:pair.account,peer:pair.peer,scope,private:mode==='fixed'||getConfig().privateReply!==false,groups:mode==='ai'&&getConfig().groupReply===true,name:getConfig().name||'温迪'},45000);if(g!==epoch)throw error('paused');if(mode==='ai'&&payload.consent===true)rememberConsent(stamp);if(worker.backend==='werc'&&mode==='ai'&&remembered(stamp))recovery={stamp,rules:rulesHash,attempts:0};update({...(retryIntent?.offlineSince?{receiveInterruption:{start:retryIntent.offlineSince,end:now()}}:{}),stage:'listening',connected:true,retryAt:null,...(mode==='ai'?{rememberedConsent:true}:{}),backgroundQuote:result.backgroundQuote===true,positionQuotes:result.positionQuotes===true,version:result.version,backendName:result.backendName||null,message:mode==='collection'?'正在静默接收绑定大号的收藏表情。':mode==='fixed'?'原生通道已就绪。请在五分钟内从手机大号给温迪发一句普通消息。':'AI 已连接微信：按当前授权和触发规则回复；群聊真正 @ 按微信账号判断，最多五路并行。'});void refreshNames().catch(()=>{});
+  const resumeReceive=retryIntent?.receiveCheckpoint;
+  try{const result=await worker.request('connect',{account:pair.account,peer:pair.peer,scope,...(resumeReceive?{resumeReceive}:{}),...(worker.backend==='werc'?{requireReply:mode!=='collection'}:{}),private:mode==='fixed'||getConfig().privateReply!==false,groups:mode==='ai'&&getConfig().groupReply===true,name:getConfig().name||'温迪'},45000);if(g!==epoch)throw error('paused');if(mode==='ai'&&payload.consent===true)rememberConsent(stamp);if(worker.backend==='werc'&&mode==='ai'&&remembered(stamp))recovery={stamp,rules:rulesHash,attempts:0};update({...(retryIntent?.offlineSince?{receiveInterruption:{start:retryIntent.offlineSince,end:now()}}:{}),stage:'listening',connected:true,retryAt:null,...(mode==='ai'?{rememberedConsent:true}:{}),backgroundQuote:result.backgroundQuote===true,positionQuotes:result.positionQuotes===true,version:result.version,backendName:result.backendName||null,message:mode==='collection'?'正在静默接收绑定大号的收藏表情。':mode==='fixed'?'原生通道已就绪。请在五分钟内从手机大号给温迪发一句普通消息。':'AI 已连接微信：按当前授权和触发规则回复；群聊真正 @ 按微信账号判断，最多五路并行。'});void refreshNames().catch(()=>{});
    if(mode==='ai')receiverMonitor=makeReceiverMonitor({request:()=>worker.request('health',{},5000),isIdle:()=>g===epoch&&transport===worker&&state.connected===true&&state.activeChats===0&&!(worker.pending?.size>0),onResult:result=>{if(g===epoch&&transport===worker&&state.connected)update({receiverHealth:result});},now});
    notice({kind:'ready',text:'温迪已连接'});guard=setInterval(()=>{try{allowed();if(mode==='collection'&&!stickerCapture().waiting){void stop('收藏接收已结束，自动回复仍关闭。');return;}if(mode==='ai'&&routing()!==rulesHash){void stop('回复范围已更改，请重新开启以应用新规则。');return;}}catch(e){void fail(e);}},500);if(mode==='fixed')fixedTimer=setTimeout(()=>{if(g===epoch)void stop('五分钟内未完成固定回复，已停止。下次可直接发送普通消息，无需口令。');},300000);}
   catch(e){if(g===epoch)await fail(e);throw e;}
