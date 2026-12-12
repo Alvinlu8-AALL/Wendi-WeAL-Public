@@ -4,12 +4,14 @@ const macDataPages=['messages','outbox','overview','capabilities'];
 const icon=(key)=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+(shapes[key]||shapes.messages)+'"/></svg>';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let prefs,filter='all',draft='',pending=false;
-const page=()=>pages.includes(location.hash.slice(1))?location.hash.slice(1):pages[0];
+const visiblePages=()=>window.wealMode?.pages(pages)||pages;
+const simpleMode=()=>window.wealMode?.get()==='simple';
+const page=()=>visiblePages().includes(location.hash.slice(1))?location.hash.slice(1):visiblePages()[0];
 const t=k=>strings[k]?.[prefs.locale]||k;
 const btn=(key,act,disabled=false,secondary=false)=>'<button class="'+(secondary?'secondary':'primary')+'" data-act="'+act+'" '+(disabled?'disabled':'')+'>'+t(key)+'</button>';
 const link=(key,label)=>'<a class="link" href="#'+key+'">'+t(label)+' <span aria-hidden="true">↗</span></a>';
 const panel=(title,inside)=>'<section class="panel"><h2>'+t(title)+'</h2>'+inside+'</section>';
-let service={online:false,statusUnavailable:true,bots:[],rows:[],events:[],total:0,port:5042},busy=false,activeOperation='',polling=null,notice='',query='',botName='';
+let service={online:false,statusUnavailable:true,bots:[],rows:[],events:[],total:0,port:5042},busy=false,activeOperation='',polling=null,notice='',query='',botName='温迪',botAccessDraft=null;
 let selectedInstallation='',apiPort=5042,portDirty=false,diagnostic=null;
 let installation=null;
 let speechBusy=false,speechText='',speechStatus='';
@@ -26,7 +28,7 @@ function view(route,s){
  if(route==='management')return '<iframe id="managementFrame" class="management-frame" title="WeAL 管理工具" src="management/index.html" allow="clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads"></iframe>';
  if(route==='speech')return panel('speech','<p>'+t('wavFormat')+'</p>'+btn('asrChoose','asrChoose',speechBusy)+'<p role="status">'+(speechStatus?t(speechStatus):'')+'</p>'+(speechText?'<p class="asr-text">'+esc(speechText)+'</p>':''));
  const status=t(s.statusUnavailable?'stateUnavailable':s.online?'running':'offline');
- const server='<section class="service-banner"><div class="service-copy"><h2>'+t('service')+'</h2><strong class="service-state" data-online="'+s.online+'"><i></i>'+status+'</strong><code>127.0.0.1:'+s.port+'</code></div><div class="service-action">'+btn(s.online?'shutdown':'startup',s.online?'stop':'start',busy,s.online)+'</div></section>';
+ const server='<section class="service-banner"><div class="service-copy"><h2>'+t(window.backend.mac?'wxApi':'service')+'</h2><strong class="service-state" data-online="'+s.online+'"><i></i>'+status+'</strong><code>127.0.0.1:'+s.port+'</code></div><div class="service-action">'+btn(s.online?'shutdown':'startup',s.online?'stop':'start',busy,s.online)+'</div></section>';
  const nativeStatus=t(s.statusUnavailable?'stateUnavailable':window.backend.mac&&s.messageBridge?.phase==='connected'?'bridgeBound':s.native?.connected?'nativeConnected':s.connecting?'connectingWechat':'nativeDisconnected');
  const errors=(s.native?.error||s.resumeError)?'<p class="error-code">'+esc(t('wechatConnectFailed'))+'</p>':'';
  const metric=(route,key,value)=>'<a class="metric" href="#'+route+'">'+icon(route)+'<span>'+t(key)+'</span><strong>'+esc(value)+'</strong><i aria-hidden="true">↗</i></a>';
@@ -34,7 +36,8 @@ function view(route,s){
   const apiProblem=s.apiError?'<p role="status">'+esc(t(s.apiError))+'</p>':'';
   const cancelRestore=s.resumeApi&&!s.online?btn('disableApiRestore','stop',busy,true):'';
   const port=panel('apiPort','<input id="apiPort" type="number" min="1024" max="65535" value="'+apiPort+'" '+(s.online?'disabled':'')+'><p>'+t('macLocalApi')+'</p>'+apiProblem+cancelRestore);
-  return macLocalView(s)+macNativeView(s)+macSelectionView(s)+server+port+macBridgeView(s);
+  const advanced='<details data-wx-fold="diagnostics" '+(s.apiError||s.selection?.pending?'open':'')+'><summary>'+t('wxAdvanced')+'</summary>'+port+macLocalView(s)+macNativeView(s)+macSelectionView(s)+'</details>';
+  return server+'<p>'+t('wxLocalOnly')+'</p>'+macBridgeView(s)+(simpleMode()?'':advanced);
  }
  if(route==='overview')return server+'<div class="metrics">'+metric('connection','hero',nativeStatus)+metric('bots','bots',s.bots.filter(b=>!b.revoked).length)+metric('messages','messages',s.total)+'</div>'+errors+panel('events',s.events.length?'<ol class="records">'+s.events.map(e=>'<li><b>'+t('event_'+e.kind)+'</b><time>'+esc(new Date(e.at).toLocaleString(prefs.locale))+'</time></li>').join('')+'</ol>':'<p class="blank-state">'+t('noActivity')+'</p>');
  if(route==='connection'){
@@ -43,11 +46,19 @@ function view(route,s){
   return server+panel('hero','<p class="native-state">'+nativeStatus+'</p>'+errors+(s.accountLabel?'<p>'+esc(s.accountLabel)+'</p>':'')+detected+'<p>'+t(s.autoConnect?'autoConnectOn':'autoConnectOff')+'</p><div class="actions">'+btn(s.autoConnect?'disableAutoConnect':'enableAutoConnect','autoConnect',busy,true)+btn('detectWechat','detectWechat',busy,true)+btn(activeOperation==='connect'||s.connecting?'connectingWechat':s.native?.connected?'disconnectNative':'connectNative',s.native?.connected?'disconnect':'connect',busy||s.connecting)+'</div>')+panel('apiPort','<input id="apiPort" type="number" min="1024" max="65535" value="'+apiPort+'" '+(s.online?'disabled':'')+'><p>'+t('apiNote')+'</p>');
  }
  if(route==='bots'){
+  const access=botAccessDraft || (s.canSend?(s.canReadChatNames?'reply-directory':'reply'):'status');
+  const option=(value,key)=>'<option value="'+value+'" '+(access===value?'selected':'')+'>'+t(key)+'</option>';
   const directoryOptions=window.backend.mac&&s.canReadChatNames
-   ? '<option value="read-directory">'+t('chatReadDirectory')+'</option>'+
-     (s.canSend?'<option value="reply-directory">'+t('chatReplyDirectory')+'</option>':'')
-   : '';
-  return panel('bots','<label>'+t('botName')+' <input id="botName" maxlength="60" value="'+esc(botName)+'"></label><p>'+t('scope')+'</p>'+(s.receiveAccount?'<label>'+t('botAccess')+' <select id="botAccess"><option value="status">'+t('statusOnly')+'</option><option value="read">'+t('chatRead')+'</option>'+(s.canSend?'<option value="reply">'+t('chatReply')+'</option>':'')+directoryOptions+'</select></label>':'')+btn('issue','grant',busy||!s.online||!botName.trim())+'<ol class="records">'+s.bots.map(b=>'<li><b>'+esc(b.label)+'</b>'+(b.revoked?'<span>'+t('revokedGrant')+'</span>':'<button data-revoke="'+esc(b.id)+'">'+t('revoke')+'</button>')+'</li>').join('')+'</ol>');
+   ? option('read-directory','chatReadDirectory')+(s.canSend?option('reply-directory','chatReplyDirectory'):''):'';
+  const reason=s.statusUnavailable?'stateUnavailable':!s.receiveAccount?'pairNeedsWechat':!s.canSend?'pairNeedsSend':null;
+  const quick=window.backend.mac?'<p>'+t('pairScope')+'</p>'+btn('pairWendi','grantWendi',busy||!!reason)+
+   (reason?'<p role="status">'+t(reason)+'</p>':'<p>'+t('pairSteps')+'</p>'):'';
+  const custom='<label>'+t('botName')+' <input id="botName" maxlength="60" value="'+esc(botName)+'" placeholder="温迪"></label><p>'+t('scope')+'</p>'+
+   (s.receiveAccount?'<label>'+t('botAccess')+' <select id="botAccess">'+option('status','statusOnly')+option('read','chatRead')+
+   (s.canSend?option('reply','chatReply'):'')+directoryOptions+'</select></label>':'')+
+   btn('issue','grant',busy||!s.online)+(s.online?'':'<p>'+t('pairNeedsApi')+'</p>');
+  const records='<ol class="records">'+s.bots.map(b=>'<li><b>'+esc(b.label)+'</b>'+(b.revoked?'<span>'+t('revokedGrant')+'</span>':'<button data-revoke="'+esc(b.id)+'">'+t('revoke')+'</button>')+'</li>').join('')+'</ol>';
+  return panel('bots',quick+(!simpleMode()?'<details data-wx-fold="custom-bot"><summary>'+t('customBot')+'</summary>'+custom+'</details>':'')+records);
  }
  if(route==='messages')return panel('messages','<p>'+t(s.messagesUnavailable?'receivedListUnavailable':'recentNative')+'</p><label>'+t('liveFind')+' <input id="search" maxlength="200" value="'+esc(query)+'"></label><div class="actions">'+btn('liveFind','state',busy)+'</div><ol class="records">'+s.rows.map(renderReceived).join('')+'</ol>')+panel('localFiles',(s.archiveUnavailable?'<p>'+t('archiveUnavailable')+'</p>':'')+'<div class="actions">'+btn('localImport','import',busy,true)+btn('liveExport','export',busy,true)+'</div><ol class="records">'+(s.archiveRows||[]).map(r=>'<li><div><b>'+esc(r.chat)+'</b><p>'+esc(r.body)+'</p></div><time>'+esc(r.at)+'</time></li>').join('')+'</ol>');
  if(route==='outbox'){
@@ -75,7 +86,7 @@ function view(route,s){
  return panel('scenery','<div class="skins">'+['wind','city','plain'].map(k=>choice('scenery',k,'<i class="swatch '+k+'"></i>'+t(k),prefs.scenery===k)).join('')+'</div><label class="check"><input type="checkbox" data-setting="decoration" '+(prefs.decoration?'checked':'')+'>'+t('decor')+'</label><label class="check"><input type="checkbox" data-setting="motion" '+(prefs.motion?'checked':'')+'>'+t('motion')+'</label>')+'<div class="cols">'+panel('theme','<div class="choices">'+['light','dark'].map(k=>choice('theme',k,t(k),prefs.theme===k)).join('')+'</div>')+panel('language','<select aria-label="'+t('language')+'" data-setting="locale">'+Object.entries(localeNames).map(([k,v])=>'<option value="'+k+'" '+(k===prefs.locale?'selected':'')+'>'+v+'</option>').join('')+'</select>')+'</div>';
 }
 function choice(field,value,label,sel){return '<button data-field="'+field+'" data-value="'+value+'" aria-pressed="'+sel+'">'+label+'</button>';}
-let lastPage, lastEvent, lastNavLocale;
+let lastPage, lastEvent, lastNavLocale, lastMode;
 function render(){
  const route=page(),s=service,root=document.documentElement;
  root.lang=prefs.locale;Object.assign(root.dataset,{theme:prefs.theme,skin:prefs.scenery,decor:String(prefs.decoration),motion:String(prefs.motion)});
@@ -89,12 +100,16 @@ function render(){
  };
  if(route!==lastPage)window.wealSidebar.reveal(route);
  const content='<article><div class="page-head"><h1>'+t(route)+'</h1></div>'+view(route,s)+'<div role="status" id="notice">'+esc(notice)+'</div></article>';
- if(!document.querySelector('.side-nav')||lastNavLocale!==prefs.locale){
+ if(!document.querySelector('.side-nav')||lastNavLocale!==prefs.locale||lastMode!==simpleMode()){
   const scroll=document.querySelector('.side-nav')?.scrollTop||0;
-  document.querySelector('#app').innerHTML='<header class="mast"><div class="mast-inner"><a class="brand" href="#overview" aria-label="WeAL"><img src="assets/alwe-icon.png" alt=""><span class="brand-type"><b>WeAL</b><small>workspace</small></span></a><span class="build-version">'+esc(window.backend.version||'0.4.7-public-preview')+'</span></div></header><nav class="side-nav" aria-label="'+t('navSections')+'">'+window.wealSidebar.html(navLink,t)+'</nav><main>'+content+'</main>';
-  document.querySelector('.side-nav').scrollTop=scroll;lastNavLocale=prefs.locale;
+  document.querySelector('#app').innerHTML='<header class="mast"><div class="mast-inner"><a class="brand" href="#overview" aria-label="WeAL"><img src="assets/alwe-icon.png" alt=""><span class="brand-type"><b>WeAL</b><small>workspace</small></span></a><span class="build-version">'+esc(window.backend.version||'0.4.7-public-preview')+'</span><div class="interface-mode" role="group" aria-label="'+t('interfaceMode')+'">'+
+   ['simple','professional'].map(mode=>'<button data-interface-mode="'+mode+'" aria-pressed="'+((window.wealMode?.get()||'professional')===mode)+'">'+t(mode==='simple'?'modeSimple':'modeProfessional')+'</button>').join('')+'</div></div></header><nav class="side-nav" aria-label="'+t('navSections')+'">'+window.wealSidebar.html(navLink,t,visiblePages())+'</nav><main>'+content+'</main>';
+  document.querySelector('.side-nav').scrollTop=scroll;lastNavLocale=prefs.locale;lastMode=simpleMode();
  }else if(route!=='management'||lastPage!==route||!document.querySelector('#managementFrame')){
-  document.querySelector('main').innerHTML=content;
+  const main=document.querySelector('main');
+  const folds=route===lastPage ? [...main.querySelectorAll('details[data-wx-fold][open]')].map(el=>el.dataset.wxFold) : [];
+  main.innerHTML=content;
+  if(folds.length)for(const el of main.querySelectorAll('details[data-wx-fold]'))if(folds.includes(el.dataset.wxFold))el.open=true;
  }else{
   // Preserve the management frame, forms and pending requests when a state
   // read that began on the previous page finishes after navigation.
@@ -155,15 +170,15 @@ function stateForPage(result){
 async function action(op,extra={}){
  if(window.backend.mac)extra={view:page(),...macBridgePayload(op),...extra};
  if(busy)return;busy=true;activeOperation=op;notice=op==='connect'?t('connectingWechat'):'';
- const payload={...(op==='autoConnect'?{enabled:!service.autoConnect}:{}),label:botName,query,port:apiPort,installationId:selectedInstallation||document.querySelector('#wechatClient')?.value,...(op==='grant'?{access:document.querySelector('#botAccess')?.value||'status',account:service.receiveAccount}:{}),...extra};render();
- try{if(polling)await polling;const r=await window.backend.action(op,payload);if(!r.ok){notice=op==='start'&&window.backend.mac?t(r.error):['connect','start'].includes(op)?t('wechatConnectFailed'):t('liveError')+' · '+t(r.error);if(op==='state')service={...service,statusUnavailable:true,canSend:false};}else{service=stateForPage(r);notice=op==='connect'?t(r.native?.connected?'wechatConnected':'wechatConnectFailed'):'';if(op==='start')portDirty=false;if(!portDirty)apiPort=r.port;if(r.diagnostic&&(!window.backend.mac||page()==='diagnostics'))diagnostic=r.diagnostic;if(op==='grant'){botName='';notice=t('copied');}}}
+ const payload={...(op==='autoConnect'?{enabled:!service.autoConnect}:{}),label:botName.trim()||'温迪',query,port:apiPort,installationId:selectedInstallation||document.querySelector('#wechatClient')?.value,...(op==='grant'?{access:document.querySelector('#botAccess')?.value||'status',account:service.receiveAccount}:{}),...extra};render();
+ try{if(polling)await polling;const r=await window.backend.action(op,payload);if(!r.ok){notice=op==='start'&&window.backend.mac?t(r.error):['connect','start'].includes(op)?t('wechatConnectFailed'):t('liveError')+' · '+t(r.error);if(op==='state')service={...service,statusUnavailable:true,canSend:false};}else{service=stateForPage(r);notice=op==='connect'?t(r.native?.connected?'wechatConnected':'wechatConnectFailed'):'';if(op==='start')portDirty=false;if(!portDirty)apiPort=r.port;if(r.diagnostic&&(!window.backend.mac||page()==='diagnostics'))diagnostic=r.diagnostic;if(op==='grant'||op==='grantWendi'){notice=t(op==='grantWendi'?'pairCopied':'copied');}}}
  catch{notice=['connect','start'].includes(op)?t('wechatConnectFailed'):t('liveError');}finally{
   busy=false;activeOperation='';render();
   if(window.backend.mac && payload.view!==page() && macDataPages.includes(page()))void action('state');
  }
 }
-document.addEventListener('input',e=>{if(e.target.id==='search')query=e.target.value;if(e.target.id==='botName'){botName=e.target.value;document.querySelector('[data-act=grant]').disabled=busy||!service.online||!botName.trim();}});
-document.addEventListener('change',e=>{if(e.target.id==='wechatClient')selectedInstallation=e.target.value;if(e.target.id==='apiPort'){apiPort=Number(e.target.value);portDirty=true;}if(e.target.dataset.setting)void save(e.target.dataset.setting,e.target.type==='checkbox'?e.target.checked:e.target.value);});
+document.addEventListener('input',e=>{if(e.target.id==='search')query=e.target.value;if(e.target.id==='botName'){botName=e.target.value;const grant=document.querySelector('[data-act=grant]');if(grant)grant.disabled=busy||!service.online;}});
+document.addEventListener('change',e=>{if(e.target.id==='botAccess')botAccessDraft=e.target.value;if(e.target.id==='wechatClient')selectedInstallation=e.target.value;if(e.target.id==='apiPort'){apiPort=Number(e.target.value);portDirty=true;}if(e.target.dataset.setting)void save(e.target.dataset.setting,e.target.type==='checkbox'?e.target.checked:e.target.value);});
 addEventListener('hashchange',()=>{
  if(!prefs)return;
  if(window.backend.mac&&page()!=='diagnostics')diagnostic=null;
@@ -180,3 +195,10 @@ setInterval(async()=>{
  try{const r=await window.backend.action('state',window.backend.mac?{view:page(),query}:{query});if(r.ok){service=stateForPage(r);if(!portDirty)apiPort=r.port;changed=true;}else if(r.error!=='busy'){service={...service,statusUnavailable:true,canSend:false};changed=true;}}catch{service={...service,statusUnavailable:true,canSend:false};changed=true;}finally{if(changed)render();}
  })();try{await polling;}finally{polling=null;}
 },5000);
+
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-interface-mode]');
+ if(!button||busy||!window.wealMode?.set(button.dataset.interfaceMode))return;
+ if(!visiblePages().includes(location.hash.slice(1)))location.hash=visiblePages()[0];
+ render();
+});

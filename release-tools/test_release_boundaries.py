@@ -1,10 +1,20 @@
 """Regression: repository metadata must never enter distribution archives."""
-import tempfile,unittest,zipfile
+import tempfile,unittest,zipfile,re
 from pathlib import Path
 from finalize_release import archive,release_files,check_portable
 from scan_release import scan
+from build_macos import ROOT,app_sources
 
 class ReleaseBoundaries(unittest.TestCase):
+ def test_public_html_scripts_survive_payload_selection(self):
+  for part in ('dashboard','weal'):
+   payload=dict(app_sources(part))
+   html=payload['index.html'].decode()
+   for script in re.findall(r'<script[^>]+src=["\x27]([^"\x27]+)',html):
+    self.assertIn(script,payload,(part,script))
+  payload=dict(app_sources('weal'))
+  for script in ('interface-mode.js','mac/conversation-scope.cjs','mac/wendi-grant.cjs'):
+   self.assertIn(script,payload)
  def test_vcs_metadata_excluded_everywhere(self):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d)/'source';root.mkdir()

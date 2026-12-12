@@ -55,6 +55,15 @@ async function run(){
   step='first render';await until(()=>evaluate("!!document.querySelector('main')?.innerText.trim()").catch(()=>false));
   if(kind==='weal'){
     step='initial state';await until(()=>evaluate("!!prefs && !busy && !polling").catch(()=>false));
+    step='simple mode and public authorization entry';
+    assert.equal(await evaluate('window.wealMode.get()'),'simple');
+    assert.equal(await evaluate("document.querySelectorAll('.side-nav a[href^=\"#\"]').length"),4);
+    await evaluate("location.hash='bots'");
+    await until(()=>evaluate("!!document.querySelector('[data-act=grantWendi]')"));
+    assert.equal(await evaluate("document.querySelector('[data-act=grantWendi]').disabled"),true);
+    step='professional mode';
+    await evaluate("document.querySelector('[data-interface-mode=professional]').click()");
+    await until(()=>evaluate("window.wealMode.get()==='professional' && document.querySelectorAll('.side-nav a[href^=\"#\"]').length>=9"));
   }
   if(kind==='dashboard'){
     step='first-run setup';

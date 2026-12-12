@@ -13,6 +13,15 @@ function setup(t,overrides={}){
  t.after(async()=>{await manager.dispose();fs.rmSync(dataDir,{recursive:true,force:true});});
  return {manager,workers,calls,updates,aiCalls,ai,dataDir,hold(){hold=true;},release(){release?.();},pause(){paused=true;},failSend(){sendFailure=true;},incoming(id='101',text='hello'){workers.at(-1).emit('incoming',{messageId:id,text,receivedAtMs:Date.now()});}};
 }
+test('missing AI configuration reports the model prerequisite after a successful read-only WeChat probe',async t=>{
+ const h=setup(t,{makeAi:()=>({secret:null,load(){},dispose(){}})});
+ const probe=await h.manager.action('probe');
+ assert.equal(probe.ok,true);assert.equal(probe.state.stage,'available');
+ const result=await h.manager.action('connect-ai',{consent:true});
+ assert.equal(result.ok,false);assert.equal(result.state.error,'ai_not_configured');
+ assert.match(result.message,/AI 模型尚未配置/);
+ assert(!h.calls.some(c=>['connect','send','send-part'].includes(c.action)));
+});
 test('a quiet acknowledgement is observed without a model request, outgoing bubble or daily charge',async t=>{
  const observed=[],drafts=[];
  const memory={async prepare(item){return {id:item.messageId,recent:[{role:'assistant',content:'上午好呀，小林',at:item.receivedAtMs-500}]};},

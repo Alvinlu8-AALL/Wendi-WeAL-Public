@@ -23,7 +23,7 @@ HASHES = {
 EXTRA = {'dashboard/app/platform-services.cjs', 'dashboard/app/media/emoticon_frames.py',
          'weal/app/mac/service.cjs','weal/app/mac/local.cjs','weal/app/mac/inspect_wechat.py','weal/app/mac/ui.js'}
 WEAL = {'main.cjs', 'index.html', 'package.json', 'preload.cjs', 'style.css', 'appearance-store.cjs',
-        'locales.js', 'ui.js', 'archive-files.cjs', 'backend.cjs', 'receive-channel.cjs',
+        'locales.js', 'ui.js', 'interface-mode.js', 'archive-files.cjs', 'backend.cjs', 'receive-channel.cjs',
         'outbox.cjs', 'incoming-media.cjs', 'received-media-assets.cjs', 'media-upload.cjs', 'image-codec.cjs', 'received-voice.cjs', 'received-voice-cache.cjs', 'outgoing-media.cjs',
         'asr.cjs', 'voice-codec.cjs', 'speech-ipc.cjs', 'mcp.cjs', 'service-contract.cjs',
         'sidebar-groups.js', 'management-frame.js', 'management-ipc.cjs', 'management-commands.json',

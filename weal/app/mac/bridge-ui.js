@@ -1,5 +1,20 @@
 // All connection secrets remain in the main process / encrypted local store.
 const bridgeTranslations = {
+ wxPolicy:['监听和回复哪些好友或群聊，请在温迪中设置。WeAL 提供账号连接和收发接口，只有获准的应用才能调用。','監聽與回覆哪些好友或群聊，請在溫迪中設定。WeAL 提供帳號連線與收發介面。','Choose chats and reply rules in Wendi. WeAL provides the authenticated account transport.','監視対象と返信ルールは温迪で設定します。WeAL は認証付き接続を提供します。','채팅과 응답 규칙은 Wendi에서 설정하세요. WeAL은 인증된 계정 연결을 제공합니다.'],
+ wxAccountLink:['确认此账号并连接后台','確認此帳號並連線後台','Confirm account and connect backend','アカウントを確認して接続','계정 확인 및 백엔드 연결'],
+ wxReview:['检查已安装的微信','檢查已安裝的微信','Check installed WeChat','インストール済みの WeChat を確認','설치된 위챗 확인'],
+ wxLocalOnly:["本机服务供温迪连接。完成微信登录和账号确认后，在温迪管理聊天名单。", "本機服務供溫迪連線。登入並確認微信帳號後，在溫迪管理聊天名單。", "The local service is for Wendi. Sign in and confirm your WeChat account, then manage chats in Wendi.", "ローカルサービスは Wendi 用です。WeChat のログインとチャット許可が別途必要です。", "로컬 서비스는 Wendi용입니다. 위챗 로그인과 채팅 승인이 별도로 필요합니다."],
+ wxBound:["微信通道已绑定", "微信通道已綁定", "WeChat channel bound", "WeChat 接続設定済み", "위챗 채널 연결됨"],
+ wxSendOff:["未启用发送", "未啟用傳送", "Sending disabled", "送信無効", "전송 꺼짐"],
+ wxSendOn:["已允许发送", "已允許傳送", "Sending allowed", "送信許可済み", "전송 허용"],
+ wxCount:["本次接收记录", "本次接收記錄", "Records received this session", "今回の受信記録", "현재 세션 수신 기록"],
+ wxApi:["温迪连接服务", "溫迪連線服務", "Wendi local service", "Wendi ローカルサービス", "Wendi 로컬 서비스"],
+ wxAdvanced:["高级设置与诊断", "進階設定與診斷", "Advanced settings and diagnostics", "詳細設定と診断", "고급 설정 및 진단"],
+ wxDetected:["检测到微信", "偵測到微信", "WeChat detected", "WeChat を検出", "위챗 감지됨"],
+ wxDisconnected:["微信未连接", "微信未連線", "WeChat disconnected", "WeChat 未接続", "위챗 미연결"],
+ wxLogin:["3 / 3　登录并确认账号", "3 / 3　登入並確認帳號", "3 / 3　Sign in and confirm account", "3 / 3　ログインして確認", "3 / 3　로그인 후 계정 확인"],
+ wxPrepare:["2 / 3　准备接入副本", "2 / 3　準備接入副本", "2 / 3　Prepare a separate copy", "2 / 3　接続用コピーを準備", "2 / 3　연결용 복사본 준비"],
+ wxStart:["1 / 3　选择微信并检查版本", "1 / 3　選擇微信並檢查版本", "1 / 3　Check WeChat", "1 / 3　WeChat を確認", "1 / 3　위챗 확인"],
  bridgeNativeDirectory:['读取本机联系人…','讀取本機聯絡人…','Read local contacts…','ローカル連絡先を取得…','로컬 연락처 읽기…'],
  bridgeNativeDirectoryNote:['仅列出微信已加载的聊天，目录和名称可能不完整或尚未更新。优先显示备注，其次昵称；同名聊天按不同 ID 分别列出。选择后点击“使用所选聊天”。','僅列出微信已載入的聊天，目錄和名稱可能不完整或尚未更新。優先顯示備註，其次暱稱；同名聊天按不同 ID 分別列出。選取後按「使用所選聊天」。','Only chats already loaded by WeChat are listed. Entries and names may be missing or out of date. Remarks take precedence over nicknames; chats with the same name keep separate IDs. Apply your selection below.','WeChat が読み込んだチャットのみ表示します。一覧や名前は不完全、または更新前の場合があります。備考名、ニックネームの順に表示し、同名でも ID ごとに区別します。選択後に適用してください。','위챗에 이미 로드된 대화만 표시합니다. 목록이나 이름이 누락되거나 최신 정보가 아닐 수 있습니다. 메모 이름을 우선 표시하며, 이름이 같아도 ID별로 구분합니다. 아래에서 선택을 적용하세요.'],
  bridgeNativeDirectoryComplete:['已列出微信本机联系人表中的全部可选聊天。优先显示备注，其次昵称；同名聊天按不同 ID 分别列出。选择后点击“使用所选聊天”。','已列出微信本機聯絡人資料表中的所有可選對話。優先顯示備註，其次暱稱；同名對話按不同 ID 分別列出。選取後按「使用所選聊天」。','All selectable chats from the local WeChat contact tables are listed. Remarks take priority over nicknames. Chats sharing a name have separate IDs. Use selected chats to apply your choices.','WeChat のローカル連絡先にある選択可能なチャットをすべて表示しています。備考を表示名より優先し、同名のチャットは ID で区別します。選択後に適用してください。','로컬 위챗 연락처에서 선택할 수 있는 대화를 모두 표시합니다. 메모가 닉네임보다 우선하며 같은 이름의 대화는 ID로 구분합니다. 선택한 뒤 적용하세요.'],
@@ -33,7 +48,7 @@ const bridgeTranslations = {
  bridgeNativeReview:['重新核对兼容性','重新核對相容性','Review compatibility','互換性を再確認','호환성 다시 확인'],
  bridgeNativePrepare:['创建独立接入副本…','建立獨立接入副本…','Create separate client copy…','接続用のコピーを作成…','연결용 별도 복사본 생성…'],
  bridgeNativeForget:['清除接入配置','清除接入設定','Clear setup','接続設定を消去','연결 설정 지우기'],
- bridgeNativeTarget:['当前主要适配 Apple 芯片微信 4.2.1.96（270688）的指定安装包。开发环境为 macOS 27.2.1（26B131），macOS 13 仅为最低编译目标。真实收发和免额外扫码尚未验证。','目前主要適配 Apple 晶片微信 4.2.1.96（270688）的指定安裝包。開發環境為 macOS 27.2.1（26B131），macOS 13 僅為最低編譯目標。真實收發和免額外掃碼尚未驗證。','The primary target is the pinned Apple silicon WeChat 4.2.1.96 (270688) build. Development uses macOS 27.2.1 (26B131); macOS 13 is only the minimum build target. Real messaging and login reuse remain unverified.','主な対象は Apple シリコン向け WeChat 4.2.1.96（270688）の特定ビルドです。開発環境は macOS 27.2.1（26B131）、macOS 13 は最小ビルド対象です。実際の送受信と既存ログインの再利用は未検証です。','주요 대상은 Apple Silicon용 위챗 4.2.1.96(270688)의 지정 빌드입니다. 개발 환경은 macOS 27.2.1(26B131)이며 macOS 13은 최소 빌드 대상입니다. 실제 송수신과 기존 로그인 재사용은 미검증입니다.'],
+ bridgeNativeTarget:["适配目标为 Apple 芯片微信 4.2.1.96（270688）。需核对安装包。", "適配目標為 Apple 晶片微信 4.2.1.96（270688）。需核對安裝包。", "Target: Apple silicon WeChat 4.2.1.96 (270688). The installation must be checked.", "Apple シリコン版 WeChat 4.2.1.96（270688）が対象です。アプリの確認が必要です。", "Apple Silicon 위챗 4.2.1.96(270688)이 대상입니다. 앱 확인이 필요합니다."],
  bridgeNativeSetupNote:['选择应用只核对磁盘中的版本和组件。创建副本需要再次确认，不会自动启动微信或读取聊天。','選擇應用僅核對磁碟中的版本和元件。建立副本需再次確認，不會自動啟動微信或讀取聊天。','Choosing an app reviews files on disk. Creating a copy requires confirmation and does not start WeChat or read chats.','選択時はディスク上のファイルのみ確認します。コピーの作成には確認が必要です。WeChat の起動やチャットの読み取りは行いません。','앱을 선택하면 디스크의 파일만 확인합니다. 복사본 생성에는 확인이 필요하며 위챗을 실행하거나 채팅을 읽지 않습니다.'],
  bridgeNativePrepared:['独立副本位置。连接状态见下方；清除配置不会删除副本。','獨立副本位置。連線狀態見下方；清除設定不會刪除副本。','Prepared copy location. Connection status is shown below; clearing setup keeps the copy.','接続用コピーの場所です。接続状態は下に表示されます。設定を消去してもコピーは残ります。','연결용 복사본 위치입니다. 연결 상태는 아래에 표시되며 설정을 지워도 복사본은 남습니다.'],
  bridgeNativeReviewRequired:['请先选择微信应用并核对兼容性。','請先選擇微信應用並核對相容性。','Choose WeChat and review compatibility first.','先に WeChat を選択し、互換性を確認してください。','먼저 위챗을 선택하고 호환성을 확인하세요.'],
@@ -62,7 +77,7 @@ const bridgeTranslations = {
  bridgeNativeProcessUnverified:['未能核实接入副本的当前进程，连接已停止。','未能核實接入副本目前的程序，連線已停止。','Could not verify the prepared client’s current process. The connection stopped.','接続用コピーの現在のプロセスを確認できず、接続を停止しました。','연결용 복사본의 현재 프로세스를 확인하지 못해 연결을 중지했습니다.'],
  bridgeNativeLaunchUnavailable:['未能启动接入副本，连接尚未建立。','未能啟動接入副本，連線尚未建立。','Could not launch the prepared client. The connection was not established.','接続用コピーを起動できず、接続できませんでした。','연결용 복사본을 실행하지 못해 연결되지 않았습니다.'],
  bridgeNativeTitle:['微信原会话','微信原對話','WeChat conversations','WeChat のチャット','위챗 대화'],
- bridgeNativeConnect:['启动或连接接入副本…','啟動或連接接入副本…','Launch or connect prepared client…','接続用コピーを起動・接続…','연결용 복사본 실행 또는 연결…'],
+ bridgeNativeConnect:['启动或连接微信…','啟動或連接微信…','Launch or connect WeChat…','WeChat を起動・接続…','위챗 실행 또는 연결…'],
  bridgeExternalNote:['已有独立本机消息服务时，可在这里配置。','已有獨立本機訊息服務時，可在這裡設定。','Configure an existing local message service here.','既存のローカルメッセージサービスを設定できます。','기존 로컬 메시지 서비스를 설정할 수 있습니다.'],
  bridgeTitle:['消息接口 · 开发预览','訊息介面 · 開發預覽','Message interface · Development preview','メッセージ接続 · 開発プレビュー','메시지 연결 · 개발 미리보기'],
  bridgeNote:['需要另一个已经可用的本机微信消息服务。本程序目前没有内置适配当前 Mac 微信的底层驱动，填写地址不会自动完成适配。','需要已可用的本機微信訊息服務。目前未內建符合此 Mac 微信的底層驅動。','Requires an already working local WeChat message service. A compatible native Mac WeChat driver is not included. Entering an address does not install one.','動作するローカル WeChat メッセージサービスが必要です。対応するネイティブドライバーは含まれていません。','작동하는 로컬 위챗 메시지 서비스가 필요합니다. 호환되는 네이티브 드라이버는 포함되어 있지 않습니다.'],
@@ -116,7 +131,7 @@ const bridgeTranslations = {
  bridge_idle:['尚未连接消息接口','尚未連接訊息介面','Interface disconnected','未接続','미연결'],
  bridge_connecting:['正在连接本机服务','正在連接本機服務','Connecting to local service','ローカルサービスに接続中','로컬 서비스에 연결 중'],
  bridge_confirm:['已读到接口账号，请在下方确认','已讀取介面帳號，請確認','Interface account received; confirm below','アカウントを確認してください','아래 계정을 확인하세요'],
- bridge_connected:['接口已连接，微信实际收发尚未验证','介面已連接，微信實際收發尚未驗證','Interface connected; real WeChat messaging unverified','接続済み。実際の WeChat 送受信は未検証','연결됨. 실제 위챗 송수신은 미검증'],
+ bridge_connected:["消息通道已绑定。发送结果请查看发件箱回执。", "訊息通道已綁定。傳送結果請查看寄件匣回執。", "Channel bound. Check the outbox for send receipts.", "接続設定済み。送信結果は送信トレイで確認してください。", "채널 연결됨. 전송 결과는 보낸 편지함에서 확인하세요."],
  bridge_reconnecting:['接口已断开，正在重连','介面已中斷，正在重連','Disconnected; reconnecting','再接続中','연결 끊김. 재연결 중'],
  bridge_sleeping:['电脑休眠，连接已暂停','電腦睡眠，連線已暫停','Paused during sleep','スリープ中のため一時停止','절전 중 일시 중지'],
  bridgeDesktopUnreported:['消息服务未提供可供 macOS 核对的微信进程。','訊息服務未提供可供 macOS 核對的微信程序。','The service did not identify a WeChat process for macOS to verify.','サービスから macOS が確認できる WeChat プロセス情報が提供されていません。','서비스가 macOS에서 확인할 위챗 프로세스 정보를 제공하지 않았습니다.'],
@@ -195,26 +210,44 @@ function nativeContactPicker(b, setup) {
  return content;
 }
 function macBridgeView(s) {
+ const simple=typeof window!=='undefined' && window.wealMode?.get()==='simple';
  const b = s.messageBridge || {}, active = !['idle','error',undefined].includes(b.phase);
  if (b.phase !== 'confirm' || (!b.personal && b.directoryAvailable !== true)) {
   contactRevision = null; contactQuery = ''; contactPage = 0; contactSelection.clear();
  }
  const setup = b.nativeSetup;
+ const accountWide=b.accountWide === true || setup?.accountWide === true || (b.personalBundled === true && !setup?.launchOwned);
  if ((setup?.draftContext ?? null) !== nativeDraftContext) {
   nativeDraftContext = setup?.draftContext ?? null;
   nativeChatsDraft = '';
  }
- const setupPanel = setup ? '<section class="panel"><h2>'+t('bridgeNativeSetupTitle')+'</h2><p>'+t('bridgeNativeTarget')+'</p><p>'+t('bridgeNativeSetupNote')+'</p>'+
+ const client=s.localClient;
+ const detected=client?.installed || client?.running;
+ const stage=setup?.prepared?'wxLogin':setup?.reviewed?'wxPrepare':'wxStart';
+ const state=s.statusUnavailable?'stateUnavailable':b.phase==='connected'?
+   (b.onlineReported!==true?'bridgeIdentityOnly':b.personal?'wxBound':'bridgeBound'):
+   active || b.phase==='error'?'bridge_'+b.phase:'wxDisconnected';
+ const summary='<section class="panel"><h2 role="status">'+esc(t(state))+'</h2>'+
+   (client?.installed||client?.running?'<p>'+t('wxDetected')+' '+esc(client.version||'')+(client.build?' ('+esc(client.build)+')':'')+'</p>':'')+
+   (b.phase==='connected'?'<p>'+t('wxCount')+' · '+Number(b.received||0)+'　'+t(b.sendEnabled?'wxSendOn':'wxSendOff')+'</p>':'')+
+   '<p>'+t('wxApi')+' · '+t(s.statusUnavailable?'stateUnavailable':s.online?'running':'offline')+'</p></section>';
+ const setupPanel = setup ? '<section class="panel">'+
+   (!active?'<h2>'+t(stage)+'</h2>':'')+
+   (!setup.prepared && !active?'<p>'+t('bridgeNativeTarget')+'</p><p>'+t('bridgeNativeSetupNote')+'</p>':'')+
+   (!active && !setup.source && b.personalBundled?(detected?btn('wxReview','macNativeReviewClient',busy):btn('bridgeNativeChoose','macNativeChooseClient',busy)):'')+
+   (!active && b.personalBundled && setup.source && !setup.prepared? (setup.reviewed?btn('bridgeNativePrepare','macNativePrepareClient',busy):btn('bridgeNativeReview','macNativeReviewClient',busy)):'')+
+   (!active && setup.prepared && b.personalBundled?btn('bridgeNativeConnect','macPersonalConnect',busy):'')+
+   '<details data-wx-fold="setup"><summary>'+t('bridgeNativeSetupTitle')+'</summary>'+
    (setup.source?'<p><code>'+esc(setup.source)+'</code></p>':'')+
-   btn('bridgeNativeChoose','macNativeChooseClient',busy || active,true)+
-   (setup.source?btn('bridgeNativeReview','macNativeReviewClient',busy || active,true):'')+
-   btn('bridgeNativePrepare','macNativePrepareClient',busy || active || !setup.reviewed)+
+   (setup.source || detected?btn('bridgeNativeChoose','macNativeChooseClient',busy || active,true):'')+
+   (setup.source && (setup.reviewed || setup.prepared)?btn('bridgeNativeReview','macNativeReviewClient',busy || active,true):'')+
+   (setup.prepared?btn('bridgeNativePrepare','macNativePrepareClient',busy || active || !setup.reviewed,true):'')+
    (setup.source?btn('bridgeNativeForget','macNativeForgetClient',busy || active,true):'')+
-   (setup.prepared?'<p>'+t('bridgeNativePrepared')+'</p><code>'+esc(setup.prepared)+'</code>'+
+   (setup.prepared && !accountWide?'<p>'+t('bridgeNativePrepared')+'</p><code>'+esc(setup.prepared)+'</code>'+
      '<label>'+t('bridgeNativeChats')+'<textarea id="nativeChats" maxlength="65536" '+(busy || active || setup.launchOwned?'disabled':'')+'>'+esc(setup.launchOwned?(setup.conversations||[]).join('\n'):nativeChatsDraft)+'</textarea></label>':'')+
    (setup.chatDraftSaved?'<p>'+t('bridgeNativeChatDraftSaved')+'</p>'+
      btn('bridgeNativeClearChatDraft','macNativeClearChatDraft',busy,true):'')+
-   (setup.chatDraftError?'<p role="status">'+esc(t(setup.chatDraftError))+'</p>':'')+
+   '</details>'+(setup.chatDraftError?'<p role="status">'+esc(t(setup.chatDraftError))+'</p>':'')+
    (setup.error?'<p role="status">'+esc(t(setup.error))+'</p>':'')+'</section>' : '';
  const buttons = btn('bridgeSave','macBridgeSave',busy,true) + btn('bridgeConnect','macBridgeConnect',busy || !b.configured || active) +
    btn('bridgeForget','macBridgeForget',busy || !b.configured,true);
@@ -237,7 +270,7 @@ function macBridgeView(s) {
   ? '<p>'+t(resumeNotice)+'</p>'+
     btn(b.autoResume ? 'disableAutoConnect' : 'enableAutoConnect','macBridgeAutoResume',busy,true)
   : '';
- const confirm = b.phase === 'confirm' ? '<code>'+esc(b.candidate)+'</code>'+nativeContactPicker(b, setup)+'<label class="check"><input type="checkbox" id="bridgeConfirmed">'+t('bridgeConfirmLabel')+'</label>'+paneOption+sentTextOption+historyOption+mediaInfo+quoteMediaInfo+sendOption+btn('bridgeBind','macBridgeBind',busy || (b.personal && !setup?.conversations?.length)) : '';
+ const confirm = b.phase === 'confirm' && simple && accountWide ? '<code>'+esc(b.candidate)+'</code><p>'+t('wxPolicy')+'</p><p>'+t('pairBackendConsent')+'</p>'+btn('wxAccountLink','macBridgeBind',busy) : b.phase === 'confirm' ? '<code>'+esc(b.candidate)+'</code>'+(accountWide?'<p>'+t('wxPolicy')+'</p>':nativeContactPicker(b, setup))+'<label class="check"><input type="checkbox" id="bridgeConfirmed">'+t('bridgeConfirmLabel')+'</label>'+paneOption+sentTextOption+historyOption+mediaInfo+quoteMediaInfo+sendOption+btn(accountWide?'wxAccountLink':'bridgeBind','macBridgeBind',busy || (b.personal && !accountWide && !setup?.conversations?.length)) : '';
  const status = '<p role="status">'+t('bridge_'+(b.phase || 'idle'))+'</p>'+
    (['confirm','connected'].includes(b.phase)?'<p>'+t(b.desktopInstanceChecked?'bridgeDesktopChecked':'bridgeDesktopUnreported')+'</p>':'')+
    (b.loginSessionReported && ['confirm','connected'].includes(b.phase)?'<p>'+t('bridgeLoginSessionReported')+'</p>':'')+
@@ -254,10 +287,14 @@ function macBridgeView(s) {
    '<p>'+t('bridgeSelectedAccount')+' <code>'+esc(b.selectedWechatId)+'</code></p>'+
      btn('bridgeClearDesktopAccount','macClearDesktopAccount',busy || active,true) :
    '<p>'+t('bridgeAccountInstructions')+'</p>'+btn('bridgeSelectDesktopAccount','macSelectDesktopAccount',busy || active,true)) : '';
- const native = b.personalBundled || account ? '<section class="panel"><h2>'+t('bridgeNativeTitle')+'</h2>'+account+
-   (b.personalBundled?btn('bridgeNativeConnect','macPersonalConnect',busy || active || !setup?.prepared):'<p>'+t('bridgeNativeUnavailable')+'</p>')+
+ const accountOptions=account && !accountWide?'<details data-wx-fold="account" '+(b.selectedWechatId?'open':'')+'><summary>'+t('bridgeSelectDesktopAccount')+'</summary>'+account+'</details>':'';
+ const native = b.personal || account || !b.personalBundled ? '<section class="panel"><h2>'+t('bridgeNativeTitle')+'</h2>'+accountOptions+
+   (b.personalBundled?'':'<p>'+t('bridgeNativeUnavailable')+'</p>')+
    (b.personal?status:'')+'</section>' : '';
- return setupPanel+native+'<section class="panel"><details '+(b.configured || b.configError || (active && !b.personal)?'open':'')+'><summary>'+t('bridgeTitle')+'</summary><p>'+t(b.personalBundled?'bridgeExternalNote':'bridgeNote')+'</p>'+
+ if(simple && accountWide)return summary+
+   (active?'<section class="panel">'+(b.phase==='confirm'?confirm:'<p>'+t('wxPolicy')+'</p>')+
+    (b.error?'<p role="status">'+esc(t(b.error))+'</p>':'')+btn('bridgeStop','macBridgeStop',busy,true)+'</section>':setupPanel);
+ return summary+(accountWide && b.phase==='connected'?'<section class="panel"><p>'+t('wxPolicy')+'</p></section>':'')+(active?native+setupPanel:setupPanel+native)+'<section class="panel"><details data-wx-fold="external" '+(b.configured || b.configError || (active && !b.personal)?'open':'')+'><summary>'+t('bridgeTitle')+'</summary><p>'+t(b.personalBundled?'bridgeExternalNote':'bridgeNote')+'</p>'+
    '<label>'+t('bridgeUrl')+'<input id="bridgeUrl" type="url" autocomplete="off" maxlength="80" value="'+esc(bridgeUrlDraft ?? b.url ?? 'http://127.0.0.1:58080')+'"></label>'+
    '<label>'+t('bridgeSecret')+'<input id="bridgeToken" type="password" autocomplete="off" maxlength="256" value="'+esc(bridgeTokenDraft)+'"></label>'+
    '<div class="actions">'+buttons+'</div>'+(b.personal?'':status)+
@@ -271,6 +308,12 @@ function macBridgePayload(op) {
   const value = {url: bridgeUrlDraft ?? service.messageBridge?.url, token: bridgeTokenDraft};
   bridgeTokenDraft = ''; return value;
  }
+ if (op === 'macBridgeBind' && typeof window!=='undefined' && window.wealMode?.get()==='simple' &&
+     (service.messageBridge?.accountWide || service.messageBridge?.nativeSetup?.accountWide))
+  return {self:service.messageBridge?.candidate,confirmed:true,
+   sendEnabled:service.messageBridge?.textAvailable===true || service.messageBridge?.quoteAvailable===true,
+   capabilities:{text:service.messageBridge?.textAvailable===true,quote:service.messageBridge?.quoteAvailable===true,
+    kinds:service.messageBridge?.attachmentKinds||[],quoteMediaKinds:service.messageBridge?.quoteMediaKinds||[]}};
  if (op === 'macBridgeBind') return {self: service.messageBridge?.candidate,
   confirmed: document.querySelector('#bridgeConfirmed')?.checked === true,
   compareAccountPane: document.querySelector('#bridgeComparePane')?.checked === true,

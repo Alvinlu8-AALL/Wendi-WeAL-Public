@@ -36,6 +36,7 @@ static BOOL mediaInteger(id value, NSUInteger limit, BOOL allowZero = NO) {
 @interface WEALCapturedSource : NSObject <WEALPersonalSource>
 - (instancetype)initWithSocket:(int)socket target:(WEALDesktopTarget *)target key:(NSString *)key chats:(NSArray *)chats;
 - (void)readAvailable;
+- (BOOL)allowsConversation:(NSString *)chat;
 - (void)drainEvents;
 @end
 
@@ -51,7 +52,7 @@ static BOOL mediaInteger(id value, NSUInteger limit, BOOL allowZero = NO) {
     NSMutableArray<NSData *> *_packets;
     NSUInteger _pendingBytes;
     BOOL _inputClosed, _drainScheduled;
-    BOOL _syncSentText, _syncSentMessages;
+    BOOL _syncSentText, _syncSentMessages, _accountWide;
     NSMutableDictionary<NSString *, WEALCapturedMediaRead *> *_mediaReads;
     NSUInteger _mediaReserved;
     NSArray *_mediaKinds;
@@ -191,6 +192,12 @@ static BOOL mediaInteger(id value, NSUInteger limit, BOOL allowZero = NO) {
     [events loginEndedForScope:old];
     return YES;
 }
+- (BOOL)allowsConversation:(NSString *)chat {
+    if (![chat isKindOfClass:NSString.class] || [chat isEqual:_scope[@"self_id"]]) return NO;
+    auto identifier = weal::identifierBytes(chat);
+    return (weal::person(identifier) || weal::room(identifier)) &&
+        (_accountWide || [_chats containsObject:chat]);
+}
 - (BOOL)acceptEvent:(NSData *)json {
     if (!_scope || !_events || ![_target isSameProcess]) return NO;
     NSDictionary *event = [NSJSONSerialization JSONObjectWithData:json options:0 error:nullptr];
@@ -202,15 +209,15 @@ static BOOL mediaInteger(id value, NSUInteger limit, BOOL allowZero = NO) {
     if ([event[@"weal_capture_media"] isEqual:@YES]) {
         NSDictionary *media = wealMediaEvent(event, _scope);
         NSString *kind = media[@"message"][0][@"data"][@"kind"];
-        return [_chats containsObject:media[@"target_id"] ?: NSNull.null] && wealMediaKindsAllow(_mediaKinds, kind, event[@"file_name"]) &&
+        return [self allowsConversation:media[@"target_id"]] && wealMediaKindsAllow(_mediaKinds, kind, event[@"file_name"]) &&
             [_events receiveMediaHeader:event scope:_scope];
     }
     BOOL ownMessage = [event[@"post_type"] isEqual:@"weal_sent_message"];
     if (ownMessage || [event[@"post_type"] isEqual:@"weal_sent_text"])
         return (ownMessage ? _syncSentMessages : _syncSentText || _syncSentMessages) && [event[@"sender_id"] isEqual:_scope[@"self_id"]] &&
-            [_chats containsObject:event[@"conversation_id"] ?: NSNull.null] && [_events receiveEvent:event scope:_scope];
+            [self allowsConversation:event[@"conversation_id"]] && [_events receiveEvent:event scope:_scope];
     NSString *chat = [event[@"message_type"] isEqual:@"group"] ? event[@"group_id"] : event[@"user_id"];
-    if (![_chats containsObject:chat]) return NO;
+    if (![self allowsConversation:chat]) return NO;
     return [_events receiveEvent:event scope:_scope];
 }
 - (void)drainEvents {
@@ -299,7 +306,9 @@ static BOOL mediaInteger(id value, NSUInteger limit, BOOL allowZero = NO) {
     return YES;
 }
 - (BOOL)subscribe:(NSDictionary *)scope permissions:(NSDictionary *)permissions events:(id<WEALPersonalEvents>)events {
-    if (_scope || !events || !_chats.count) return NO;
+    id accountWide = permissions[@"account_scope"] ?: @NO;
+    if (CFGetTypeID((__bridge CFTypeRef)accountWide) != CFBooleanGetTypeID() ||
+        _scope || !events || (!_chats.count && ![accountWide isEqual:@YES])) return NO;
     NSDictionary *info = [self loginInfo];
     NSDictionary *expected = info ? @{@"self_id":info[@"user_id"], @"login_session_id":info[@"weal"][@"login_session_id"],
                                     @"desktop_instance":_target.instance} : nil;
@@ -308,7 +317,7 @@ static BOOL mediaInteger(id value, NSUInteger limit, BOOL allowZero = NO) {
     NSString *subscription = answer[@"subscription_id"];
     if (![answer[@"scope"] isEqual:scope] || ![subscription isKindOfClass:NSString.class] ||
         ![[NSUUID alloc] initWithUUIDString:subscription]) { [self close]; return NO; }
-    _scope = [scope copy]; _subscription = [subscription copy]; _events = events;
+    _scope = [scope copy]; _subscription = [subscription copy]; _events = events; _accountWide = [accountWide isEqual:@YES];
     _mediaKinds = [permissions[@"attachment_kinds"] isKindOfClass:NSArray.class] ? [permissions[@"attachment_kinds"] copy] : @[];
     _allowHistoryInterval = [permissions[@"recover_messages"] isEqual:@YES];
     _syncSentText = [permissions[@"sync_sent_text"] isEqual:@YES];
@@ -353,7 +362,7 @@ static BOOL mediaInteger(id value, NSUInteger limit, BOOL allowZero = NO) {
 - (void)beginHistoryRead:(NSDictionary *)request interval:(BOOL)interval completion:(void (^)(NSDictionary *))completion {
     if (!completion) return;
     if ((interval ? _intervalRead : _historyRead) || !_scope || !_subscription ||
-        (interval && (!_allowHistoryInterval || ![_chats containsObject:request[@"conversation_id"] ?: NSNull.null]))) {
+        (interval && (!_allowHistoryInterval || ![self allowsConversation:request[@"conversation_id"]]))) {
         completion(nil); return;
     }
     NSDictionary *scope = _scope;
@@ -460,7 +469,7 @@ static BOOL mediaInteger(id value, NSUInteger limit, BOOL allowZero = NO) {
     if (!completion) return;
     if (!NSThread.isMainThread || !_scope || !_subscription || _mediaReads.count >= 6 ||
         !wealValidMediaRequest(request, _scope) ||
-        !wealMediaKindsAllow(_mediaKinds, request[@"kind"], request[@"file_name"]) || ![_chats containsObject:request[@"conversation_id"]]) {
+        !wealMediaKindsAllow(_mediaKinds, request[@"kind"], request[@"file_name"]) || ![self allowsConversation:request[@"conversation_id"]]) {
         dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); }); return;
     }
     NSDictionary *scope = _scope;

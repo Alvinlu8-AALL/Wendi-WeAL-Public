@@ -1,5 +1,77 @@
 # 温迪与 WeAL · macOS 公开预览
 
+## 2026-12-12 · 新 Mac 公开发行候选准备
+
+用户授权将现有成果整理为公开更新并直接发布 GitHub，要求保留已有功能。发行目标 v0.1.4-macos-preview.20261212；不覆盖旧 Release 或 Windows 附件。发行包从提交的公开源码与固定哈希依赖构建，不复制 /Applications 内的运行配置或用户资料。现用微信接入、Bot 授权、账号数据和维护恢复备份独立保留。
+
+核对发现旧打包白名单漏掉 interface-mode.js，已补齐并增加 HTML 脚本打包完整性回归；原生会话/账号范围及授权辅助模块必须随包。新增完整应用检查覆盖 Mac 默认简洁模式、专业模式与离线禁用授权按钮。应用户截图要求，将微信连接页的「温迪连接服务」卡片置顶，保留样式、真实端口和启停按钮，两个模式均可用。
+
+用户报告温迪似乎不能连接。实机只读检查确认 WeAL「微信通道已绑定」，发送接口已允许，本机服务 127.0.0.1:5043；温迪 probe 返回精确版本和账号匹配、stage=available。当前温迪未开启监听且模型未配置，没有新发送。修正模型缺失被映射成原生连接失败的问题：返回 ai_not_configured；工作台未配置模型时引导配置，界面区分后端已核对和监听未开启，不伪造 connected。清理过时的 Mac「后台尚未接通」与 Windows 专用提示。新增回归证明缺少模型时不会尝试连接或发送。
+
+已备份准备发行前的改动与新文件至 ~/Library/Developer/WeAL-Recovery/public-release-20261212。构建与测试结果、最终源码提交、发行附件及链接待完成后补入本节。GitHub CLI 当前无登录，需在候选完整可审查后恢复官方授权再上传；不将旧会话授权视为现存凭据。
+
+## 2026-12-12 · 简洁/专业模式、温迪快捷授权与隔离清理（已装本机，未发布）
+
+WeAL 保留原有头像、主题及页面布局，新增顶部「简洁模式 / 专业模式」。Mac 默认简洁模式，显示微信连接、工作台、Bot 授权与外观；专业模式保留端口、诊断、资料、回执和自定义 Bot 等管理入口。切换仅修改本机界面偏好，不改变授权、账号订阅或连接。原有 Windows 默认专业模式。
+
+Bot 授权页现在直接显示可操作的「生成温迪连接授权」：自动填温迪名称，核对当前原生会话及后台文字发送能力，签发读取/发送权限，可用时带聊天名称权限，并复制原有 API 格式的完整连接配置。专业模式的自定义表单默认填温迪，可继续设置权限；缺少原生会话/发送能力时明确说明原因，不签发假成功。监听和回复哪些聊天仍由温迪管理。
+
+用户已明确批准一次真实授权及导入。实机已完成生成，并在温迪「首次设置」通过「从剪贴板连接 WeAL」核对读取/后台文字回复权限并加密保存。快捷按钮移到折叠区域外，手动粘贴/检查入口保留。此机 Electron 直接读剪贴板未取得内容，已改用标准系统粘贴，再走原有导入、校验与安全存储流程；复制成功不再依赖回读剪贴板权限。复制异常会撤销当次新授权。两次先前失败尝试的授权已撤销，最终温迪授权保留。真实凭据只在本机资料目录；未写入仓库或报告。本轮未开启温迪监听/自动回复，未调用模型、未发送真实微信测试消息。
+
+自动化结果：完整 Node 回归 583 项，580 通过、0 失败、3 项因 Windows 便携运行时条件跳过；使用安装包实际图片/语音编解码器、CPU 离线语音识别和独立桌面身份样本。语音输入为系统合成测试语音。原生 arm64 自有进程协议、账号范围订阅、发送门禁、回执、未知结果幂等验证均通过；不等同真实微信发件验收。授权辅助模块后续针对剪贴板行为的 4 项测试通过；公开发行边界 Python 检查 4 项通过。清理工具 7 项测试通过，覆盖运行依赖、资料/应用/恢复配置保护、符号链接和删除前重查。
+
+已删除三个明确标记的独立验证目录：verification-20261212/test-artifacts、backend-scope-20261212-140007/native-test、backend-scope-20261212-140007/components。仅含合成音频、测试二进制及临时编译输出，共 21 文件、2,775,296 字节。清理前后 WeChat/WeAL/温迪运行进程及四份现用连接配置的摘要完全一致，三款应用严格签名有效；本机 /health 200，未授权 /api/v1/status 401。维护备份、已安装组件、加密账号恢复、Bot 配置、系统权限、密钥串和账号资料未清理。保留无凭据的自动化日志与压缩验证摘要用于交接，不将其放入公开应用。
+
+位置：源码为本仓库；应用 `/Applications/WeAL 公开版.app`、`/Applications/温迪 公开版.app`，当前使用的适配微信 `/Applications/WeChat.app` 为 4.2.1.96（270688），arm64。验证摘要在 `~/Library/Developer/WeAL-Recovery/verification-20261212/verification-summary.json`，原生摘要已汇入该文件；上文旧 native-test/runtime-verification.json 路径因独立样本清理不再存在。临时连接断开不再清空已配对恢复记录；账号/登录/权限变化仍须重新核对。重签后共享数据权限需按系统提示重新登记，不开启完全磁盘访问。
+
+启动：`open "/Applications/WeAL 公开版.app"`、`open "/Applications/温迪 公开版.app"`。通用 Node 回归：`node --test --test-concurrency=2 dashboard/tests/*.test.cjs weal/tests/*.test.cjs`；具备安装包 Python/编解码器及独立媒体/桌面样本时设置 WENDI_TEST_PYTHON、WEAL_VOICE_CODEC_TEST_BINARY、WEAL_IMAGE_CODEC_TEST_BINARY、WEAL_MANAGEMENT_ASR_TEST_MODULE、WEAL_MANAGEMENT_ASR_TEST_WAV、WEAL_TEST_DESKTOP_FIXTURE 可运行对应条件用例。原生重验：`python3 release-tools/test_mac_capture_session.py --out NEW_OUTPUT --arch arm64`。清理测试：`python3 -m unittest discover -s release-tools -p test_cleanup_macos_validation.py`。清理脚本默认只预览，只接受带专用标记的独立样本目录；`--execute` 前仍需核对目录内容，不能用于清空生产 profile。
+
+当前两款本机应用与本次相关源码逐项一致，GitHub Release 未更新。未完成的边界仍包括真实消息/手机送达复验、模型端到端、群聊与真正 @、原生媒体发送及完整 Windows 功能对齐；4.2.1.35 未适配，不能把本机 4.2.1.96 的结果外推。不能承诺所有环境零故障。下一步在明确授权的测试聊天做最少量端到端验收，再按公开发行边界从干净资料构建发布包。
+
+## 2026-12-12 · WeAL 账号后端与温迪聊天策略分工已调整（本机未发布）
+
+WeAL 新连接默认使用明确的账号范围订阅，不再强制选择好友或群聊。温迪继续通过原有策略管理监听名单、群聊触发和模型调用。传输层仍验证账号、登录会话、进程、Bot 令牌、引用来源及任务幂等。旧的限定聊天恢复配置不会自动变成账号范围；只有显式 account_wide 标志允许空聊天列表，原生 account_scope 必须是布尔值。账号范围接收实时新消息，不会因此自动扫描整个账号历史。可选历史补读仍受已观察会话及原有权限约束。
+
+启动 WeAL 后会对已配置且校验通过的微信安装建立身份连接。首次确认账号后加密记住连接及后端权限。自动恢复仅复用同一账号的既有权限，账号变化须重新确认。修改了原生订阅、事件过滤、恢复记录和本机 UI，并更新温迪首次设置说明。现有布局、品牌与主题保留。
+
+实测 /Applications/WeAL 公开版.app 自动启动 /Applications/WeChat.app（4.2.1.96 / 270688）；完成账号确认后，以空聊天名单绑定账号后端，界面显示「微信通道已绑定」及发送能力。退出并重开 WeAL 后，同一微信进程和登录自动恢复，无选群或重复确认。温迪仍需自己的 Bot 收发授权及模型配置。没有运行模型或发送真实测试消息，本轮没有重新验收手机送达或完整 Windows 功能。
+
+验证通过：相关 WeAL Node 回归，新增范围/恢复权限/界面检查，温迪传输/群发现/结构化入站回归；arm64 全部原生组件编译；原生自有进程内的捕获、账号范围空名单订阅、群聊路由、严格布尔标志、取消订阅、登录代际、原生发送模拟、回执及超过4096条未知任务去重。修正两条既有测试断言，分别与已有错误返回中的 reason 字段和 SQLite 任务账本行为对齐。没有将模拟发送当成真实微信发送。
+
+应用在 /Applications。原版微信备份仍在 ~/Library/Developer/WeAL-Recovery/20261212-existing-install/WeChat-original.app。此次备份、编译及无隐私验证报告在 ~/Library/Developer/WeAL-Recovery/backend-scope-20261212-140007。备份应用使用 .app.backup 扩展名，避免与正式应用注册冲突。最终本地签名已严格验证；WeAL 微信共享数据权限为新签名重新登记，未启用完全磁盘访问。源码及本机应用已更新，GitHub Release 未修改。
+
+启动用 `open "/Applications/WeAL 公开版.app"`。Node 回归用 `node --test weal/tests/macos-conversation-scope.test.cjs weal/tests/macos-management-ui.test.cjs weal/tests/macos-onebot.test.cjs weal/tests/macos-sent-records.test.cjs`。原生验证用 `python3 release-tools/test_mac_capture_session.py --out NEW_OUTPUT --arch arm64`。当前已编译的自有测试运行报告为上述维护目录 native-test/runtime-verification.json，实机状态摘要为 installed-verification.json。微信更新覆盖组件、其他微信版本和其他 macOS 构建需要另行核对。
+
+## 2026-12-12 · 用户授权接入既有微信安装，原生通道和账号已恢复
+
+用户明确同意修改并重签 /Applications/WeChat.app。原版完整备份在 ~/Library/Developer/WeAL-Recovery/20261212-existing-install/WeChat-original.app，官方签名核验通过。安装基于同一既有准备器及随包原生组件，保留微信核心完整文件摘要；主程序、加载库和指定辅助程序已按既有策略本地签名。没有操作账号数据目录。WeALPublic/workspace/mac-native-client.json 的 prepared.bundle 指向 /Applications/WeChat.app，4.2.1.96 / 270688；不再运行 ~/Applications 的额外微信。后者已移到维护目录备份。不能声称未经修改的官方应用支持原样附加。
+
+实际遇到旧授权签名与当前 WeAL cdhash 不匹配。经用户授权，在系统「文件与文件夹」移除 WeAL 自己的过期条目并为当前版本重新开启微信共享数据权限，没有开完全磁盘访问。还将维护备份的 WeAL .app 改为 .app.backup 并取消其旧注册，正式入口保持 /Applications/WeAL 公开版.app。此后 13:54:40–41 日志出现 recovery-ready、ipc-directory-available、invitation-received 和 channel-result detail=0。当前微信来自 /Applications，WeAL 已实际报告本次登录账号和会话标识、进程核验通过。用户已扫码登录，联系人目录已载入界面，仅用于选择授权。正在等待用户选择聊天并绑定，代理未发送任何测试消息。
+
+WeAL 服务仍使用本机 5043，health 200，受保护状态请求无凭据返回 401。相关界面与本人发件测试通过（两个 Node 文件）；此前完整 OneBot 回归通过。本轮尚未重新验证消息接收、发送回执或手机送达，不代表 Windows 功能对齐。源码/UI 变更及本机配置均未发布到 GitHub。以后微信自动更新可能替换本机加载组件，WeAL 签名变更也可能需要重新授权。不要再次清理当前接入应用或配置。
+
+启动用 `open "/Applications/WeAL 公开版.app"` 后点「启动或连接微信」。聊天范围由用户选择。自动化回归用 `node --test weal/tests/macos-management-ui.test.cjs weal/tests/macos-sent-records.test.cjs weal/tests/macos-onebot.test.cjs`。维护结果摘要在上述维护目录 result.json，不含账号、联系人或聊天内容。
+
+## 2026-12-12 · 恢复旧通道，核对原版接入缺口
+
+复用了现有 NativeSetup、原生组件及 API，重建 ~/Applications/WeChat-WeAL.app（4.2.1.96 / 270688），配置写入 WeALPublic/workspace/mac-native-client.json。原版 /Applications/WeChat.app 未修改。副本与 WeAL 严格签名核验通过；当前 WeAL API /health 返回 200，受保护状态路径返回 401。三个相关 Node 测试文件通过。修改只读版本检查的窗口焦点条件，制作副本与启动仍由本机界面确认，IPC 主窗口及主 frame 核验保留。备份在 ~/Library/Developer/WeAL-Recovery/20261212-133713，含改动前源码、补丁、应用与副本元数据，不分发。
+
+实际副本启动日志出现 main-loop-ready、control-ready、binding-registered，同时 recovery-unavailable。WeAL 报「接入副本未能提供有效的微信共享目录」，未完成通道。副本进入扫码登录。未读取联系人、未授权聊天、未发送。用户随后明确要求直接使用原版安装，因此已正常退出副本并重开 /Applications/WeChat.app。没有把副本进程运行当成收发完成。
+
+核实 session/personal_wechat.mm 中 WEALOpenPersonalSource 对正在运行的官方应用直接返回 nil。原版接入入口实际返回 state=unavailable / reason=unsupported。现有日志成功项属于经过加载组件的副本，不能声称原版直接接入可复现。直接改动原安装涉及替换官方签名，尚未执行。需先明确用户是否接受修改原安装，或要求保持官方应用不变。后者仍是未实现的原生接入需求。Windows 功能对齐未完成。
+
+## 2026-12-12 · 本机 WeAL 连接页调整，未发布
+
+源码在 weal/app/ui.js、mac/bridge-ui.js 和 mac/service.cjs。对现有公开版应用备份后同步这三个文件，重新临时签名，安装在 /Applications/WeAL 公开版.app。启动用 `open "/Applications/WeAL 公开版.app"`。严格签名检查通过。测试用 `node --test weal/tests/macos-management-ui.test.cjs weal/tests/macos-sent-records.test.cjs weal/tests/macos-onebot.test.cjs`，三个文件的测试通过。
+
+实机显示微信未连接、检测到 4.2.1.96（270688），本机服务 127.0.0.1:5043 运行中。连接步骤前置，端口与诊断折叠。内置只读检查模块独立核对版本、构建和 arm64 核心指纹匹配。自动操作首次检查按钮返回「请先选择微信应用并核对兼容性」，未进入第二步。需复核窗口焦点与当前页面条件。原接入副本已清理，本次没有重建、授权或测试收发。Windows 功能对齐仍未完成。
+
+## 2026-12-12 · 微信 4.2.1.35 兼容性调查
+
+尚未适配或发布。现有档案中的 4.2.1.53 与目标不同。本机 /Applications/WeChat.app 为 4.2.1.96（270688），当日从腾讯 Mac 微信官网取得的 4.2.1 DMG 只读核对为 4.2.1.98（270690），已卸载磁盘映像。目标原包与构建号尚缺，未更换已安装的应用。
+
+在仓库根目录运行 `./release-tools/wechat-version.command`，可附加 WeChat.app 路径。已验证本机版本读取、模拟 4.2.1.35 缺少构建号以及异常字段拒绝。工具仅读取应用元数据与系统版本，不能证明收发能力。下一步取得目标原版安装包或仅含 WeChat.app 的压缩包，核对版本、架构和签名后评估兼容性。构建与启动沿用现有说明。
+
 ## 2026-12-10 · 已发布
 
 [下载本次 Mac 公开预览](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/tag/v0.1.4-macos-preview.20261210)。发行标签为 `v0.1.4-macos-preview.20261210`，应用源码提交为 `06ac93827484cd72210dccc27be6dbcfd75e987c`。公开源码已同步到 main 与 codex/macos-public-release-20261210；现有 Windows Release 附件保持不变。

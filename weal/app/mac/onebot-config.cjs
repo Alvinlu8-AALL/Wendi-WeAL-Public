@@ -27,10 +27,12 @@ function validateResumeScope(scope) {
   if (scope.recovery_directory !== undefined && !validRecoveryDirectory(scope.recovery_directory))
     throw Error('bridgeConfirm');
 
+  if (scope.account_wide !== undefined && typeof scope.account_wide !== 'boolean') throw Error('bridgeConfirm');
+  const accountWide = scope.account_wide === true;
   let conversations = null;
   if (scope.conversations !== null) {
     const chats = scope.conversations;
-    if (!Array.isArray(chats) || !chats.length || chats.length > 512) throw Error('bridgeConfirm');
+    if (!Array.isArray(chats) || (!chats.length && !accountWide) || chats.length > 512) throw Error('bridgeConfirm');
     for (const chat of chats) {
       if (chat === self || (!person(chat) && !room(chat))) throw Error('bridgeConfirm');
     }
@@ -57,6 +59,7 @@ function validateResumeScope(scope) {
     desktop_instance: {pid:desktop.pid, started_us:desktop.started_us},
     ...(scope.recovery_directory ? {recovery_directory:scope.recovery_directory} : {}),
     conversations,
+    ...(accountWide ? {account_wide:true} : {}),
     permissions: {
       text: permissions.text, quote: permissions.quote, kinds: [...kinds], quote_media_kinds: [...quoteKinds],
       recover_history: permissions.recover_history, sync_sent_text: permissions.sync_sent_text,

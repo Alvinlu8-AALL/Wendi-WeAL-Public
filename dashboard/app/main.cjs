@@ -198,6 +198,7 @@ const publicSetup=require('./public-setup.cjs').createSetup({dataDir,safeStorage
 }});
 handle('public:setup',async(event,message)=>{
  if(!mainWindow||event.sender!==mainWindow.webContents||!isAppFrame(event.senderFrame))throw Error('Invalid view');
+ if(message.action==='paste-connection'){mainWindow.webContents.paste();return {ok:true};}
  if(message.action!=='import')return publicSetup(message.action,message.payload);
  if(activeOperations!==1||modelSwitcher?.busy)return {ok:false,message:'请等候当前操作结束，再导入微信连接。'};
  changingBinding=true;

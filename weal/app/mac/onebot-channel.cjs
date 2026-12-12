@@ -1,4 +1,5 @@
 'use strict';
+const {permitsConversation}=require('./conversation-scope.cjs');
 const http = require('node:http');
 const {createHash, randomUUID} = require('node:crypto');
 const WebSocket = require('./vendor/ws-8.23.1');
@@ -65,7 +66,7 @@ function personalLoginKey(self, desktop, login) {
 
 class OneBotChannel {
   constructor(receive, {timeout = 5000, retryDelay = 1000, heartbeat = 10000, verifyDesktopInstance, matchAccountPane,
-    observeAccountPane, personal = false, personalRuntime, onResumeInvalidated, onBound} = {}) {
+    observeAccountPane, personal = false, personalRuntime, onResumeInvalidated, onBound, onAccountReady} = {}) {
     this.receive = receive;
     this.personal = personal;
     this.source = personal ? 'mac-personal-wechat' : 'mac-onebot-development';
@@ -75,6 +76,7 @@ class OneBotChannel {
     this.observeAccountPane = observeAccountPane;
     this.onResumeInvalidated = onResumeInvalidated;
     this.onBound = onBound;
+    this.onAccountReady = onAccountReady;
     this.autoResume = false;
     this.receipts = new SendReceipts(receive.db, personal);
     if (personal) {
@@ -96,7 +98,7 @@ class OneBotChannel {
     this.sendTail = Promise.resolve(); this.queued = 0;
   }
   snapshot() {
-    return {phase: this.phase, error: this.error, candidate: this.candidate || null,
+    return {accountWide:this.personalRuntime?.configuration?.accountWide === true, phase: this.phase, error: this.error, candidate: this.candidate || null,
       account: this.binding ? accountKey(this.config.url, this.expected) : null,
       loginSessionReported: !!this.loginSession && ['confirm', 'connected'].includes(this.phase),
       desktopInstanceChecked: !!this.desktopInstance && ['confirm', 'connected'].includes(this.phase),
@@ -161,7 +163,7 @@ class OneBotChannel {
   canSaveResume() {
     const connected = this.phase === 'connected' && !!this.binding && !!this.desktopInstance && !!this.loginSession;
     return connected && (!this.personal || this.personalRuntime?.verifyDesktop(this.desktopInstance) === true &&
-      !!this.personalRuntime.configuration.conversations?.length);
+      (this.personalRuntime.configuration.accountWide === true || !!this.personalRuntime.configuration.conversations?.length));
   }
   async confirmedResumeScope() {
     if (!this.canSaveResume() || !await this.verifyLogin(this.generation, this.expected) || !this.canSaveResume())
@@ -169,6 +171,7 @@ class OneBotChannel {
     return {self_id:this.expected, login_session_id:this.loginSession, desktop_instance:this.desktopInstance,
       ...(this.personal && this.personalRuntime.recoveryDirectory
         ? {recovery_directory:this.personalRuntime.recoveryDirectory} : {}),
+      ...(this.personal && this.personalRuntime.configuration.accountWide === true ? {account_wide:true} : {}),
       conversations:this.personal ? [...this.personalRuntime.configuration.conversations] : this.directoryConversations,
       permissions:{
         text:typeof this.sender?.text === 'function',
@@ -183,10 +186,10 @@ class OneBotChannel {
       },
       selected_account:this.selectedAccount ? {display_wechat_id:this.selectedAccount.display_wechat_id} : null};
   }
-  invalidateAutoResume() {
+  invalidateAutoResume(reason) {
     if (!this.autoResume) return;
     this.autoResume = false;
-    this.onResumeInvalidated?.();
+    this.onResumeInvalidated?.(reason);
   }
   dispose(unqueued = 0) {
     ++this.generation;
@@ -227,7 +230,7 @@ class OneBotChannel {
     this.restoringPersonal = false;
     this.phase = 'idle'; this.error = null;
   }
-  fail(code) { this.invalidateAutoResume(); this.stop(); this.phase = 'error'; this.error = code; }
+  fail(code) { this.invalidateAutoResume(code); this.stop(); this.phase = 'error'; this.error = code; }
   endConfirmedLogin() {
     try {
       this.endLogin.run(personalLoginKey(this.expected, this.desktopInstance, this.loginSession));
@@ -399,7 +402,7 @@ class OneBotChannel {
           await this.bindReceiver(generation, identity);
           if (current()) this.restoringPersonal = false;
         }
-        else this.phase = 'confirm';
+        else { this.phase = 'confirm'; await this.onAccountReady?.(this, self); }
         if (!current()) return;
         this.error = null; this.retry = 0;
         let checking = false;
@@ -454,7 +457,7 @@ class OneBotChannel {
               ? this.syncSentMessages && readSentMessage(event, inbox.self, receivedAt)
               : (this.syncSentText || this.syncSentMessages) && readSentText(event, inbox.self, receivedAt);
             if (!row || !this.allowsConversation(row.chat) ||
-                (this.personal && !this.personalRuntime?.configuration?.conversations?.includes(row.chat))) this.counts.ignored++;
+                (this.personal && !permitsConversation(this.personalRuntime?.configuration,row.chat,this.expected))) this.counts.ignored++;
             else {
               sentRecords.push(row);
               if (!this.personal) this.rememberHistoryChat(row.chat);
@@ -825,6 +828,7 @@ class OneBotChannel {
     if (this.personal) {
       const scope = this.scopedBody({self_id:self});
       const accepted = await this.socket.request('subscribe', {...scope, permissions: {
+        ...(this.personalRuntime?.configuration?.accountWide === true ? {account_scope:true} : {}),
         text: this.allowText && identity.scopedText, quote: this.allowQuote && identity.nativeQuote,
         attachment_kinds: this.approvedKinds,
         ...(this.history.nativeEnabled && identity.nativeHistoryReplay ? {recover_history:true} : {}),
@@ -856,7 +860,7 @@ class OneBotChannel {
     const readMedia = this.approvedKinds.length ? args => this.attachment(args, generation, account, self) : null;
     if (readMedia) readMedia.permitsSaved = (payload, kind) => {
       const chat = payload.route.conversation, attachment = payload.message.attachment;
-      const selected = this.personal ? this.personalRuntime?.configuration.conversations?.includes(chat) : this.allowsConversation(chat);
+      const selected = this.personal ? permitsConversation(this.personalRuntime?.configuration,chat,this.expected) : this.allowsConversation(chat);
       return generation === this.generation && selected === true && payload.source === this.source &&
         attachment?.kind === kind && permittedAttachment(this.approvedKinds, attachment);
     };
@@ -923,7 +927,7 @@ class OneBotChannel {
     if (!this.history.enabled || !this.allowsConversation(chat)) return;
     const chats = this.history.chats;
     if (this.personal && (!this.history.nativeEnabled || !this.nativeHistoryAvailable || !validMessageId(serverId) ||
-        !this.personalRuntime?.configuration?.conversations?.includes(chat) || chats.get(chat)?.at > at)) return;
+        !permitsConversation(this.personalRuntime?.configuration,chat,this.expected) || chats.get(chat)?.at > at)) return;
     chats.delete(chat);
     chats.set(chat, this.personal ? {serverId, at} : true);
     if (chats.size > historyChatsLimit) chats.delete(chats.keys().next().value);
@@ -977,7 +981,7 @@ class OneBotChannel {
       const to = Date.now(), from = Math.max(gap.from, to - historyWindow);
       if (from >= to) { this.history.status = 'partial'; this.history.gap = null; return; }
       const selected = this.personalRuntime?.configuration?.conversations;
-      const chats = native ? gap.chats.filter(chat => selected?.includes(chat)) : gap.chats;
+      const chats = native ? gap.chats.filter(chat => permitsConversation(this.personalRuntime?.configuration,chat,self)) : gap.chats;
       if (!chats.length) { this.history.gap = null; this.history.status = null; return; }
       const request = this.scopedBody({self_id:self, conversation_ids:chats,
         from_ms:from, to_ms:to, limit:historyLimit,

@@ -6,10 +6,10 @@
  const previousBind=bind;
  function view(){
   const d=ai.lastDiagnostic,failed=d&&d.result!=='success';
-  const wxLabel=wx.connected?'微信已连接':wx.stage==='reconnecting'?'等待微信后端恢复':wx.stage==='connecting'?'微信连接中':wx.stage==='loading'?'读取微信状态…':'微信未开启';
+  const wxLabel=wx.connected?'微信已连接':wx.stage==='reconnecting'?'等待微信后端恢复':wx.stage==='connecting'?'微信连接中':wx.stage==='loading'?'读取微信状态…':wx.error?'监听未开启 · 请检查连接':wx.stage==='available'?'后端已核对 · 监听未开启':'监听未开启';
   const modelLabel=!ai.hasKey?'AI 未配置':failed?'最近请求失败'+(d.httpStatus?' · '+d.httpStatus:'')+(d.failureLabel?' · '+d.failureLabel:''):d?'最近请求成功':'已配置 · 待验证';
   const headline=loading?'正在读取温迪状态':readError?'部分状态读取失败':wx.connected?(failed?'微信在线，模型请求遇到问题':'温迪正在听消息'):'温迪已准备好';
-  const detail=wx.connected?'原生接收已开启，不需要保持微信前台。':wx.rememberedConsent?'已记住当前小号，可直接开启监听。':'开启即确认使用已绑定的小号，将授权聊天及上下文交给当前模型。成功后记住此选择。';
+  const detail=wx.connected?'原生接收已开启，不需要保持微信前台。':!ai.hasKey?'AI 模型尚未配置。微信后端可独立连接；配置模型后再开启温迪自动回复。':wx.rememberedConsent?'已记住当前小号，可直接开启监听。':'开启即确认使用已绑定的小号，将授权聊天及上下文交给当前模型。成功后记住此选择。';
   const modelSummary=!ai.hasKey?'AI 未配置':failed?'最近请求失败':d?'最近请求成功':'已配置 · 待验证';
   const failureDetail=failed?[d.httpStatus?'HTTP '+d.httpStatus:'',d.failureLabel||'请求未完成'].filter(Boolean).join(' · '):'';
   return {d,failed,wxLabel,modelLabel,modelSummary,failureDetail,headline,detail};
@@ -43,10 +43,11 @@
  bind=function(){previousBind();if(location.hash==='#overview')paintBadge();const b=$('#dashboardRefresh');if(b)b.onclick=refresh;const listen=$('#dashboardListen');if(listen)listen.onclick=startListening;for(const button of document.querySelectorAll?.('[data-model-profile]')||[])button.onclick=()=>switchModel(button.dataset.modelProfile);};
  function listenButton(){
   const locked=loading||starting||switchingModel||['connecting','stopping','cleanup_pending'].includes(wx.stage);
-  return '<button class="button primary" id="dashboardListen" '+(locked?'disabled':'')+'>'+(starting?'正在开启…':'开启监听')+'</button>';
+  return '<button class="button primary" id="dashboardListen" '+(locked?'disabled':'')+'>'+(starting?'正在开启…':!ai.hasKey?'配置 AI 后开启监听':'开启监听')+'</button>';
  }
  async function startListening(){
   if(starting||wx.connected)return;
+  if(!ai.hasKey){location.hash='playground';return;}
   starting=true;render();
   try{
    const result=await bridge.wechat.action('connect-ai',{consent:wx.rememberedConsent!==true});

@@ -1,4 +1,5 @@
 'use strict';
+const {accountRestorePermissions,retainAccountLinkOnError}=require('./conversation-scope.cjs');
 const {ipcMain, clipboard, dialog, shell, systemPreferences, safeStorage, powerMonitor, globalShortcut, Notification} = require('electron');
 const {Backend} = require('../backend.cjs');
 const {chooseArchive} = require('../archive-files.cjs');
@@ -56,6 +57,7 @@ function install(dir, windowFor, options = {}) {
   let personalConversationOwner = null;
   const personalConversations = account => {
     const current = personalRuntime?.configuration.conversations;
+    if(personalRuntime?.configuration.accountWide === true)return current || [];
     return current?.length && (!personalConversationOwner || personalConversationOwner === account)
       ? current : nativeSetup.draftFor(account);
   };
@@ -211,13 +213,43 @@ function install(dir, windowFor, options = {}) {
     personalResumeError = null;
     if (bridge?.personal) bridge.autoResume = false;
   }
+  async function loadAccountDirectory(owner,self) {
+    const runtime=personalRuntime,scope=contactScope(),generation=owner.generation;
+    if(!scope || scope.self_id!==self || runtime?.configuration.accountWide!==true)return;
+    try {
+      const directory=await runtime.contacts(scope,new AbortController().signal);
+      if(bridge===owner && runtime===personalRuntime && currentContactScope(owner,generation,scope))
+        owner.setContactDirectory(directory.entries.map(row=>row.id),directory.entries);
+    } catch { /* A missing directory must not block the account transport. */ }
+  }
   function createBridge(personal) {
     return new OneBotChannel(openBackend().receive, {personal, personalRuntime,
-      onBound:()=>managementCore.drafts().wake(),
+      onBound:()=>{
+        managementCore.drafts().wake();
+        if(personal && personalRuntime?.configuration.accountWide === true && bridge?.phase==='connected') {
+          const owner=bridge;
+          void owner.confirmedResumeScope().then(scope=>{
+            if(owner!==bridge || owner.phase!=='connected')return;
+            personalResume=personalResumeStore.saveResume(preparedKey(),scope);
+            personalResumeError=null;owner.autoResume=true;
+          }).catch(error=>{personalResumeError=error.message;});
+        }
+      },
+      onAccountReady:async(owner,self)=>{
+        const saved=personalResume;
+        if(!personal || personalRuntime?.configuration.accountWide!==true)return;
+        const p=accountRestorePermissions(saved,self);
+        if(!p)return;
+        await loadAccountDirectory(owner,self);
+        await owner.confirm(self,p.text||p.quote,{text:p.text,quote:p.quote,kinds:p.kinds,quoteMediaKinds:p.quote_media_kinds,
+          syncSentText:p.sync_sent_text,syncSentMessages:p.sync_sent_messages,nativeHistory:p.native_history,
+          recoverMessages:p.recover_messages},false,p.recover_history);
+      },
       verifyDesktopInstance: access?.verifyDesktopInstance,
       matchAccountPane: personal ? undefined : access?.matchAccountPane,
       observeAccountPane: personal ? undefined : access?.observeAccountPane,
-      onResumeInvalidated: () => {
+      onResumeInvalidated: reason => {
+        if(personal && retainAccountLinkOnError(reason))return;
         try { personal ? clearPersonalResume() : clearBridgeResume(); }
         catch { if (personal) personalResumeError = 'bridgeConfigWrite'; else bridgeResumeError = 'bridgeConfigWrite'; }
       }});
@@ -286,15 +318,24 @@ function install(dir, windowFor, options = {}) {
     if (personalResume && !closing) {
       try {
         const saved = personalResume;
-        personalRuntime = new PersonalRuntime(nativeSetup.launchConfiguration(saved.conversations),
-          {recoverInstance:saved.desktop_instance,recoveryDirectory:saved.recovery_directory || null});
+        const running=access?.detect()?.running === true;
+        personalRuntime = new PersonalRuntime(nativeSetup.launchConfiguration(saved.conversations, saved.account_wide === true),
+          saved.account_wide && !running ? {} : {recoverInstance:saved.desktop_instance,recoveryDirectory:saved.recovery_directory || null});
         personalConversationOwner = saved.self_id;
         bridge = createBridge(true);
-        await bridge.connect(undefined, null, saved);
+        await bridge.connect(undefined, null, saved.account_wide ? undefined : saved);
       } catch (error) {
-        try { clearPersonalResume(); } catch { /* The invalid setting remains visible as an error. */ }
+        try { if(!retainAccountLinkOnError(error.message))clearPersonalResume(); } catch { /* Keep the error visible. */ }
         personalResumeError = error.message;
       }
+    } else if (personalBundled && nativeSetup.prepared && !bridgeResume && !closing) {
+      try {
+        // A prepared installation was explicitly approved when configured.
+        // Establish identity only; first pairing still requires account consent.
+        personalRuntime=new PersonalRuntime(nativeSetup.launchConfiguration([],true));
+        bridge=createBridge(true);
+        await bridge.connect();
+      } catch(error){personalResumeError=error.message;}
     } else if (bridgeResume && !closing) {
       try {
         bridge = createBridge(false);
@@ -314,6 +355,7 @@ function install(dir, windowFor, options = {}) {
       interfaceEvents: access?.events() ?? null, eventDenied, nativeImage, localClient, selection: selection.snapshot(),
       messageBridge: {personalBundled, nativeSetup: {...nativeSetup.snapshot(),
         launchOwned: !!personalRuntime && !personalRuntime.closed,
+        accountWide:personalRuntime?.configuration?.accountWide === true,
         conversations: personalConversations(bridge?.personal ? bridge.expected || bridge.candidate : null),
         directorySelection: bridge?.directoryConversations || [],
         contacts: view === 'connection' && contactDirectory ? {revision:contactDirectory.revision,
@@ -376,7 +418,7 @@ function install(dir, windowFor, options = {}) {
         if (data.view !== 'connection' || !win.isFocused()) throw Error('unavailable');
         if (personalRuntime && !personalRuntime.closed) throw Error('bridgeNativeRestartRequired');
         const selected = await dialog.showOpenDialog(win, {title:'选择用于接入的官方微信',
-          defaultPath:nativeSetup.selection || '/Applications/WeChat.app',
+          defaultPath:nativeSetup.selection ? require('node:path').dirname(nativeSetup.selection) : '/Applications',
           properties:['openFile'], filters:[{name:'macOS 应用', extensions:['app']}]});
         if (!selected.canceled && selected.filePaths.length === 1) {
           const previous = preparedKey();
@@ -386,11 +428,13 @@ function install(dir, windowFor, options = {}) {
         break;
       }
       case 'macNativeReviewClient':
-        if (data.view !== 'connection' || !win.isFocused() || !nativeSetup.selection) throw Error('bridgeNativeReviewRequired');
-        await nativeSetup.review(nativeSetup.selection);
+        // Read-only file inspection is safe when the user switches windows.
+        // The IPC handler still requires this window's main frame.
+        if (data.view !== 'connection') throw Error('bridgeNativeReviewRequired');
+        await nativeSetup.review(nativeSetup.selection || '/Applications/WeChat.app');
         break;
       case 'macNativePrepareClient': {
-        if (data.view !== 'connection' || !win.isFocused() || !nativeSetup.plan) throw Error('bridgeNativeReviewRequired');
+        if (data.view !== 'connection' || !nativeSetup.plan) throw Error('bridgeNativeReviewRequired');
         if (personalRuntime && !personalRuntime.closed) throw Error('bridgeNativeRestartRequired');
         const destination = await dialog.showSaveDialog(win, {title:'保存独立的微信接入副本',
           defaultPath:require('node:path').join(require('node:os').homedir(), 'WeChat-WeAL.app'),
@@ -398,7 +442,7 @@ function install(dir, windowFor, options = {}) {
         if (destination.canceled || !destination.filePath) break;
         const approval = await dialog.showMessageBox(win, {type:'warning',
           message:'创建并重新签名这个微信副本？',
-          detail:`来源：${nativeSetup.selection}\n副本：${destination.filePath}\n\n这会复制微信，给副本加入 WeAL 组件，并重新签名副本的主程序、加载库和两个辅助程序（WeChatHelper、XPlayer）。辅助程序会允许加载本地签名库，保留原有沙盒。副本会获得对 WeAL 随包连接程序目录的只读访问，用于核验本机连接，不增加账号数据目录的访问权限。原应用保持原样，现有文件不会被覆盖。此次操作不启动微信、不读取账号或聊天。\n\n本地签名可能使副本无法复用现有登录或钥匙串权限，不能保证免扫码。当前版本的真实后台收发尚未完成；创建副本不代表接入成功。副本仅供本机使用，不能上传发布。`,
+          detail:`来源：${nativeSetup.selection}\n副本：${destination.filePath}\n\n这会复制微信，给副本加入 WeAL 组件，并重新签名副本的主程序、加载库和两个辅助程序（WeChatHelper、XPlayer）。辅助程序会允许加载本地签名库，保留原有沙盒。副本会获得对 WeAL 随包连接程序目录的只读访问，用于核验本机连接，不增加账号数据目录的访问权限。原应用保持原样，现有文件不会被覆盖。此次操作不启动微信、不读取账号或聊天。\n\n本地签名可能使副本无法复用现有登录或钥匙串权限，不能保证免扫码。创建副本后仍需登录、核对账号并授权聊天。实际收发请以本次接收记录和发件箱回执为准。副本仅供本机使用，不能上传发布。`,
           buttons:['取消', '创建独立副本'], defaultId:0, cancelId:0});
         if (approval.response === 1) {
           await nativeSetup.prepare(destination.filePath);
@@ -425,13 +469,13 @@ function install(dir, windowFor, options = {}) {
         if (personal && !personalBundled) throw Error('bridgeNativeUnavailable');
         if (!personal && !bridgeConfig) throw Error('bridgeConfigRead');
         if (personal && (!personalRuntime || personalRuntime.needsNewApproval)) {
-          if (data.view !== 'connection' || !win.isFocused()) throw Error('unavailable');
+          if (data.view !== 'connection') throw Error('unavailable');
           const previous = personalRuntime;
           const launch = nativeSetup.launchConfiguration(previous
-            ? (personalConversationOwner ? [] : previous.configuration.conversations) : data.conversations);
+            ? (personalConversationOwner ? [] : previous.configuration.conversations) : data.conversations, true);
           const approval = await dialog.showMessageBox(win, {type:'warning',
-            message:'启动接入副本并核对登录账号？',
-            detail:`应用：${launch.bundle}\n允许订阅的聊天：\n${launch.conversations.join('\n') || '尚未选择；连接后可从已加载目录中选择'}\n\n已有同一接入副本运行时会尝试重新连接；原版微信运行时需要你自行退出，WeAL 不会替你退出。启动副本会运行加入的接入组件，可能触发微信自身的登录或钥匙串提示，现有登录能否复用尚未验证。\n\n连接后先读取当前登录账号，确认账号及聊天范围后才读取新消息。发送需在下一步另行勾选。停止连接会停止订阅；微信继续运行。宿主异常后可尝试接回同一副本，不会重发结果未知的消息。WeAL 更新后旧副本可能需要重新制作。`,
+            message:'启动已配置的微信并核对登录账号？',
+            detail:`应用：${launch.bundle}\n连接范围：当前微信账号的后台收发接口。监听与回复哪些好友或群聊，在温迪中统一设置。\n\n已有同一接入副本运行时会尝试重新连接；原版微信运行时需要你自行退出，WeAL 不会替你退出。启动副本会运行加入的接入组件，可能触发微信自身的登录或钥匙串提示，现有登录能否复用尚未验证。\n\n连接后先读取当前登录账号，确认账号后才能接收新消息；温迪的监听名单和回复规则由温迪管理。发送需在下一步另行勾选。停止连接会停止订阅；微信继续运行。宿主异常后可尝试接回同一副本，不会重发结果未知的消息。WeAL 更新后旧副本可能需要重新制作。`,
             buttons:['取消', '启动并核对账号'], defaultId:0, cancelId:0});
           if (approval.response !== 1 || closing || win.isDestroyed()) break;
           if (previous) {
@@ -507,19 +551,25 @@ function install(dir, windowFor, options = {}) {
           const scope = contactScope(), generation = owner.generation;
           if (!scope || scope.self_id !== data.self) throw Error('bridgeConfirm');
           const chats = personalConversations(scope.self_id);
-          if (!chats.length) throw Error('bridgeNativeChatsRequired');
-          if (chats !== runtime.configuration.conversations) await runtime.selectConversations(chats, scope);
+          if (!chats.length && runtime.configuration.accountWide !== true) throw Error('bridgeNativeChatsRequired');
+          if (runtime.configuration.accountWide !== true && chats !== runtime.configuration.conversations) await runtime.selectConversations(chats, scope);
           if (!currentContactScope(owner, generation, scope)) throw Error('bridgeConfirm');
           const directory = contactDirectory;
-          owner.setContactDirectory(chats, directory && currentContactScope(directory.owner, directory.generation, directory.scope)
+          if(runtime.configuration.accountWide === true) await loadAccountDirectory(owner,scope.self_id);
+          else owner.setContactDirectory(chats, directory && currentContactScope(directory.owner, directory.generation, directory.scope)
             ? directory.entries : []);
           personalConversationOwner = scope.self_id;
         }
         await owner.confirm(data.self, data.sendEnabled === true, data.capabilities,
           data.compareAccountPane === true, data.recoverHistory === true);
         managementCore.drafts().wake();
-        if (owner.personal && owner === bridge && runtime === personalRuntime && owner.phase === 'connected')
-          nativeSetup.rememberSelectedChats(owner.expected, runtime.configuration.conversations);
+        if (owner.personal && owner === bridge && runtime === personalRuntime && owner.phase === 'connected') {
+          if (runtime.configuration.accountWide === true) {
+            const saved = await owner.confirmedResumeScope();
+            personalResume = personalResumeStore.saveResume(preparedKey(), saved);
+            personalResumeError = null; owner.autoResume = true;
+          } else nativeSetup.rememberSelectedChats(owner.expected, runtime.configuration.conversations);
+        }
         clearContacts();
         break;
       }
@@ -551,6 +601,11 @@ function install(dir, windowFor, options = {}) {
         bridgeStore.forget(); bridgeConfig = null; bridgeError = null;
         bridgeResume = null; bridgeResumeError = null;
         break;
+      case 'grantWendi':
+        if(data.view!=='bots')throw Error('unavailable');
+        await require('./wendi-grant.cjs').issueWendiGrant(openBackend(),
+          ()=>setApiEnabled(true,preferences.port),clipboard);
+        break;
       case 'grant': {
         const service = openBackend();
         const mode = data.access;
@@ -561,7 +616,7 @@ function install(dir, windowFor, options = {}) {
           if (!session || data.account !== session.account || !await service.receive.verified(session) ||
               session !== service.receive.session) throw Error('unavailable');
         }
-        const grant = service.grant(data.label, {receive:mode !== 'status', send:mode === 'reply' || mode === 'reply-directory', directory});
+        const grant = service.grant(typeof data.label==='string'&&data.label.trim()?data.label:'温迪', {receive:mode !== 'status', send:mode === 'reply' || mode === 'reply-directory', directory});
         clipboard.writeText(JSON.stringify(grant, null, 2));
         break;
       }
@@ -653,7 +708,7 @@ function install(dir, windowFor, options = {}) {
       return await pending;
     } catch (error) {
       return {ok: false, error: error.code === 'EADDRINUSE' ? 'portBusy'
-        : ['invalidPort', 'format', 'portBusy', 'apiAlreadyRunning', 'apiStartFailed', 'apiPreferencesWrite'].includes(error.message) || /^bridge[A-Za-z]+$/.test(error.message)
+        : ['invalidPort', 'format', 'portBusy', 'apiAlreadyRunning', 'apiStartFailed', 'apiPreferencesWrite','pairNeedsSend','pairClipboardFailed'].includes(error.message) || /^bridge[A-Za-z]+$/.test(error.message)
           ? error.message : op === 'start' ? 'apiStartFailed' : 'unavailable'};
     } finally { pending = null; }
   });

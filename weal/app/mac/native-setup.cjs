@@ -141,12 +141,12 @@ class NativeSetup {
     this.save(this.selection, prepared);
     return this.snapshot();
   }
-  launchConfiguration(conversations) {
+  launchConfiguration(conversations, accountWide = false) {
     if (!this.prepared) throw Error('bridgeNativeReviewRequired');
     if (process.platform !== 'darwin' || process.arch !== 'arm64') throw Error('bridgeNativeArchitecture');
     if (!conversationList(conversations)) throw Error('bridgeNativeChatsRequired');
     return {version:1, bundle:this.prepared.bundle, main_sha256:this.prepared.mainSHA256,
-      conversations:[...new Set(conversations)]};
+      conversations:[...new Set(conversations)], ...(accountWide === true ? {accountWide:true} : {})};
   }
   forget() {
     try { fs.rmSync(this.file, {force:true}); } catch { throw Error('bridgeNativeSettingsWrite'); }

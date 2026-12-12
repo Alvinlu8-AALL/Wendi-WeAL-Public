@@ -1,6 +1,19 @@
 const localeNames={'zh-CN':'简体中文','zh-TW':'繁體中文','en-US':'English (US)','en-GB':'English (UK)','ja-JP':'日本語','ko-KR':'한국어'};
 const strings={};
 const rows=`
+interfaceMode|界面模式|介面模式|Interface mode|表示モード|화면 모드
+modeSimple|简洁模式|簡潔模式|Simple|シンプル|간단 모드
+modeProfessional|专业模式|專業模式|Professional|詳細|전문 모드
+pairWendi|生成温迪连接授权|產生溫迪連線授權|Create Wendi connection|温迪の接続権限を作成|Wendi 연결 권한 만들기
+pairScope|自动使用温迪名称及当前微信的收发权限；可用时包含聊天名称。回复名单仍在温迪管理。|自動使用溫迪名稱及目前微信的收發權限；可用時包含聊天名稱。回覆名單仍在溫迪管理。|Uses Wendi and current-account messaging permissions, plus chat names when available. Reply lists stay in Wendi.|現在のアカウントの送受信権限と利用可能なチャット名を使います。返信対象は温迪で管理します。|현재 계정의 송수신 권한과 가능한 채팅 이름을 사용합니다. 응답 목록은 Wendi에서 관리합니다.
+pairSteps|点击后会复制完整连接配置。在温迪「首次设置」点「从剪贴板连接 WeAL」。|點擊後會複製完整連線設定。在溫迪首次設定按「從剪貼簿連線 WeAL」。|Creates and copies the connection. In Wendi setup, choose Connect WeAL from clipboard.|作成後に設定をコピーします。温迪の初期設定でクリップボードから接続してください。|연결 설정을 복사합니다. Wendi 초기 설정에서 클립보드로 WeAL 연결을 누르세요.
+pairCopied|已生成并复制温迪连接授权。到温迪「首次设置」点「从剪贴板连接 WeAL」。|已產生並複製溫迪連線授權。到首次設定從剪貼簿連線。|Wendi connection copied. Open Wendi setup and connect from the clipboard.|接続設定をコピーしました。温迪の初期設定で接続してください。|연결 설정을 복사했습니다. Wendi 초기 설정에서 연결하세요.
+pairNeedsWechat|请先在微信连接页完成账号连接。|請先在微信連線頁完成帳號連線。|Connect your WeChat account first.|先に WeChat アカウントを接続してください。|먼저 위챗 계정을 연결하세요.
+pairNeedsSend|微信后台文字发送尚未就绪。请先完成账号连接并启用后台收发。|微信背景文字傳送尚未就緒。請先完成帳號連線。|Background text sending is not ready. Connect and enable messaging first.|バックグラウンド送信が準備できていません。|백그라운드 문자 전송이 준비되지 않았습니다.
+pairNeedsApi|本机服务尚未启动。请先在微信连接页启动服务。|本機服務尚未啟動。請先啟動服務。|Start the local service first.|ローカルサービスを開始してください。|로컬 서비스를 먼저 시작하세요.
+pairClipboardFailed|无法复制连接配置。此次新授权已撤销，请重试。|無法複製連線設定，新授權已撤銷。|Could not copy the connection. The new grant was revoked. Retry.|コピーできなかったため、新しい権限を取り消しました。|연결을 복사할 수 없어 새 권한을 철회했습니다.
+customBot|自定义 Bot 授权|自訂 Bot 授權|Custom Bot authorization|カスタム Bot 権限|사용자 지정 Bot 권한
+pairBackendConsent|确认后连接此账号的后台收发接口，并记住连接。温迪仍需自己的 Bot 授权和聊天名单。|確認後連線帳號的背景收發介面並記住連線。溫迪仍需獨立 Bot 授權及聊天名單。|Connect this account’s background messaging interface and remember it. Wendi still needs Bot authorization and its own chat rules.|このアカウントの送受信接続を記憶します。温迪には別途 Bot 権限と対象チャット設定が必要です。|계정의 백그라운드 송수신 연결을 기억합니다. Wendi에는 Bot 권한과 채팅 규칙이 별도로 필요합니다.
 macLocalApi|服务只在本机运行。当前可签发服务状态授权；微信收发授权需要已连接的账号。|服務只在本機執行。可簽發服務狀態授權；微信收發授權需要已連接的帳號。|The service runs on this Mac. You can grant service status access. Messaging access needs a connected account.|この Mac 上のサービスに状態確認の権限を発行できます。送受信には接続済みのアカウントが必要です。|이 Mac의 서비스 상태 접근을 허용할 수 있습니다. 메시지 권한에는 연결된 계정이 필요합니다.
 apiPreferencesRead|上次的端口设置无法读取。请检查端口，再点启动以保存设置。|無法讀取上次的連接埠設定。請確認連接埠後點啟動以儲存。|The previous port settings could not be read. Check the port and start the service to save it.|前回のポート設定を読み込めません。ポートを確認し、サービスを開始して保存してください。|이전 포트 설정을 읽을 수 없습니다. 포트를 확인한 후 서비스를 시작하여 저장하세요.
 apiPreferencesWrite|无法保存本机服务设置。请检查磁盘空间及 WeAL 数据目录的写入权限，再试一次。|無法儲存本機服務設定。請檢查磁碟空間和 WeAL 資料目錄的寫入權限後再試。|Cannot save local service settings. Check free disk space and write access to the WeAL data directory, then retry.|ローカルサービスの設定を保存できません。空き容量と WeAL データフォルダの書き込み権限を確認してください。|로컬 서비스 설정을 저장할 수 없습니다. 디스크 공간과 WeAL 데이터 폴더의 쓰기 권한을 확인하고 다시 시도하세요.

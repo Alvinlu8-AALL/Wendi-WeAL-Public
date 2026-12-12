@@ -162,3 +162,7 @@ button:hover:enabled{filter:none}
   :root[data-motion=true] .nav-group[open]::details-content{block-size:auto;opacity:1}
  }
 }
+
+.interface-mode{margin-left:auto;display:flex;gap:4px;-webkit-app-region:no-drag}
+.interface-mode button{font:inherit;font-size:12px;padding:7px 11px;border:1px solid #8cabad;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.interface-mode button[aria-pressed=true]{background:#cee9eb;color:#173b46;border-color:#cee9eb}

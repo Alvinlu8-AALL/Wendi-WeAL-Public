@@ -567,8 +567,9 @@ static bool dispatch(id<WEALPersonalSource> source, SessionEvents *events, NSDic
                 BOOL selection = [requested isKindOfClass:NSArray.class] && [requested count] <= 5 &&
                     (![requested count] || ([permissions[@"quote"] isEqual:@YES] &&
                      [requested isEqual:wealQuoteMediaSubset(requested, permissions[@"attachment_kinds"])]));
+                id accountWide = permissions[@"account_scope"] ?: @NO;
                 id interval = permissions[@"recover_messages"] ?: @NO;
-                if (!selection || CFGetTypeID((__bridge CFTypeRef)interval) != CFBooleanGetTypeID())
+                if (!selection || CFGetTypeID((__bridge CFTypeRef)accountWide) != CFBooleanGetTypeID() || CFGetTypeID((__bridge CFTypeRef)interval) != CFBooleanGetTypeID())
                     return packet(@{@"id":qid, @"error":@YES});
                 [events beginSubscription:scope permissions:permissions];
                 NSDictionary *identity = currentIdentity(source, events, scope);

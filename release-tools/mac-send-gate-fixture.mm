@@ -64,18 +64,20 @@ int main(void) {
             invalid[@"text"] = bad;
             assert(![gate submit:invalid scope:second quote:NO]);
         }
-        // Full ledger never evicts an uncertain task into a possible resend.
+        // The SQLite ledger grows beyond the old 4096-entry in-memory limit
+        // without evicting uncertain tasks into a possible resend.
         for (NSUInteger i = 1; i < 4096; ++i) @autoreleasepool {
             assert([[gate submit:command(second) scope:second quote:NO][@"receipt"] isEqual:NSNull.null]);
         }
         NSUInteger calls = native.submissions;
-        assert(calls == 4097 && ![gate submit:command(second) scope:second quote:NO]);
+        assert(calls == 4097 && [[gate submit:command(second) scope:second quote:NO][@"receipt"] isEqual:NSNull.null]);
+        calls++;
         assert([[gate submit:fresh scope:second quote:NO][@"receipt"] isEqual:NSNull.null]);
         assert(native.submissions == calls);
         assert(![gate receipt:fresh scope:second conversations:[NSSet setWithObject:@"another_chat"]] && native.lookups == 0);
         puts("{\"login_changed_before_commit_rejected\":true,\"login_changed_during_commit_unknown\":true,"
              "\"unknown_login_keeps_dedup_history\":true,\"invalid_text_rejected\":true,"
-             "\"full_ledger_refuses_new_sends_without_eviction\":true,\"denied_receipt_does_not_read_native\":true,"
+             "\"ledger_keeps_unknown_tasks_past_4096\":true,\"denied_receipt_does_not_read_native\":true,"
              "\"official_wechat_accessed\":false}");
     }
 }

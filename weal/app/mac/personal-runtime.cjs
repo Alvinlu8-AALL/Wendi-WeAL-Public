@@ -43,6 +43,7 @@ class PersonalRuntime {
     const chats = this.configuration.conversations;
     return same(scope.desktop_instance, this.lastInstance) &&
       (scope.recovery_directory || null) === this.recoveryDirectory && Array.isArray(chats) &&
+      (scope.account_wide === true) === (this.configuration.accountWide === true) &&
       Array.isArray(scope.conversations) && chats.length === scope.conversations.length &&
       chats.every((chat,index)=>chat === scope.conversations[index]);
   }

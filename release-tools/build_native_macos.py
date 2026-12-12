@@ -236,6 +236,7 @@ def build(cache, out, arch, *, weal_only=False):
                 ready.rename(app_target)
             return app_target
         shutil.copyfile(ROOT/'docs/MACOS.md',distribution/'macOS-使用说明.md')
+        shutil.copyfile(ROOT/'docs/MACOS-MESSAGE-INTERFACE.md',distribution/'MACOS-MESSAGE-INTERFACE.md')
         target=out/f'Wendi-WeAL-macOS-{arch}-preview.zip'
         with NamedTemporaryFile(dir=out, prefix='.pack-', suffix='.zip', delete=False) as file:
             archive=Path(file.name)

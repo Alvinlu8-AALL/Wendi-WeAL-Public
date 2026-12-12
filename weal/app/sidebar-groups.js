@@ -20,7 +20,7 @@ window.wealSidebar=(()=>{
  function reveal(route){const group=groups.find(g=>g.pages.includes(route));if(group&&closed.delete(group.id))save();}
  return {
   reveal,
-  html(navLink,t){return groups.map(group=>'<details class="nav-group" data-nav-group="'+group.id+'" '+(!closed.has(group.id)?'open':'')+'><summary><span>'+t(group.title)+'</span></summary><div class="nav-group-links">'+group.pages.map(navLink).join('')+'</div></details>').join('');},
+  html(navLink,t,allowed){return groups.map(group=>({...group,pages:group.pages.filter(page=>!allowed||allowed.includes(page))})).filter(group=>group.pages.length).map(group=>'<details class="nav-group" data-nav-group="'+group.id+'" '+(!closed.has(group.id)?'open':'')+'><summary><span>'+t(group.title)+'</span></summary><div class="nav-group-links">'+group.pages.map(navLink).join('')+'</div></details>').join('');},
   sync(route){
    document.querySelectorAll('.side-nav a[href]').forEach(link=>{if(link.getAttribute('href')==='#'+route)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
    document.querySelectorAll('.side-nav .nav-group').forEach(group=>{const open=!closed.has(group.dataset.navGroup);if(group.open!==open)group.open=open;});

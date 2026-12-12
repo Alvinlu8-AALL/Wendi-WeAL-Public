@@ -38,6 +38,7 @@ static BOOL sameKey(NSString *left, NSString *right) {
 
 @interface WEALCaptureSession ()
 - (BOOL)readCommand;
+- (BOOL)admitConversation:(NSString *)chat;
 - (BOOL)receiveNativeAttachment:(const WEALNativeAttachment &)original header:(NSDictionary *)header quote:(NSDictionary *)quote;
 @end
 
@@ -54,7 +55,8 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
     WEALCaptureLoginSnapshot _snapshot;
     NSString *_key, *_subscription;
     NSDictionary *_instance, *_scope;
-    NSSet<NSString *> *_chats;
+    NSMutableSet<NSString *> *_chats;
+    BOOL _accountWide;
     NSDictionary *_permissions;
     WEALCaptureSendGate *_sendGate;
     BOOL _authenticated;
@@ -272,9 +274,12 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
             answer = [self contactPage:args scope:current];
         } else if ([op isEqual:@"subscribe"] && current && !_scope && [args[@"scope"] isEqual:current]) {
             NSArray *chats = args[@"conversations"];
-            BOOL valid = [chats isKindOfClass:NSArray.class] && chats.count > 0 && chats.count <= 512;
+            BOOL valid = [chats isKindOfClass:NSArray.class] && chats.count <= 512;
             NSDictionary *permissions = args[@"permissions"] ?: @{@"text":@NO, @"quote":@NO};
             valid = valid && [permissions isKindOfClass:NSDictionary.class];
+            id accountWide = permissions[@"account_scope"] ?: @NO;
+            valid = valid && CFGetTypeID((__bridge CFTypeRef)accountWide) == CFBooleanGetTypeID() &&
+                (chats.count > 0 || [accountWide isEqual:@YES]);
             if (valid) for (NSString *kind in @[@"text", @"quote"]) {
                 id value = permissions[kind];
                 if (!value || CFGetTypeID((__bridge CFTypeRef)value) != CFBooleanGetTypeID()) valid = NO;
@@ -309,7 +314,7 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
             if (valid && [current isEqual:[self currentScope]]) {
                 NSString *subscription = NSUUID.UUID.UUIDString;
                 if (![_stream enqueueControl:@{@"id":qid, @"data":@{@"scope":current, @"subscription_id":subscription}}]) return NO;
-                _scope = current; _chats = [NSSet setWithArray:chats]; _subscription = subscription;
+                _scope = current; _chats = [NSMutableSet setWithArray:chats]; _accountWide = [accountWide isEqual:@YES]; _subscription = subscription;
                 [self clearDirectory];
                 [_sendGate clearQuoteOriginals];
                 _permissions = @{@"text":permissions[@"text"], @"quote":permissions[@"quote"], @"recover_history":recover,
@@ -439,6 +444,15 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
         return YES;
     }
 }
+- (BOOL)admitConversation:(NSString *)chat {
+    if (![chat isKindOfClass:NSString.class] || [chat isEqual:_scope[@"self_id"]]) return NO;
+    auto identifier = weal::identifierBytes(chat);
+    if (!weal::person(identifier) && !weal::room(identifier)) return NO;
+    if (!_accountWide) return [_chats containsObject:chat];
+    // Keep observed routes for receipts and explicitly requested history only.
+    [_chats addObject:chat];
+    return YES;
+}
 - (BOOL)receiveSentMessage:(void *)message image:(uintptr_t)image reader:(weal_read_bytes)reader {
     return [self receiveSentText:message image:image mode:2 reader:reader];
 }
@@ -460,9 +474,9 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
             static_cast<uint64_t>(NSDate.date.timeIntervalSince1970), account.UTF8String, reader, nullptr};
         std::array<char, 100000> output;
         size_t size = 0;
-        auto allow = [](void *context, const char *chat) { return [(__bridge NSSet *)context containsObject:@(chat)] ? 1 : 0; };
+        auto allow = [](void *context, const char *chat) { return [(__bridge WEALCaptureSession *)context admitConversation:@(chat)] ? 1 : 0; };
         auto decode = allTypes ? weal_mac_receive_sent_message_matching : weal_mac_receive_sent_text_matching;
-        if (decode(&request, allow, (__bridge void *)_chats,
+        if (decode(&request, allow, (__bridge void *)self,
             output.data(), output.size(), &size) != WEAL_RECEIVE_OK || ![scope isEqual:[self checkedScope]]) return NO;
         NSMutableDictionary *event = [[NSJSONSerialization JSONObjectWithData:
             [NSData dataWithBytes:output.data() length:size] options:0 error:nullptr] mutableCopy];
@@ -488,15 +502,14 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
             static_cast<uint64_t>(NSDate.date.timeIntervalSince1970), account.UTF8String, reader, nullptr};
         std::array<char, 262144> output;
         size_t size = 0;
-        NSSet *chats = _chats;
-        auto allow = [](void *context, const char *chat) { return [(__bridge NSSet *)context containsObject:@(chat)] ? 1 : 0; };
+        auto allow = [](void *context, const char *chat) { return [(__bridge WEALCaptureSession *)context admitConversation:@(chat)] ? 1 : 0; };
         BOOL retainOriginal = [_permissions[@"quote"] boolValue];
         auto mediaReference = [&](uint32_t type, NSDictionary *header) -> NSDictionary * {
             NSString *kind = wealQuoteMediaKind(type);
             if (!retainOriginal || ![_permissions[@"quote_media_kinds"] containsObject:kind] ||
                 !wealMediaKindsAllow(_permissions[@"attachment_kinds"], kind, header[@"file_name"])) return nil;
             size_t length = 0;
-            int status = weal_mac_receive_quote_reference_matching(&request, allow, (__bridge void *)chats,
+            int status = weal_mac_receive_quote_reference_matching(&request, allow, (__bridge void *)self,
                 type, output.data(), output.size(), &length);
             if (status != WEAL_RECEIVE_OK || ![scope isEqual:[self checkedScope]]) return nil;
             NSMutableDictionary *reference = [[NSJSONSerialization JSONObjectWithData:
@@ -504,14 +517,14 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
             if (type == 49 && header[@"file_name"]) reference[@"file_name"] = header[@"file_name"];
             return reference;
         };
-        int decoded = weal_mac_receive_capture_matching(&request, allow, (__bridge void *)chats, retainOriginal ? 1 : 0,
+        int decoded = weal_mac_receive_capture_matching(&request, allow, (__bridge void *)self, retainOriginal ? 1 : 0,
             output.data(), output.size(), &size);
         if (decoded == WEAL_RECEIVE_IGNORED) {
             if ([_permissions[@"attachment_kinds"] containsObject:@"voice"] && wealNetworkInlineVoiceBase &&
                 wealNetworkInlineVoiceBase() == image) {
                 std::vector<uint8_t> audio(262144);
                 size_t audioLength = 0;
-                int status = weal_mac_receive_voice_original_matching(&request, allow, (__bridge void *)chats,
+                int status = weal_mac_receive_voice_original_matching(&request, allow, (__bridge void *)self,
                     output.data(), output.size(), &size, audio.data(), audio.size(), &audioLength);
                 if (status == WEAL_RECEIVE_OK) {
                     if (![scope isEqual:[self checkedScope]]) return NO;
@@ -534,7 +547,7 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
                 if (![_permissions[@"attachment_kinds"] containsObject:kind] || !ready || ready != image) continue;
                 auto decodeMedia = emoticon ? weal_mac_receive_emoticon_original_matching :
                     video ? weal_mac_receive_video_original_matching : weal_mac_receive_image_original_matching;
-                int status = decodeMedia(&request, allow, (__bridge void *)chats, output.data(), output.size(), &size);
+                int status = decodeMedia(&request, allow, (__bridge void *)self, output.data(), output.size(), &size);
                 if (status == WEAL_RECEIVE_IGNORED) continue;
                 if (status != WEAL_RECEIVE_OK || ![scope isEqual:[self checkedScope]]) return NO;
                 NSDictionary *privateEvent = [NSJSONSerialization JSONObjectWithData:
@@ -553,7 +566,7 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
                 return [self receiveNativeAttachment:original header:scopedMedia quote:mediaReference(type, scopedMedia)];
             }
             if ([_permissions[@"attachment_kinds"] containsObject:@"emoticon"] && wealNativeEmoticonCacheAvailable()) {
-                int status = weal_mac_receive_app_emoticon_original_matching(&request, allow, (__bridge void *)chats,
+                int status = weal_mac_receive_app_emoticon_original_matching(&request, allow, (__bridge void *)self,
                     output.data(), output.size(), &size);
                 if (status == WEAL_RECEIVE_OK && [scope isEqual:[self checkedScope]]) {
                     NSMutableDictionary *header = [[NSJSONSerialization JSONObjectWithData:
@@ -586,7 +599,7 @@ static void controlReady(CFFileDescriptorRef fd, CFOptionFlags, void *context) {
             NSString *name = event[@"message"][0][@"data"][@"title"];
             BOOL retainFile = retainOriginal && [_permissions[@"quote_media_kinds"] containsObject:@"file"] &&
                 wealMediaKindsAllow(_permissions[@"attachment_kinds"], @"file", name);
-            int status = weal_mac_receive_capture_file_matching(&request, allow, (__bridge void *)chats,
+            int status = weal_mac_receive_capture_file_matching(&request, allow, (__bridge void *)self,
                 retainFile ? name.UTF8String : nullptr, output.data(), output.size(), &size);
             if (![scope isEqual:[self checkedScope]]) return NO;
             if (status == WEAL_RECEIVE_OK) {

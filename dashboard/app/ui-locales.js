@@ -1,6 +1,9 @@
 /* Offline interface copy only. Never translate personality prompts or chat content. */
 (()=>{
 const rows=`
+从剪贴板连接 WeAL|從剪貼簿連線 WeAL|Connect WeAL from clipboard|クリップボードから WeAL に接続|클립보드에서 WeAL 연결
+在 WeAL 连接并确认自己的微信账号，再导入收发授权。监听好友、群聊和回复规则统一在温迪设置。|在 WeAL 連線並確認微信帳號，再匯入收發授權。監聽與回覆規則統一在溫迪設定。|Connect and confirm your WeChat account in WeAL, then import its messaging authorization. Manage chats and reply rules in Wendi.|WeAL で WeChat に接続して送受信権限を読み込みます。対象チャットと返信ルールは温迪で設定します。|WeAL에서 위챗을 연결하고 송수신 권한을 가져오세요. 채팅과 응답 규칙은 Wendi에서 설정하세요.
+在 WeAL 完成微信连接，并在 Bot 授权中创建温迪的收发授权。|在 WeAL 完成微信連線，並建立溫迪的收發授權。|Connect WeChat in WeAL and create messaging authorization for Wendi.|WeAL で WeChat に接続し、温迪の送受信権限を作成してください。|WeAL에서 위챗을 연결하고 Wendi용 송수신 권한을 만드세요.
 导入已有的本机连接|匯入現有的本機連線|Import an existing local connection|既存のローカル接続を読み込む|기존 로컬 연결 가져오기
 这版 WeAL 可以检测本机微信。原好友和群聊的后台收发尚未接通。|此版 WeAL 可偵測本機微信。好友與群組的背景收發尚未開通。|WeAL can detect WeChat on this Mac. Background messaging in existing chats and groups is currently unavailable.|この Mac の WeChat を検出できます。既存の友人やグループとのバックグラウンド送受信は未対応です。|이 Mac에서 위챗을 감지할 수 있습니다. 기존 친구 및 그룹 채팅의 백그라운드 송수신은 아직 지원되지 않습니다.
 打开 WeAL 的「微信连接」，即可查看微信版本和运行状态。|開啟 WeAL 的「微信連線」，即可查看微信版本和執行狀態。|Open WeChat connection in WeAL to see the installed version and whether WeChat is running.|WeAL の WeChat 接続でバージョンと起動状態を確認できます。|WeAL의 위챗 연결에서 버전과 실행 상태를 확인할 수 있습니다.

@@ -175,7 +175,7 @@ def exercise(directory):
         fixture.close()
     fixture = Fixture(directory, "bad-key")
     try:
-        assert frame(fixture.host.stdout) == ("control", {"state":"unavailable"})
+        assert frame(fixture.host.stdout) == ("control", {"state":"unavailable", "reason":"unsupported"})
         fixture.operation("P")  # Failed authorization cannot consume the original client operation.
     finally:
         fixture.close()
@@ -295,10 +295,24 @@ def raw_protocol(directory, sending=False):
                     assert request("receipt", **args, command={**scope, "task_id":quote["task_id"]})["error"]
                     final = operation("D")
                     assert final["receipt_lookups"] == lookups and len(final["native_submissions"]) == 2
+                # An explicit account transport scope accepts a newly observed
+                # chat without a manually enumerated directory. Numeric truthy
+                # values must never silently widen an old finite subscription.
+                assert request("unsubscribe", scope=scope, subscription_id=subscription3)["data"]["unsubscribed"]
+                assert request("subscribe", scope=scope, conversations=[],
+                               permissions={"text":False,"quote":False,"account_scope":1})["error"]
+                account_subscription = request("subscribe", scope=scope, conversations=[],
+                    permissions={"text":False,"quote":False,"account_scope":True})["data"]["subscription_id"]
+                operation("G")
+                account_event=frame(stream)[1]
+                assert account_event["subscription_id"]==account_subscription
+                assert account_event["group_id"]=="fixture@chatroom"
+                assert request("unsubscribe", scope=scope, subscription_id=account_subscription)["data"]["unsubscribed"]
+                operation("P"); quiet()
                 # A declared oversized frame is rejected at its 4-byte header.
                 stream.write(struct.pack(">I", 262145)); stream.flush()
                 assert select.select([stream], [], [], 5)[0] and os.read(stream.fileno(), 1) == b""
-                assert operation("P")["original_calls"] == 8 + int(sending)
+                assert operation("P")["original_calls"] == 10 + int(sending)
             finally:
                 stream.close(); peer.close()
                 if process.poll() is None:
@@ -313,7 +327,7 @@ def raw_protocol(directory, sending=False):
                 "official_wechat_backend":False}}
     return {"fragmented_handshake":True, "replayed_hello_rejected":True, "empty_system_and_stale_chat_grants_rejected":True,
             "unsubscribe_stops_capture":True, "resubscribe_changes_id":True, "reconnect_without_repatch":True,
-            "reconnect_does_not_mint_login_epoch":True, "oversized_input_rejected":True, "original_calls_after_transport_failure":8}
+            "reconnect_does_not_mint_login_epoch":True, "oversized_input_rejected":True, "account_transport_without_chat_list":True, "account_scope_requires_boolean":True, "original_calls_after_transport_failure":10}
 
 
 def sending_through_host(directory):
