@@ -1,5 +1,19 @@
 # macOS 公开版维护交接
 
+## 2026-12-12 · Mac 新更新已公开发布
+
+[下载本次 Mac 公开预览更新](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/tag/v0.1.4-macos-preview.20261212)，标签 `v0.1.4-macos-preview.20261212`，北京时间 2026-12-12 15:26 发布。应用与源码基准提交 `ff3b755db1b8ab9da8251df02567270517fdbf92`。公开源码已同步 main 与 codex/macos-public-release-20261210；后续交接文档提交不改变该发行标签。
+
+五个附件均已上传并逐一核对 GitHub 服务器 SHA-256 与本地一致：完整双应用 arm64 ZIP（376,992,093 字节）、完整源码 ZIP、中文安装/升级说明、Mac-Verification.json、SHA256SUMS.txt。匿名下载三个小附件与本地逐字节一致；匿名完整应用下载地址返回 HTTP 200。再次核对旧六个 Release 的附件 ID、名称、大小、服务器摘要和下载地址不变，Windows 附件未覆盖或删除。
+
+本机 `/Applications/WeAL 公开版.app`、`/Applications/温迪 公开版.app` 已换为发行 ZIP 内的同一应用。钥匙串和同范围微信共享权限重新确认后，WeAL 在原微信进程上恢复通道绑定及发送许可，温迪只读账号检查成功；四份既有连接配置的摘要均未变化。温迪模型未配置、监听未开启；本轮没有新增真实消息发送或模型调用。服务卡片置顶与两个模式已实机核对。
+
+完整 Node 回归 581 通过、0 失败、3 条件跳过，另有 12 项 Python 边界检查；两款完整应用空白资料启动共 26 页通过。公开包不包含维护者 profile、账号、Key、令牌、聊天、私人记忆、日志、测试会话、已登录微信或维护备份。独立烟雾测试运行时、合成语音/桌面样本及错误重打包产物已清理；恢复备份和无凭据验证记录保存在私有维护目录，不参与公开分发。
+
+当前兼容边界：arm64 微信 4.2.1.96（270688），需精确指纹；本机 macOS 27.2.1（26B131）已核对，编译最低 13.0 不等于其他版本已验收；4.2.1.35/Intel 个人微信接入未支持。ad hoc 签名、无 Developer ID/公证。完整 Windows 功能、媒体原生发送、群聊/真实 @ 和模型端到端等边界如发行说明，不能把本次发布写成全功能稳定版。
+
+位置：源码为本仓库；公开文件与 release.json 在仓库同级 `macOS-public-20261212/`；维护报告为 `~/Library/Developer/WeAL-Recovery/public-release-20261212/`。运行用 `open "/Applications/WeAL 公开版.app"`、`open "/Applications/温迪 公开版.app"`，构建用 `python3 release-tools/build_native_macos.py CACHE OUTPUT --arch arm64`，通用回归用 `node --test --test-concurrency=2 dashboard/tests/*.test.cjs weal/tests/*.test.cjs`。下一步仍为明确测试聊天内的最少量实机端到端及其他版本适配；不要清理既有接入安装、生产 profile 或钥匙串来做初始化。
+
 ## 2026-12-12 · 公开发行包完成验证，本机已换为相同公开应用
 
 发行目标 v0.1.4-macos-preview.20261212。两款 .app 从固定哈希 Electron/CPython/Pillow/Whisper 依赖及已提交公开源码全量构建，未复制用户 profile。已用同一候选 ZIP 中的应用替换 /Applications/WeAL 公开版.app 与 /Applications/温迪 公开版.app。维护恢复备份使用 .app.backup 并取消注册，不作为用户入口；Windows 应用和附件未操作。
