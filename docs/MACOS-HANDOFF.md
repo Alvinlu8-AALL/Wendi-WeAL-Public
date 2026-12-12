@@ -1,5 +1,17 @@
 # macOS 公开版维护交接
 
+## 2026-12-12 · 昵称修复公开更新已发布
+
+[下载完整 Mac 昵称修复更新](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/tag/v0.1.4-macos-preview.20261212.1)，标签 `v0.1.4-macos-preview.20261212.1`，北京时间 2026-12-12 16:20 发布，源码及应用基准 `34b533a234b6b2494898f380aa4f8135d1f297a1`。完整双应用 arm64 ZIP 为 377,085,777 字节，另附完整公开源码、安装说明、Mac-Verification.json 和 SHA256SUMS.txt。5 个附件 GitHub 服务器 SHA-256 均与本地一致；公开页面和 5 个附件地址匿名请求 HTTP 200，3 个小附件匿名完整下载与本地逐字节一致，两个 ZIP 检查下载地址与服务器摘要。标签指向已验证源码。此前 7 个 Release 的标题、说明和附件 ID、名称、大小、摘要、地址均未改动，Windows 附件保留。
+
+本轮完整 Node 回归 590 项：587 通过、0 失败、3 项需要 Windows 便携媒体运行时而跳过；Python 发行/清理边界检查 12 项通过。两款实际主进程、preload 和渲染使用空白隔离资料启动，温迪 16 页与 WeAL 10 页通过，含授权门禁、模式、管理功能、本机端口冲突、串行启停及认证。完整包 5585 条 ZIP 项目通过逐文件源码、架构、依赖、图标、许可、CRC 和严格签名检查；4311 个源码文件及最终 5 附件隐私扫描无发现，不打包生产账号、模型 Key、令牌、聊天、记忆、日志或维护备份。
+
+新旧包均 4527 个文件，无增删，4520 个逐字节一致。应用源码仅 WeAL 的 backend.cjs、received-row.cjs、ui.js 三处昵称投影/显示/搜索变化；温迪整个应用与 WeAL 原生组件均未变化。WeAL 外层主程序差异确认只在签名，另一差异为许可源码 ZIP 封装时间戳，其中 193 项名称/权限/内容完全一致；安装说明补充昵称能力和缓存边界。不用删模块或关权限达到公开化。未扩大微信、macOS、架构及完整 Windows 对齐声明；仍为公开预览。
+
+本机 /Applications 两款应用的 4525 个文件/链接已比对，功能代码及原生组件与新包一致；WeAL 仅外层签名及第三方源码 ZIP 封装元数据因本机热修复与干净重建流程而不同。本轮不再次替换现用安装，避免无必要的权限刷新；原有连接配置摘要不变，本机 health 200、无认证 API 401。真实昵称显示沿用本轮只读 9 条样本和通道绑定检查，未新增真实发送、手机送达或模型端到端验收。生成的测试应用、隔离资料、合成语音、桌面样本、构建暂存已清理，日志与验证报告保留。
+
+源码在本仓库，公开文件及 release.json 在仓库同级 macOS-public-20261212-nickname，私有维护报告在 ~/Library/Developer/WeAL-Recovery/nickname-release-20261212。启动 `open "/Applications/WeAL 公开版.app"`、`open "/Applications/温迪 公开版.app"`。构建 `python3 release-tools/build_native_macos.py CACHE OUTPUT --arch arm64`；验证 `python3 release-tools/verify_native_macos.py ARCHIVE --arch arm64 --report REPORT`；完整回归 `node --test --test-concurrency=2 dashboard/tests/*.test.cjs weal/tests/*.test.cjs`，条件运行时按上一节环境变量提供。下一步为公开反馈与精确版本适配；不要清理生产 profile、钥匙串或现有微信接入安装来初始化。
+
 ## 2026-12-12 · 昵称修复公开更新准备
 
 用户授权把本机昵称修复作为新公开更新发布，目标标签 v0.1.4-macos-preview.20261212.1。保留此前 Mac 发行功能和全部旧 Release 附件，从提交的公开源码及固定依赖重新构建两款应用；不打包本机安装目录、微信、用户资料、聊天、模型凭据、日志或恢复备份。兼容范围保持 arm64 微信 4.2.1.96（270688）、macOS 27.2.1（26B131）已核对，ad hoc 签名、未公证；不扩大 Windows 功能对齐声明。
