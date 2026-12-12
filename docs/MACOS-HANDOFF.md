@@ -1,5 +1,31 @@
 # macOS 公开版维护交接
 
+## 2026-12-12 · 昵称修复公开更新准备
+
+用户授权把本机昵称修复作为新公开更新发布，目标标签 v0.1.4-macos-preview.20261212.1。保留此前 Mac 发行功能和全部旧 Release 附件，从提交的公开源码及固定依赖重新构建两款应用；不打包本机安装目录、微信、用户资料、聊天、模型凭据、日志或恢复备份。兼容范围保持 arm64 微信 4.2.1.96（270688）、macOS 27.2.1（26B131）已核对，ad hoc 签名、未公证；不扩大 Windows 功能对齐声明。
+
+当前源码为本仓库，两款现用应用仍在 /Applications。工作区改动及新增测试已备份至 ~/Library/Developer/WeAL-Recovery/nickname-release-20261212；最终发行文件将放在仓库同级 macOS-public-20261212-nickname/files。构建命令 `python3 release-tools/build_native_macos.py CACHE OUTPUT --arch arm64`；完整回归 `node --test --test-concurrency=2 dashboard/tests/*.test.cjs weal/tests/*.test.cjs`，可通过对应环境变量使用随包 Python/图片/语音及自有桌面进程样本。本轮完整 Node 回归已完成：590 项中 587 通过、0 失败、3 项需要 Windows 便携媒体运行时而跳过；12 项 Python 发行/清理边界检查通过。空白资料启动、源码/包隐私扫描、与上版文件比较及远端校验仍待完成。
+
+## 2026-12-12 · 修复 WeAL 归档只显示 wxid（本机已验证，尚未发布）
+
+根因：消息归档投影和前端直接展示会话/发言人 ID，未使用当前已确认微信账号的联系人目录。现在由当前会话内存目录添加显示标签：会话优先备注/昵称，发言人及引用作者使用昵称；保留原始 ID 区分同名，并支持按名称搜索。不改变消息路由、Bot 权限、原始消息 API 或持久化聊天内容。其他账号的目录不能复用；未取得名称时保留 ID，不生成假昵称。当前微信 270688 仅可使用已加载的联系人缓存，不能视为已支持完整联系人数据库或所有群成员名称。
+
+已更新本仓库 weal/app/backend.cjs、received-row.cjs、ui.js，并安装到 /Applications/WeAL 公开版.app；温迪和微信原生组件未修改。小文件恢复备份、测试日志、无聊天内容的验证摘要保存在 ~/Library/Developer/WeAL-Recovery/nickname-display-20261212。原有未提交交接记录已保留。当前本机 WeAL 比 v0.1.4-macos-preview.20261212 多出本次昵称修复，GitHub Release 附件和标签尚未更新；温迪仍为该发行版本。
+
+自动化回归 338 项：334 通过、0 失败、4 条件跳过（含 6 项新增昵称/账号隔离/权限/转义测试）。实机只读 UI 核对当前 9 条归档均显示会话名称和发言人昵称，同时保留 ID；微信通道显示已绑定。本轮未发送微信测试消息、未调用模型、未开启自动回复。更新 ad hoc 签名后原微信共享数据权限记录需刷新：通过系统设置更新同范围权限并正常退出重开 WeAL，自动恢复原微信通道，未重建微信副本或删除资料。四份连接配置 SHA-256 不变、安装文件与源码一致、严格签名通过、本机 health 200。
+
+启动：`open "/Applications/WeAL 公开版.app"`。回归：`env WEAL_VOICE_CODEC_TEST_BINARY="/Applications/WeAL 公开版.app/Contents/Resources/bin/weal-voice-codec" WEAL_IMAGE_CODEC_TEST_BINARY="/Applications/WeAL 公开版.app/Contents/Resources/bin/weal-image-codec" node --test --test-concurrency=2 --test-reporter=tap weal/tests/*.test.cjs dashboard/tests/contact-names.test.cjs dashboard/tests/werc-group-discovery.test.cjs`。完整构建仍用 `python3 release-tools/build_native_macos.py CACHE OUTPUT --arch arm64`。后续如发布此修复，须从公开源码重新构建干净发行包；当前未扩大微信版本、架构或功能兼容声明。
+
+## 2026-12-12 · 清理旧温迪测试应用并核对 Dock
+
+按用户最新要求，移除维护目录中 4 份旧 Mac 温迪 .app.backup（含部署备份与升级替换备份），使用 macOS 正常移入废纸篓，未清空废纸篓。删除前逐项核验公开版 bundle ID、Mach-O 主程序、非当前安装、无 Windows EXE/DLL/虚拟磁盘及无运行依赖；保留非应用形式的版本元数据。35 份测试日志/验证报告清理前后 SHA-256 一致；现用账号资料、四份连接配置、源码和 Windows 版未操作。微信接入依赖所在 WeAL/WeChat 安装和备份未清理。
+
+Dock 两枚固定图标的路径与文件书签实际解析结果均为 /Applications/温迪 公开版.app、/Applications/WeAL 公开版.app。已将两款安装内共 4525 个文件/链接逐项与最新已发布 v0.1.4-macos-preview.20261212 完整应用 ZIP 比对，全部一致，两款严格签名有效；无 ~/Applications 同名应用。文件书签报告 stale 但仍正确解析当前 /Applications 安装，未重置用户 Dock 或其他图标。
+
+清理后实际 UI 仍显示 WeAL「微信通道已绑定」「已允许发送」；温迪只读检查显示「已找到精确匹配的微信版本和温迪小号」「后端已核对 · 监听未开启」。三个主进程保持不变，本机实际配置端口的 /health 200，未授权 /api/v1/status 401。没有发送消息、调用模型或开启自动回复。当前通过不代表以后微信升级/权限变化永不掉线。
+
+日志、移除清单和保留记录校验在 ~/Library/Developer/WeAL-Recovery/dock-cleanup-20261212；此前完整测试日志继续保存在 WeAL-Recovery/public-release-20261212 与原维护目录。当前代码位置为本仓库，应用从 Dock 或上述 /Applications 路径启动；本次未修改应用代码/签名或 GitHub Release。启动命令仍为 `open "/Applications/WeAL 公开版.app"`、`open "/Applications/温迪 公开版.app"`。后续排障先查当前账号、系统权限和本机日志，不应删除原生接入安装、profile 或钥匙串。
+
 ## 2026-12-12 · Mac 新更新已公开发布
 
 [下载本次 Mac 公开预览更新](https://github.com/Alvinlu8-AALL/Wendi-WeAL-Public/releases/tag/v0.1.4-macos-preview.20261212)，标签 `v0.1.4-macos-preview.20261212`，北京时间 2026-12-12 15:26 发布。应用与源码基准提交 `ff3b755db1b8ab9da8251df02567270517fdbf92`。公开源码已同步 main 与 codex/macos-public-release-20261210；后续交接文档提交不改变该发行标签。

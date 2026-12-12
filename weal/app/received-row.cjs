@@ -47,8 +47,32 @@ function projectReceivedRow(row, accountId) {
 
 function matchesReceivedRow(row, query) {
   const needle = query.trim().toLowerCase();
-  return !needle || [row.body, row.chat, row.author, row.fileName, row.quote?.text, row.quote?.author]
+  return !needle || [row.body, row.chat, row.chatName, row.author, row.authorName, row.fileName,
+    row.quote?.text, row.quote?.author, row.quote?.authorName]
     .some(value => value?.toLowerCase().includes(needle));
 }
 
-module.exports = { projectReceivedRow, matchesReceivedRow };
+// Display labels belong to this verified account's in-memory directory. Keep
+// native IDs intact: names never become routing, authorization or reply keys.
+function contactNameLookup(directory) {
+  const rows = new Map();
+  const label = (value, id) => typeof value === 'string' && value.length <= 512 &&
+    !/[\u0000-\u001f\u007f-\u009f]/u.test(value) && value.trim() !== id ? value.trim() : '';
+  for (const row of Array.isArray(directory) ? directory.slice(0, 50000) : []) {
+    if (typeof row?.username !== 'string') continue;
+    rows.set(row.username, {nickname:label(row.nickname, row.username), remark:label(row.remark, row.username)});
+  }
+  return (id, speaker = false) => {
+    const row = rows.get(id);
+    return row ? (speaker ? row.nickname : row.remark || row.nickname) : '';
+  };
+}
+
+function withContactNames(row, lookup) {
+  const chatName = lookup(row.chat), authorName = lookup(row.author, true);
+  const quoteName = row.quote && lookup(row.quote.author, true);
+  return {...row, ...(chatName ? {chatName} : {}), ...(authorName ? {authorName} : {}),
+    ...(quoteName ? {quote:{...row.quote, authorName:quoteName}} : {})};
+}
+
+module.exports = { projectReceivedRow, matchesReceivedRow, contactNameLookup, withContactNames };

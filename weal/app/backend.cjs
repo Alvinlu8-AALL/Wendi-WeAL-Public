@@ -173,7 +173,9 @@ class Backend {
       rows.sort((left,right)=>right.at.localeCompare(left.at));
       rows.length=Math.min(rows.length,100);
     }
-    return {total:rows.length,rows:rows.filter(row=>require('./received-row.cjs').matchesReceivedRow(row,query))};
+    const {contactNameLookup,withContactNames,matchesReceivedRow}=require('./received-row.cjs');
+    const lookup=contactNameLookup(this.receive.session.contactDirectory);
+    return {total:rows.length,rows:rows.map(row=>withContactNames(row,lookup)).filter(row=>matchesReceivedRow(row,query))};
   }
   async serve(req,res){
     const reply=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};

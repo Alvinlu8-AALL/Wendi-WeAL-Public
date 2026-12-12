@@ -18,10 +18,11 @@ let speechBusy=false,speechText='',speechStatus='';
 function renderReceived(row){
  const quote=row.quote;
  const direction=row.direction?'<small class="receive-detail">'+esc(t(row.direction==='outgoing'?'recoveredSent':row.captured?'capturedTextRestored':'recoveredReceived'))+'</small>':'';
- const author=row.author?'<small class="receive-detail">'+t('receivedSender')+' '+esc(row.author)+'</small>':'';
+ const author=row.author?'<small class="receive-detail">'+t('receivedSender')+' '+esc(row.authorName?row.authorName+' · '+row.author:row.author)+'</small>':'';
  const attachment=row.fileName&&row.fileName!==row.body?'<small class="receive-detail">'+t('receivedFile')+' '+esc(row.fileName)+'</small>':'';
- const quoted=quote?'<blockquote class="received-quote">'+esc((quote.author?quote.author+' · ':'')+quote.text)+'</blockquote>':'';
- return '<li><div><b>'+esc(row.chat)+'</b>'+direction+author+'<p>'+esc(row.body||row.fileName||t('mediaMessage')+' '+row.kind)+'</p>'+attachment+quoted+'</div><time>'+esc(row.at)+'</time></li>';
+ const quoted=quote?'<blockquote class="received-quote">'+esc((quote.author?(quote.authorName||quote.author)+' · ':'')+quote.text)+'</blockquote>':'';
+ const chat='<b>'+esc(row.chatName||row.chat)+'</b>'+(row.chatName?'<small class="receive-detail">'+esc(row.chat)+'</small>':'');
+ return '<li><div>'+chat+direction+author+'<p>'+esc(row.body||row.fileName||t('mediaMessage')+' '+row.kind)+'</p>'+attachment+quoted+'</div><time>'+esc(row.at)+'</time></li>';
 }
 function view(route,s){
  if(s.locked)return panel('locked','<input id="unlockPassword" type="password" autocomplete="current-password" maxlength="1024">'+btn('unlock','unlock',busy));
